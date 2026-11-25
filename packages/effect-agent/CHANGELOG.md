@@ -1,10 +1,13 @@
 # @yielded/agent
 
-## 0.1.0-beta.193
+## 0.1.0
 
-### Minor Changes
-
-- [#1139](https://github.com/yielded-dev/agent/pull/1139) [`332f527`](https://github.com/yielded-dev/agent/commit/332f527d00b322f6fe0f01c77c06f5e0e519adc3) Thanks [@lloydrichards](https://github.com/lloydrichards)! - Add native Effect skills to Agent definitions with progressive instruction loading and bounded text-file retrieval.
+Move the repository onto the current Effect toolchain (effect 4.1.5,
+`@effect/tsgo` 0.73.4). The engine now requests Effect AI's native deferred
+Tool Call validation and validates parameters itself, so invalid arguments to a
+`failureMode: "return"` Tool still return to the model as a parameter rejection
+under effect 4.1.5. Invalid arguments to any other application Tool fail the
+Run with `ModelProtocolError` rather than Effect AI's `InvalidOutputError`.
 
 ## 0.1.0-beta.192
 
