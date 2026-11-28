@@ -32,7 +32,7 @@ jobs:
       # Only a push to main writes the pnpm store; every other run restores it read-only.
       - uses: ./.github/actions/workspace
         with:
-          node-version: 24
+          node-version: 26
           save-store: "true"
       - run: pnpm format:check
       - run: pnpm lint
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/workspace
         with:
-          node-version: 24
+          node-version: 26
       - run: pnpm typecheck
       # attw and the export checks guard the built output, so the build precedes them.
       - run: pnpm build

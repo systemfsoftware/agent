@@ -11,7 +11,7 @@ This repository is public: nothing private goes in files, commit messages, pull 
 
 ## Commands
 
-Work inside `nix develop` when the repository has a flake; until then Node 24 and pnpm 12.9.0 are enough.
+Work inside `nix develop` when the repository has a flake; until then Node 26 and pnpm 12.9.0 are enough.
 
 ```bash
 pnpm install --ignore-scripts && pnpm run prepare
