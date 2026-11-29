@@ -17,7 +17,17 @@ updates:
     open-pull-requests-limit: 3
     groups:
       effect:
-        patterns: ["effect", "@effect/*"]
+        patterns:
+          - "effect"
+          - "@effect/*"
+          - "oxlint"
+          - "@oxlint/*"
+          - "oxlint-tsgolint"
       dependencies:
         patterns: ["*"]
-        exclude-patterns: ["effect", "@effect/*"]
+        exclude-patterns:
+          - "effect"
+          - "@effect/*"
+          - "oxlint"
+          - "@oxlint/*"
+          - "oxlint-tsgolint"
