@@ -3012,12 +3012,14 @@ const boundaryRefusalCount = (trace: TurnTrace): number =>
  * failure bound. A boundary refusal returns the Tool Call it charged, because
  * the program never ran.
  */
-const applyRepeatedFailurePolicy = <Error, Requirements>(
+const applyRepeatedFailurePolicy = (
   context: RunContext,
   trace: TurnTrace,
   repeatedFailureLimit: number,
-  options: RunOptions<Error, Requirements>,
-): Effect.Effect<void, AgentPolicyError | CodeModeBoundaryRefusalLimitExceeded | Error, Requirements> =>
+  budget:
+    | { readonly releaseToolCalls?: (count: number) => Effect.Effect<void> }
+    | undefined,
+): Effect.Effect<void, AgentPolicyError | CodeModeBoundaryRefusalLimitExceeded> =>
   Effect.gen(function*() {
     let refusals = 0
 
@@ -3031,8 +3033,8 @@ const applyRepeatedFailurePolicy = <Error, Requirements>(
       context.consecutiveToolFailures = outcome === 'success' ? 0 : context.consecutiveToolFailures + 1
     }
 
-    if (refusals > 0 && options.budget?.releaseToolCalls !== undefined) {
-      yield* options.budget.releaseToolCalls(refusals)
+    if (refusals > 0 && budget?.releaseToolCalls !== undefined) {
+      yield* budget.releaseToolCalls(refusals)
     }
     if (context.consecutiveBoundaryRefusals >= BOUNDARY_REFUSAL_LIMIT) {
       return yield* CodeModeBoundaryRefusalLimitExceeded.make({
@@ -7262,7 +7264,7 @@ const makeTurn = <
                 context,
                 trace,
                 agent.definition.policy.repeatedFailureLimit,
-                options,
+                options.budget,
               )
               yield* settleTurn(context, trace, turn, turnId, options)
               const nextPrompt = yield* appendDrainedInputs(context, history, queued, options)
@@ -7421,7 +7423,7 @@ const makeTurn = <
                     context,
                     trace,
                     agent.definition.policy.repeatedFailureLimit,
-                    options,
+                    options.budget,
                   )
 
                   const steering = yield* drainInputs(context, options)
@@ -7790,7 +7792,7 @@ const toolBatchContinuation = <
         context,
         trace,
         agent.definition.policy.repeatedFailureLimit,
-        options,
+        options.budget,
       )
 
       const rolloverResult = orderedResults.length === 1 ? orderedResults[0] : undefined
