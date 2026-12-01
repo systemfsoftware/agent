@@ -82,6 +82,95 @@ const runOutcome = (
 ): Effect.Effect<{ readonly tag: string; readonly detail: unknown }> =>
   executeOutcome(req, host).pipe(Effect.provide(layer))
 
+interface ProgramCase {
+  readonly label: string
+  readonly source: string
+  readonly callsHost: boolean
+}
+
+const programCases: ReadonlyArray<ProgramCase> = [
+  { label: 'function-expression', source: `async () => ({ shape: 'function' })`, callsHost: false },
+  {
+    label: 'trailing-semicolon',
+    source: `async () => ({ shape: 'semicolon' });`,
+    callsHost: false,
+  },
+  {
+    label: 'markdown-fence',
+    source: '```js\nasync () => ({ shape: "fence" });\n```',
+    callsHost: false,
+  },
+  {
+    label: 'top-level-await',
+    source: `const doubled = await Promise.resolve(21);\ndoubled * 2`,
+    callsHost: false,
+  },
+  { label: 'iife', source: `(async () => ({ shape: 'iife' }))()`, callsHost: false },
+  {
+    label: 'export-default-function',
+    source: `export default async () => ({ shape: 'export' })`,
+    callsHost: false,
+  },
+  { label: 'export-default-value', source: `export default 7;`, callsHost: false },
+  {
+    label: 'export-default-declaration',
+    source: `export default async function () { return { shape: 'declaration' }; }`,
+    callsHost: false,
+  },
+  {
+    label: 'function-declaration-called',
+    source: `async function main() { return { shape: 'called' }; }\nmain()`,
+    callsHost: false,
+  },
+  {
+    label: 'statement-list-with-tool',
+    source: `const first = await warehouse.query({ sql: 'select 1' });\n({ first })`,
+    callsHost: true,
+  },
+  { label: 'invalid-syntax', source: `async () => {`, callsHost: false },
+]
+
+interface ProgramOutcome {
+  readonly label: string
+  readonly tag: string
+  readonly value: unknown
+  readonly reason: unknown
+  readonly message: unknown
+}
+
+const outcomeField = (detail: unknown, field: string): unknown =>
+  Predicate.isObject(detail) && field in detail ? detail[field] : null
+
+const runProgramCorpus = (env: WorkerEnv): Effect.Effect<ReadonlyArray<ProgramOutcome>> =>
+  Effect.gen(function*() {
+    const layer = executorLayerFor(env)
+    const namespace = CodeExecutionNamespace.make({ name: 'warehouse', methods: ['query'] })
+    const host: CodeExecutionHost['Service'] = {
+      call: () => Effect.succeed(CodeHostCallSuccess.make({ value: 'ledger' })),
+    }
+    const outcomes: Array<ProgramOutcome> = []
+
+    for (const programCase of programCases) {
+      const outcome = yield* runOutcome(
+        request(programCase.source, {
+          namespaces: programCase.callsHost ? [namespace] : [],
+        }),
+        layer,
+        programCase.callsHost ? host : unusedHost,
+      )
+
+      outcomes.push({
+        label: programCase.label,
+        tag: outcome.tag,
+        value: outcomeField(outcome.detail, 'value'),
+        reason: outcomeField(outcome.detail, 'reason'),
+        message: outcomeField(outcome.detail, 'message'),
+      })
+    }
+
+    return outcomes
+  })
+
 const runAllChecks = (env: WorkerEnv): Effect.Effect<ReadonlyArray<string>> =>
   Effect.gen(function*() {
     const layer = executorLayerFor(env)
@@ -248,6 +337,11 @@ export default {
         await first.prime()
         await second.prime()
         const outcomes = [await second.run(), await first.run()]
+
+        return Response.json({ outcomes })
+      }
+      if (new URL(request.url).pathname === '/program-corpus') {
+        const outcomes = await Effect.runPromise(runProgramCorpus(env))
 
         return Response.json({ outcomes })
       }

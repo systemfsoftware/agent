@@ -139,6 +139,7 @@
     "@systemfsoftware/agent": "workspace:*",
     "@systemfsoftware/agent-storage-cloudflare": "workspace:*",
     "@systemfsoftware/agent-storage-sql": "workspace:*",
+    "acorn": "^8.19.0",
     "puppeteer-core": "catalog:"
   },
   "devDependencies": {

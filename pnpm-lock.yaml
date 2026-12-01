@@ -1003,6 +1003,9 @@ importers:
       '@systemfsoftware/agent-storage-sql':
         specifier: workspace:*
         version: link:../storage-sql
+      acorn:
+        specifier: ^8.19.0
+        version: 8.19.0
       puppeteer-core:
         specifier: 'catalog:'
         version: 25.18.1(yauzl@3.4.0)
