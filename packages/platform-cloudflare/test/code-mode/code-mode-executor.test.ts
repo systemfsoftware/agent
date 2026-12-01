@@ -110,6 +110,7 @@ describe('DEPLOY-011 Cloudflare Dynamic Worker CodeExecutor', () => {
       'function-declaration-called': { tag: 'success', value: { shape: 'called' } },
       'typescript-annotations': { tag: 'success', value: 'a-b' },
       'typescript-arrow': { tag: 'success', value: { shape: 'ts' } },
+      'typescript-fence': { tag: 'success', value: 'a-b' },
       'statement-list-with-tool': { tag: 'success', value: { first: 'ledger' } },
       'invalid-syntax': { tag: 'CodeSourceError', reason: 'invalid' },
     })

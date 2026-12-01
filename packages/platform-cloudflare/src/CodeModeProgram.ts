@@ -52,11 +52,23 @@ const syntaxFailure = <Cause>(
 
 const stripTypeScript = (source: string): string => transform(source, { transforms: ['typescript'] }).code
 
+const CODE_FENCE = /^```(?:js|javascript|typescript|ts|tsx|jsx)?\s*\n([\s\S]*?)```\s*$/
+
+const fencedBody = (source: string): string | undefined => {
+  const match = CODE_FENCE.exec(source.trim())
+
+  return match === null ? undefined : match[1]
+}
+
+const stripCodeFence = (source: string): string => fencedBody(source) ?? source
+
 const normalizedProgram = (source: string): string | CodeModeProgram => {
+  const plainSource = stripCodeFence(source)
+
   try {
-    return normalizeCode(stripTypeScript(source))
+    return normalizeCode(stripTypeScript(plainSource))
   } catch (cause) {
-    return syntaxFailure(cause, source, 0)
+    return syntaxFailure(cause, plainSource, 0)
   }
 }
 

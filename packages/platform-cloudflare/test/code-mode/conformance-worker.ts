@@ -133,6 +133,11 @@ const programCases: ReadonlyArray<ProgramCase> = [
     callsHost: false,
   },
   {
+    label: 'typescript-fence',
+    source: "```ts\nconst parts: string[] = await Promise.resolve(['a', 'b']);\nparts.join('-')\n```",
+    callsHost: false,
+  },
+  {
     label: 'statement-list-with-tool',
     source: `const first = await warehouse.query({ sql: 'select 1' });\n({ first })`,
     callsHost: true,
