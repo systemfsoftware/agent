@@ -55,6 +55,7 @@ import {
   AgentRunDispositionError,
   type AgentToolAuthorizationCheckError,
   AgentToolAuthorizationDenied,
+  CodeModeBoundaryRefusalLimitExceeded,
   ContextBudgetError,
   ContextOverflowError,
   ModelProtocolError,
@@ -437,6 +438,7 @@ export type AgentRuntimeFailure<
   | Agent.Failure<AgentValue>
   | ([Agent.UpdatesSchema<AgentValue>] extends [never] ? never : UpdateError)
   | AgentPolicyError
+  | CodeModeBoundaryRefusalLimitExceeded
   | ContextBudgetError
   | ContextOverflowError
   | CompactionError
@@ -3015,7 +3017,7 @@ const applyRepeatedFailurePolicy = <Error, Requirements>(
   trace: TurnTrace,
   repeatedFailureLimit: number,
   options: RunOptions<Error, Requirements>,
-): Effect.Effect<void, AgentPolicyError | Error, Requirements> =>
+): Effect.Effect<void, AgentPolicyError | CodeModeBoundaryRefusalLimitExceeded | Error, Requirements> =>
   Effect.gen(function*() {
     let refusals = 0
 
@@ -3033,8 +3035,9 @@ const applyRepeatedFailurePolicy = <Error, Requirements>(
       yield* options.budget.releaseToolCalls(refusals)
     }
     if (context.consecutiveBoundaryRefusals >= BOUNDARY_REFUSAL_LIMIT) {
-      return yield* AgentPolicyError.make({
-        limit: 'repeated-failures',
+      return yield* CodeModeBoundaryRefusalLimitExceeded.make({
+        limit: BOUNDARY_REFUSAL_LIMIT,
+        refusals: context.consecutiveBoundaryRefusals,
         message:
           `Agent reached its ${BOUNDARY_REFUSAL_LIMIT} consecutive Code Mode boundary refusal limit; the refused program never started and its refusal reports the syntax error`,
       })

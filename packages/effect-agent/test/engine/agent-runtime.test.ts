@@ -670,10 +670,11 @@ layer(testLayer)('RUN-001 Phase 1 AgentRuntime', (it) => {
 
       const failure = failureFrom(exit)
 
-      if (failure._tag !== 'AgentPolicyError') {
-        throw new Error(`Expected AgentPolicyError, received ${failure._tag}`)
+      if (failure._tag !== 'CodeModeBoundaryRefusalLimitExceeded') {
+        throw new Error(`Expected CodeModeBoundaryRefusalLimitExceeded, received ${failure._tag}`)
       }
-      expect(failure.limit).toBe('repeated-failures')
+      expect(failure.limit).toBe(3)
+      expect(failure.refusals).toBe(3)
       expect(failure.message).toContain('Code Mode boundary refusal limit')
       expect(requests).toHaveLength(3)
       expect((yield* budget.snapshot).toolCalls).toBe(0)
