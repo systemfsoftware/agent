@@ -134,13 +134,15 @@
     "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
   },
   "dependencies": {
+    "@cloudflare/codemode": "0.5.6",
     "@effect/platform-browser": "catalog:",
     "@effect/sql-sqlite-do": "catalog:",
     "@systemfsoftware/agent": "workspace:*",
     "@systemfsoftware/agent-storage-cloudflare": "workspace:*",
     "@systemfsoftware/agent-storage-sql": "workspace:*",
     "acorn": "^8.19.0",
-    "puppeteer-core": "catalog:"
+    "puppeteer-core": "catalog:",
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",

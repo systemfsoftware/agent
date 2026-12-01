@@ -2,4 +2,4 @@
 "@systemfsoftware/agent-platform-cloudflare": patch
 ---
 
-The Dynamic Worker Code Mode executor now accepts a program written as a function expression with a trailing semicolon, inside a markdown code fence, as an `export default`, as an IIFE, or as a statement list with top-level `await`, invoking the normalized entry once; source that does not parse is refused with the parser's message and its line and column before the Worker Loader sees it.
+The Dynamic Worker Code Mode executor now normalizes a program with `normalizeCode` from `@cloudflare/codemode` after stripping TypeScript annotations with `sucrase`, so a function expression, a trailing semicolon, a markdown code fence, `export default`, an IIFE, a statement list with top-level `await`, and a TypeScript-annotated program all run; a program that still does not parse is refused with a `CodeSourceError` carrying the parser message, its line and column, the offending line, and a valid example, instead of reaching the Worker Loader.

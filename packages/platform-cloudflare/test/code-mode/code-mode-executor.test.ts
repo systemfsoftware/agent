@@ -108,10 +108,18 @@ describe('DEPLOY-011 Cloudflare Dynamic Worker CodeExecutor', () => {
       'export-default-value': { tag: 'success', value: 7 },
       'export-default-declaration': { tag: 'success', value: { shape: 'declaration' } },
       'function-declaration-called': { tag: 'success', value: { shape: 'called' } },
+      'typescript-annotations': { tag: 'success', value: 'a-b' },
+      'typescript-arrow': { tag: 'success', value: { shape: 'ts' } },
       'statement-list-with-tool': { tag: 'success', value: { first: 'ledger' } },
       'invalid-syntax': { tag: 'CodeSourceError', reason: 'invalid' },
     })
-    expect(byLabel['invalid-syntax'].message).toEqual(expect.stringMatching(/line 1, column \d+/))
+    expect(byLabel['invalid-syntax'].message).toEqual(expect.stringMatching(/line 1, column 14/))
+    expect(byLabel['invalid-syntax'].message).toEqual(
+      expect.stringContaining('async () => {'),
+    )
+    expect(byLabel['invalid-syntax'].message).toEqual(
+      expect.stringContaining('Example: async () => ({ ok: true })'),
+    )
   }, 120_000)
 
   // Regression evidence:

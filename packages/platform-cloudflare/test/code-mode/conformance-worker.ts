@@ -123,6 +123,16 @@ const programCases: ReadonlyArray<ProgramCase> = [
     callsHost: false,
   },
   {
+    label: 'typescript-annotations',
+    source: `const parts: string[] = await Promise.resolve(['a', 'b']);\nparts.join('-')`,
+    callsHost: false,
+  },
+  {
+    label: 'typescript-arrow',
+    source: `async (): Promise<{ shape: 'ts' }> => ({ shape: 'ts' })`,
+    callsHost: false,
+  },
+  {
     label: 'statement-list-with-tool',
     source: `const first = await warehouse.query({ sql: 'select 1' });\n({ first })`,
     callsHost: true,
