@@ -8104,6 +8104,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
             resumeUsage: {
               ...journal.usage,
               ...journal.policyUsage,
+              consecutiveBoundaryRefusals: journal.consecutiveBoundaryRefusals,
               ...(journal.usage.modelCalls === 0 &&
                   (journal.usage.unobservedModelCalls ?? 0) === 0 &&
                   !records.some(

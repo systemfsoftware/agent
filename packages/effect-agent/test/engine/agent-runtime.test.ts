@@ -31,6 +31,7 @@ import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import * as Tracer from 'effect/Tracer'
 
+import * as EngineRuntime from '../../src/engine/internal/agent-runtime'
 import { RunContextPreparationPassthrough } from '../../src/engine/RunOptions'
 import { ThreadHistory } from '../../src/engine/ThreadHistory'
 
@@ -689,6 +690,46 @@ layer(testLayer)('RUN-001 Phase 1 AgentRuntime', (it) => {
       expect(firstRefusal[0]).toMatchObject({
         message: expect.stringContaining('line 1, column 14'),
       })
+    }))
+
+  it.effect('keeps the consecutive refusal count across a resumed Attempt', () =>
+    Effect.gen(function*() {
+      const { definition, agent, handlers } = refusalCodeMode(
+        Layer.succeed(CodeExecutor, refusedExecutor),
+      )
+      const { model, requests } = refusalScriptedModel([
+        refusalParts('code-3', definition.name, 'async () => {'),
+        finalParts('{"answer":"never"}'),
+      ])
+
+      const exit = yield* EngineRuntime.run(Agent.withModel(agent, model), 'go', {
+        resumeUsage: {
+          committedTurns: 2,
+          toolCalls: 0,
+          programmaticToolCalls: 0,
+          consecutiveToolFailures: 0,
+          finalizationUsed: false,
+          consecutiveBoundaryRefusals: 2,
+          modelCalls: 2,
+          inputTokens: 0,
+          outputTokens: 0,
+          lastInputTokens: 0,
+          lastOutputTokens: 0,
+          costMicrousd: 0,
+        },
+      }).pipe(
+        Effect.provide(handlers),
+        Effect.exit,
+      )
+
+      const failure = failureFrom(exit)
+
+      if (failure._tag !== 'CodeModeBoundaryRefusalLimitExceeded') {
+        throw new Error(`Expected CodeModeBoundaryRefusalLimitExceeded, received ${failure._tag}`)
+      }
+      expect(failure.limit).toBe(3)
+      expect(failure.refusals).toBe(3)
+      expect(requests).toHaveLength(1)
     }))
 
   it.effect('runs a later valid program after one refusal without charging it', () =>

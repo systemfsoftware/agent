@@ -1559,6 +1559,7 @@ const decodeResumeUsage = Effect.fnUntraced(function*(input: unknown) {
       'children',
       'modelRestarts',
       'webSearchCalls',
+      'consecutiveBoundaryRefusals',
     ] satisfies ReadonlyArray<keyof RunResumeUsage>
   ) {
     const value = yield* readSnapshotProperty(input, key, invalid, true)
@@ -8837,7 +8838,7 @@ function executeWithCompletion<
             ),
             liveChildren: new Set(),
             consecutiveToolFailures: resumeUsage?.consecutiveToolFailures ?? 0,
-            consecutiveBoundaryRefusals: 0,
+            consecutiveBoundaryRefusals: resumeUsage?.consecutiveBoundaryRefusals ?? 0,
             inputTokens: resumeUsage?.inputTokens ?? 0,
             outputTokens: resumeUsage?.outputTokens ?? 0,
             lastInputTokens: resumeUsage?.lastInputTokens ?? 0,
