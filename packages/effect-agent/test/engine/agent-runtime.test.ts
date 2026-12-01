@@ -3,16 +3,24 @@ import * as Agent from '@systemfsoftware/agent/agent'
 import { ModelProtocolError } from '@systemfsoftware/agent/agent-error'
 import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
 import * as AgentRuntime from '@systemfsoftware/agent/agent-runtime'
+import { makeUsageBudget, UsageBudgetLimits } from '@systemfsoftware/agent/budget'
+import { CodeExecutionResult, CodeExecutor, CodeSourceError } from '@systemfsoftware/agent/code-executor'
+import * as CodeMode from '@systemfsoftware/agent/code-mode'
+import { ToolExecutionClass } from '@systemfsoftware/agent/durable-step'
 import { IdGenerator } from '@systemfsoftware/agent/id-generator'
 import { RunId, ThreadId, TurnId } from '@systemfsoftware/agent/identifiers'
 import { type RunEvent } from '@systemfsoftware/agent/run-event'
+import { toRunBudgetHook } from '@systemfsoftware/agent/run-hooks'
+import { SandboxImplementation } from '@systemfsoftware/agent/sandbox'
 import * as AiError from 'effect/ai/AiError'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Model from 'effect/ai/Model'
+import type * as Prompt from 'effect/ai/Prompt'
 import type * as Response from 'effect/ai/Response'
 import * as Tool from 'effect/ai/Tool'
 import * as Toolkit from 'effect/ai/Toolkit'
 import * as Cause from 'effect/Cause'
+import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as ErrorReporter from 'effect/ErrorReporter'
 import * as Exit from 'effect/Exit'
@@ -103,6 +111,101 @@ const testLayer = Layer.mergeAll(
   ThreadHistory.layer,
   RunContextPreparationPassthrough,
 )
+
+const RefusalQuery = Tool.make('query_warehouse', {
+  parameters: Schema.Struct({ sql: Schema.String }),
+  success: Schema.Struct({ rows: Schema.Array(Schema.Int), truncated: Schema.Boolean }),
+}).annotate(ToolExecutionClass, 'readonly')
+
+const refusalSandbox = SandboxImplementation.make({
+  isolation: 'unisolated',
+  identity: 'scripted-refusal-executor',
+})
+
+const refusalMessage = (source: string): string =>
+  `SyntaxError: Unexpected token (line 1, column 14)\n  ${source}\nExample: async () => ({ ok: true })`
+
+const refusalScriptedModel = (script: ReadonlyArray<ReadonlyArray<Response.StreamPartEncoded>>) => {
+  const requests: Array<Prompt.Prompt> = []
+
+  const model = Model.make(
+    'scripted',
+    'refusal-engine-test',
+    Layer.effect(
+      LanguageModel.LanguageModel,
+      LanguageModel.make({
+        generateText: () => Effect.succeed([]),
+        streamText: (request) => {
+          requests.push(request.prompt)
+
+          return Stream.fromIterable(script[Math.min(requests.length - 1, script.length - 1)] ?? [])
+        },
+      }),
+    ),
+  )
+
+  return { model, requests }
+}
+
+const refusalToolResults = (prompt: Prompt.Prompt | undefined): ReadonlyArray<unknown> =>
+  prompt === undefined
+    ? []
+    : prompt.content.flatMap((message) =>
+      typeof message.content === 'string'
+        ? []
+        : message.content.flatMap((part) => part.type === 'tool-result' ? [part.result] : [])
+    )
+
+const refusalCodeMode = (executor: Layer.Layer<CodeExecutor>) => {
+  const definition = CodeMode.make('run_program', {
+    description: 'Run one JavaScript program that may call warehouse.query.',
+    tools: { warehouse: { query: RefusalQuery } },
+  })
+
+  const agent = Agent.make('code-mode-refusal', {
+    input: Schema.String,
+    output: Schema.Struct({ answer: Schema.String }),
+    instructions: 'Use the program Tool.',
+    toolkit: Toolkit.make(definition.tool),
+    policy: AgentPolicy.make({
+      maxTurns: 6,
+      maxToolCalls: 24,
+      maxDuration: '30 seconds',
+      toolConcurrency: 1,
+    }),
+  })
+
+  const handlers = definition.handlers.pipe(
+    Layer.provide(executor),
+    Layer.provide(
+      Toolkit.make(RefusalQuery).toLayer({
+        query_warehouse: () => Effect.succeed({ rows: [], truncated: false }),
+      }),
+    ),
+  )
+
+  return { definition, agent, handlers }
+}
+
+const refusalParts = (
+  id: string,
+  name: string,
+  code: string,
+): ReadonlyArray<Response.StreamPartEncoded> => [
+  { type: 'tool-call', id, name, params: { code }, providerExecuted: false },
+  { type: 'finish', reason: 'tool-calls', usage },
+]
+
+const refusedExecutor = CodeExecutor.of({
+  execute: (request) =>
+    Effect.fail(
+      CodeSourceError.make({
+        implementation: refusalSandbox,
+        reason: 'invalid',
+        message: refusalMessage(request.source),
+      }),
+    ),
+})
 
 layer(testLayer)('RUN-001 Phase 1 AgentRuntime', (it) => {
   it.effect(
@@ -543,5 +646,100 @@ layer(testLayer)('RUN-001 Phase 1 AgentRuntime', (it) => {
       expect(failure.message).toContain('more than one terminal result')
       expect(observed.filter((event) => event._tag === 'ToolCallSucceeded')).toHaveLength(0)
       expect(observed.filter((event) => event._tag === 'RunFailed')).toHaveLength(1)
+    }))
+
+  it.effect('refunds boundary refusals and stops after three consecutive ones', () =>
+    Effect.gen(function*() {
+      const { definition, agent, handlers } = refusalCodeMode(
+        Layer.succeed(CodeExecutor, refusedExecutor),
+      )
+      const { model, requests } = refusalScriptedModel([
+        refusalParts('code-1', definition.name, 'async () => {'),
+        refusalParts('code-2', definition.name, 'async () => {'),
+        refusalParts('code-3', definition.name, 'async () => {'),
+        finalParts('{"answer":"never"}'),
+      ])
+      const budget = yield* makeUsageBudget(UsageBudgetLimits.make({ maxToolCalls: 1 }))
+
+      const exit = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go', {
+        budget: toRunBudgetHook(budget),
+      }).pipe(
+        Effect.provide(handlers),
+        Effect.exit,
+      )
+
+      const failure = failureFrom(exit)
+
+      if (failure._tag !== 'AgentPolicyError') {
+        throw new Error(`Expected AgentPolicyError, received ${failure._tag}`)
+      }
+      expect(failure.limit).toBe('repeated-failures')
+      expect(failure.message).toContain('Code Mode boundary refusal limit')
+      expect(requests).toHaveLength(3)
+      expect((yield* budget.snapshot).toolCalls).toBe(0)
+
+      const firstRefusal = refusalToolResults(requests[1])
+
+      expect(firstRefusal[0]).toMatchObject({
+        _tag: 'CodeModeFailure',
+        errorTag: 'CodeSourceError',
+        boundaryRefusal: true,
+      })
+      expect(firstRefusal[0]).toMatchObject({
+        message: expect.stringContaining('line 1, column 14'),
+      })
+    }))
+
+  it.effect('runs a later valid program after one refusal without charging it', () =>
+    Effect.gen(function*() {
+      const { model, requests } = refusalScriptedModel([
+        refusalParts('code-1', 'run_program', 'async () => {'),
+        refusalParts('code-2', 'run_program', 'async () => ({ ok: true })'),
+        finalParts('{"answer":"done"}'),
+      ])
+      const budget = yield* makeUsageBudget(UsageBudgetLimits.make({ maxToolCalls: 1 }))
+      let attempts = 0
+
+      const executor = CodeExecutor.of({
+        execute: (request) =>
+          Effect.suspend(() => {
+            attempts += 1
+
+            return attempts === 1
+              ? Effect.fail(
+                CodeSourceError.make({
+                  implementation: refusalSandbox,
+                  reason: 'invalid',
+                  message: refusalMessage(request.source),
+                }),
+              )
+              : Effect.succeed(
+                CodeExecutionResult.make({
+                  implementation: refusalSandbox,
+                  value: { ok: true },
+                  logs: [],
+                  resourceUse: {
+                    wallTime: Duration.millis(1),
+                    hostCalls: 0,
+                    logBytes: 0,
+                    resultBytes: 11,
+                  },
+                }),
+              )
+          }),
+      })
+      const { agent, handlers } = refusalCodeMode(Layer.succeed(CodeExecutor, executor))
+
+      const events = yield* AgentRuntime.stream(Agent.withModel(agent, model), 'go', {
+        budget: toRunBudgetHook(budget),
+      }).pipe(
+        Stream.runCollect,
+        Effect.provide(handlers),
+      )
+
+      expect(attempts).toBe(2)
+      expect((yield* budget.snapshot).toolCalls).toBe(1)
+      expect(Array.from(events).at(-1)).toMatchObject({ _tag: 'RunCompleted' })
+      expect(refusalToolResults(requests[2])[1]).toMatchObject({ result: { ok: true } })
     }))
 })

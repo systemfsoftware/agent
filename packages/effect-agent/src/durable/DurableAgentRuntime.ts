@@ -48,6 +48,7 @@ import {
   type TurnId,
 } from '../core/Identifiers'
 import { IdGenerator } from '../core/IdGenerator'
+import { isCodeModeBoundaryRefusal } from '../core/internal/code-mode-refusal.schema'
 import { copyJson } from '../core/internal/json'
 import { utf8ByteLength } from '../core/internal/utf8'
 import { Receipt } from '../core/Receipt'
@@ -4084,7 +4085,13 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
       const payload = envelope.record.payload
 
       if (payload._tag === 'ModelResponseRecorded' && payload.runId === childRunId) turns += 1
-      if (payload._tag === 'ToolCallSettled' && payload.runId === childRunId) toolCalls += 1
+      if (
+        payload._tag === 'ToolCallSettled' &&
+        payload.runId === childRunId &&
+        !isCodeModeBoundaryRefusal(payload.result)
+      ) {
+        toolCalls += 1
+      }
     }
 
     return decodePersisted({ turns, toolCalls }).pipe(Effect.orDie)

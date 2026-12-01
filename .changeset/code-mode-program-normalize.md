@@ -1,5 +1,6 @@
 ---
+"@systemfsoftware/agent": patch
 "@systemfsoftware/agent-platform-cloudflare": patch
 ---
 
-The Dynamic Worker Code Mode executor now normalizes a program with `normalizeCode` from `@cloudflare/codemode` after stripping TypeScript annotations with `sucrase`, so a function expression, a trailing semicolon, a markdown code fence, `export default`, an IIFE, a statement list with top-level `await`, and a TypeScript-annotated program all run; a program that still does not parse is refused with a `CodeSourceError` carrying the parser message, its line and column, the offending line, and a valid example, instead of reaching the Worker Loader.
+The Dynamic Worker Code Mode executor now normalizes a model program written with TypeScript annotations, a markdown code fence, a bare or semicolon-terminated function expression, an `export default`, an IIFE, or a statement list with top-level `await`, and refuses a program that still does not parse with a `CodeSourceError` carrying the parser message, its line and column, the offending line, and a valid example. A program refused at that boundary never started, so its Tool Call no longer consumes the Run's Tool-call budget; three consecutive boundary refusals end the Run with an `AgentPolicyError` naming the Code Mode boundary-refusal limit.

@@ -102,6 +102,7 @@ export class CodeModeFailure extends Schema.TaggedError<CodeModeFailure>()('Code
   /** Invocation-ordered evidence that fits the egress budget. This is not a replay plan. */
   calls: Schema.optionalKey(Schema.Array(ProgrammaticCallRecord)),
   omittedCalls: Schema.optionalKey(Schema.Natural),
+  boundaryRefusal: Schema.optionalKey(Schema.Literal(true)),
 }) {}
 
 /** A selective documentation request is invalid or cannot fit its declared byte budget. */
@@ -928,6 +929,7 @@ const make = <
           message,
           logs: budgetedLogs(logs, remaining),
           ...(includeThrown ? { thrown: candidateThrown } : {}),
+          ...(error._tag === 'CodeSourceError' ? { boundaryRefusal: true } : {}),
         })
       })
 
@@ -1012,6 +1014,9 @@ const make = <
             message: failure.message,
             logs: failure.logs,
             ...(failure.thrown === undefined ? {} : { thrown: failure.thrown }),
+            ...(failure.boundaryRefusal === undefined
+              ? {}
+              : { boundaryRefusal: failure.boundaryRefusal }),
             calls,
             omittedCalls: 0,
           })

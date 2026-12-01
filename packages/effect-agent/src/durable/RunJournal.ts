@@ -1189,7 +1189,13 @@ export const projectRunJournalStream = Effect.fnUntraced(function*<
       ? candidate.id
       : undefined
 
-    policyUsage.toolCalls += calls.length
+    const refusals = calls.filter((call) =>
+      !call.providerExecuted &&
+      settledById.get(`tool-settled:${ownerRunId}:${payload.turn}:${call.id}`)?.boundaryRefusal ===
+        true
+    ).length
+
+    policyUsage.toolCalls += calls.length - refusals
     if (payload.toolExposure !== undefined) toolSelection = payload.toolExposure.selection
     if (incompleteToolTurns.has(record.recordId)) return
     for (const call of calls) {

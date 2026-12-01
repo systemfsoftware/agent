@@ -396,6 +396,9 @@ export interface RunBudgetHook<Error = never, Requirements = never> {
     effect: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | Error, R | Requirements>
   readonly consume: (delta: RunUsageDelta) => Effect.Effect<void, Error, Requirements>
+  readonly releaseToolCalls?: (
+    count: number,
+  ) => Effect.Effect<void, Error, Requirements>
 }
 
 /**

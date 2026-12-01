@@ -1,6 +1,7 @@
 import * as Brand from 'effect/Brand'
 
 import { type RunId, type ToolCallId } from '../../core/Identifiers'
+import { isCodeModeBoundaryRefusal } from '../../core/internal/code-mode-refusal.schema'
 import {
   type CanonicalRecordEnvelope,
   type CompactionCreated,
@@ -38,7 +39,9 @@ export interface JournalMetadata {
   readonly settledToolCallRecordIds: ReadonlySet<string>
   readonly settledById: ReadonlyMap<
     string,
-    Pick<ToolCallSettled, 'isFailure' | 'budgetRejected' | 'toolSelection'>
+    Pick<ToolCallSettled, 'isFailure' | 'budgetRejected' | 'toolSelection'> & {
+      readonly boundaryRefusal: boolean
+    }
   >
   readonly compactions: ReadonlyArray<{
     readonly payload: CompactionCreated
@@ -81,7 +84,9 @@ export const makeJournalMetadata = (ownerRunId: RunId | undefined) => {
 
   const settledById = new Map<
     string,
-    Pick<ToolCallSettled, 'isFailure' | 'budgetRejected' | 'toolSelection'>
+    Pick<ToolCallSettled, 'isFailure' | 'budgetRejected' | 'toolSelection'> & {
+      readonly boundaryRefusal: boolean
+    }
   >()
 
   const compactions: Array<{ readonly payload: CompactionCreated; readonly sequence: number }> = []
@@ -139,6 +144,7 @@ export const makeJournalMetadata = (ownerRunId: RunId | undefined) => {
         if (payload.runId === ownerRunId) {
           settledById.set(envelope.record.recordId, {
             isFailure: payload.isFailure,
+            boundaryRefusal: isCodeModeBoundaryRefusal(payload.result),
             ...(!('toolSelection' in payload) || payload.toolSelection === undefined
               ? {}
               : { toolSelection: payload.toolSelection }),

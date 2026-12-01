@@ -50,6 +50,7 @@ export const toRunBudgetHook = (
       Effect.flatMap((usage) => budget.consume(usage)),
       Effect.asVoid,
     ),
+  releaseToolCalls: (count) => budget.releaseToolCalls(count).pipe(Effect.asVoid),
 })
 
 export type ThreadAdapterError =
