@@ -4,4 +4,5 @@ const NormalizedProgram = Schema.TaggedStruct('Normalized', { moduleSource: Sche
 const InvalidProgram = Schema.TaggedStruct('Invalid', { message: Schema.String })
 const CodeModeProgramSchema = Schema.Union([NormalizedProgram, InvalidProgram])
 
+/** @internal */
 export type CodeModeProgram = typeof CodeModeProgramSchema.Type

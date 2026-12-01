@@ -84,6 +84,7 @@ const normalizedModule = (normalized: string): CodeModeProgram => {
   }
 }
 
+/** @internal */
 export const normalizeCodeModeProgram = (source: string): CodeModeProgram => {
   const result = normalizedProgram(source)
 

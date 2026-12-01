@@ -29,8 +29,8 @@ import * as Option from 'effect/Option'
 import * as Queue from 'effect/Queue'
 import * as Schema from 'effect/Schema'
 
-import { normalizeCodeModeProgram } from './CodeModeProgram'
 import { safeCauseDiagnostic, safeCauseMessage } from './internal/boundary'
+import { normalizeCodeModeProgram } from './internal/CodeModeProgram'
 
 /**
  * The Cloudflare Dynamic Worker `CodeExecutor` adapter (C4 of ADR-0017;
