@@ -134,12 +134,15 @@ export const connectBrowserVoice = Effect.fn('connectBrowserVoice')(function*(
 
         if (!response.ok) return yield* failed()
 
-        return yield* Effect.tryPromise({ try: () => response.json(), catch: failed })
+        return yield* Effect.tryPromise({
+          try: () => response.text(),
+          catch: failed,
+        })
       }),
     // Keep cancellation attached until the answer body has also been read.
     (controller) => Effect.sync(() => controller.abort()),
   ).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(VoiceAnswer)),
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(VoiceAnswer))),
     Effect.timeout('30 seconds'),
     Effect.mapError(failed),
   )

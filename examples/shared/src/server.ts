@@ -1,9 +1,9 @@
 import { OAuthScope, OAuthServer } from '@yielded/auth'
-import { Jwks } from '@yielded/jose'
-import { Cause, Context, Effect, Layer, Redacted, Schema } from 'effect'
+import { Cause, Context, Duration, Effect, Layer, Redacted, Schema } from 'effect'
 import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as Signature from 'effect/crypto/Signature'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
+import * as Jwks from 'effect/jose/Jwks'
 
 import { AccountClaims, AccountError } from './contract'
 
@@ -110,7 +110,7 @@ export class Authentication extends Context.Service<
         Jwks.layerRemote({
           url: env.AUTH_JWKS_URL ?? '',
           maxKeys: 16,
-          cacheTimeMs: 300_000,
+          timeToLive: Duration.millis(300_000),
         }),
       ),
       Layer.provide([
