@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-cloudflare
 
+## 0.5.1
+
+The Dynamic Worker Code Mode executor now normalizes a model program written with TypeScript annotations, a markdown code fence, a bare or semicolon-terminated function expression, an `export default`, an IIFE, or a statement list with top-level `await`, and refuses a program that still does not parse with a `CodeSourceError` carrying the parser message, its line and column, the offending line, and a valid example. A program refused at that boundary never started, so its Tool Call no longer consumes the Run's Tool-call budget; three consecutive boundary refusals end the Run with its own `CodeModeBoundaryRefusalLimitExceeded` stop tag, carrying the refusal limit and observed count, instead of a generic policy or budget stop.
+
 ## 0.5.0
 
 BEHAVIOR CHANGE (breaking): the Durable Object substrate is `@systemfsoftware/effect-cf`. Declare and import it where you declared and imported `effect-cf`; declare it as a peer so a host shares one module instance. Each domain now offers a `mount` beside its `make` — `ThreadObject.mount`, `CloudflareScheduling.mountScheduleOwnerObjectClass`, `CloudflareSubscriptions.mountSubscriptionPartitionObjectClass` and `CloudflareMemory.MemoryObject.mount` — which returns the object as a host-dispatched record for a host that already gated the instance and owns, or delegates, the alarm slot. Add consumer services and methods through an `extend: { layer, rpc }` option on both `make` and `mount`; an extension layer may require the domain's runtime services. `ThreadObject.layerInHost` and `layerHostConfig` are removed; move their callers to `extend`.
