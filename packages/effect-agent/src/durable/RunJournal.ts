@@ -416,6 +416,7 @@ export interface RunJournalProjection {
   readonly protectedContext?: Prompt.Prompt | undefined
   /** Last successful singleton Tool awaiting possible context-control interpretation by the engine. */
   readonly pendingContextToolCallId?: string | undefined
+  readonly consecutiveBoundaryRefusals: number
 }
 
 const initialPolicyUsage = () => ({
@@ -446,6 +447,7 @@ export const initialRunJournal = (history: Prompt.Prompt): RunJournalProjection 
   historyBefore: history,
   historyFrom: CanonicalSequence.make(1),
   committedTurns: 0,
+  consecutiveBoundaryRefusals: 0,
 })
 
 interface ProjectedResponseUsage {
@@ -1091,6 +1093,7 @@ export const projectRunJournalStream = Effect.fnUntraced(function*<
   let ownerTerminated = false
 
   const policyUsage = initialPolicyUsage()
+  let consecutiveBoundaryRefusals = 0
 
   const accountResponse = Effect.fnUntraced(function*(
     envelope: JournalRecordEnvelope,
@@ -1189,7 +1192,13 @@ export const projectRunJournalStream = Effect.fnUntraced(function*<
       ? candidate.id
       : undefined
 
-    policyUsage.toolCalls += calls.length
+    const refusals = calls.filter((call) =>
+      !call.providerExecuted &&
+      settledById.get(`tool-settled:${ownerRunId}:${payload.turn}:${call.id}`)?.boundaryRefusal ===
+        true
+    ).length
+
+    policyUsage.toolCalls += calls.length - refusals
     if (payload.toolExposure !== undefined) toolSelection = payload.toolExposure.selection
     if (incompleteToolTurns.has(record.recordId)) return
     for (const call of calls) {
@@ -1205,6 +1214,11 @@ export const projectRunJournalStream = Effect.fnUntraced(function*<
         continue
       }
       if (!('isFailure' in result)) continue
+      if ('boundaryRefusal' in result && result.boundaryRefusal === true) {
+        consecutiveBoundaryRefusals += 1
+        continue
+      }
+      consecutiveBoundaryRefusals = 0
       if (!result.isFailure && 'toolSelection' in result && result.toolSelection !== undefined) {
         toolSelection = result.toolSelection
       }
@@ -1614,6 +1628,7 @@ export const projectRunJournalStream = Effect.fnUntraced(function*<
     historyFrom,
     committedTurns: state.committedTurns,
     usage: unobservedModelCalls === 0 ? usage : { ...usage, unobservedModelCalls },
+    consecutiveBoundaryRefusals,
     ...(latestWindowId === undefined ? {} : { contextWindowId: latestWindowId }),
     ...(protectedContext === undefined ? {} : { protectedContext }),
     ...(ownerTerminated || pendingContextToolCallId === undefined

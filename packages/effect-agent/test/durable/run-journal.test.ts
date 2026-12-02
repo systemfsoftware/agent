@@ -230,6 +230,78 @@ const toolResults = (prompt: Prompt.Prompt): ReadonlyArray<unknown> =>
 
 describe('run journal batch split (plan §2.1)', () => {
   layer(NodeCrypto.layer)((it) => {
+    it.effect('counts consecutive boundary refusals for resume', () =>
+      Effect.gen(function*() {
+        const refusal = {
+          _tag: 'CodeModeFailure',
+          errorTag: 'CodeSourceError',
+          boundaryRefusal: true,
+          message: 'SyntaxError: Unexpected token',
+        }
+        const refusalTurn: ReadonlyArray<Prompt.Message> = [
+          Prompt.makeMessage('assistant', {
+            content: [
+              Prompt.makePart('tool-call', {
+                id: 'call-1',
+                name: 'run_program',
+                params: { code: 'async () => {' },
+                providerExecuted: false,
+              }),
+            ],
+          }),
+          Prompt.makeMessage('tool', {
+            content: [
+              Prompt.makePart('tool-result', {
+                id: 'call-1',
+                name: 'run_program',
+                result: refusal,
+                isFailure: true,
+                providerExecuted: false,
+              }),
+            ],
+          }),
+        ]
+        const successTurn: ReadonlyArray<Prompt.Message> = [
+          Prompt.makeMessage('assistant', {
+            content: [
+              Prompt.makePart('tool-call', {
+                id: 'call-1',
+                name: 'run_program',
+                params: { code: 'async () => ({ ok: true })' },
+                providerExecuted: false,
+              }),
+            ],
+          }),
+          Prompt.makeMessage('tool', {
+            content: [
+              Prompt.makePart('tool-result', {
+                id: 'call-1',
+                name: 'run_program',
+                result: { ok: true },
+                isFailure: false,
+                providerExecuted: false,
+              }),
+            ],
+          }),
+        ]
+
+        const first = yield* turnCanonicalBatch(turnInput(refusalTurn))
+        const second = yield* turnCanonicalBatch(turnInput(refusalTurn, 2))
+        const third = yield* turnCanonicalBatch(turnInput(successTurn, 3))
+
+        expect(
+          (yield* projectRunJournal(envelopesOf([first]), RUN_ID)).consecutiveBoundaryRefusals,
+        ).toBe(1)
+        expect(
+          (yield* projectRunJournal(envelopesOf([first, second]), RUN_ID))
+            .consecutiveBoundaryRefusals,
+        ).toBe(2)
+        expect(
+          (yield* projectRunJournal(envelopesOf([first, second, third]), RUN_ID))
+            .consecutiveBoundaryRefusals,
+        ).toBe(0)
+      }))
+
     it.effect(
       'journals native provider results after the engine freezes snapshot array prototypes',
       () =>

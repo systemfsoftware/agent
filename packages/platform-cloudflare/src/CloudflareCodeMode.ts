@@ -30,6 +30,7 @@ import * as Queue from 'effect/Queue'
 import * as Schema from 'effect/Schema'
 
 import { safeCauseDiagnostic, safeCauseMessage } from './internal/boundary'
+import { normalizeCodeModeProgram } from './internal/CodeModeProgram'
 
 /**
  * The Cloudflare Dynamic Worker `CodeExecutor` adapter (C4 of ADR-0017;
@@ -84,10 +85,10 @@ class CodeModePassHostTarget extends RpcTarget implements CodeModePassHost {
 
 /**
  * The fixed harness loaded as the dynamic worker's main module. The generated
- * source becomes `program.mjs` (`export default (<expression>);`) — a module,
- * never `eval`. The harness installs namespace globals and a bounded console,
- * imports the program, invokes it exactly once, and returns one envelope the
- * host validates through Effect Schema.
+ * source becomes `program.js` — a module, never `eval` — holding one default
+ * export. The harness installs namespace globals and a bounded console, imports
+ * the program, invokes it exactly once, and returns one envelope the host
+ * validates through Effect Schema.
  */
 const HARNESS_MODULE = String.raw`
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -446,6 +447,15 @@ const makeExecute = (
         message: `Source is ${sourceBytes} bytes; the request allows ${request.limits.maxSourceBytes}`,
       })
     }
+    const program = normalizeCodeModeProgram(request.source)
+
+    if (program._tag === 'Invalid') {
+      return yield* CodeSourceError.make({
+        implementation: dynamicWorkerImplementation,
+        reason: 'invalid',
+        message: program.message,
+      })
+    }
     for (const namespace of request.namespaces) {
       if (reservedHarnessGlobals.has(namespace.name)) {
         return yield* CodeExecutorUnsupportedError.make({
@@ -643,7 +653,7 @@ const makeExecute = (
       mainModule: 'harness.js',
       modules: {
         'harness.js': HARNESS_MODULE,
-        'program.js': `export default (\n${request.source}\n);`,
+        'program.js': program.moduleSource,
       },
       env: {
         CODE_MODE_PASS: encodeHarnessPassConfig({

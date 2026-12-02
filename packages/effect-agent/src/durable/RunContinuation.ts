@@ -10,6 +10,7 @@ import * as Stream from 'effect/Stream'
 import { AgentPersistenceCapacityError } from '../core/AgentError'
 import type { RunId, SubmissionId, ThreadId } from '../core/Identifiers'
 import { ToolCallId } from '../core/Identifiers'
+import { isCodeModeBoundaryRefusal } from '../core/internal/code-mode-refusal.schema'
 import { utf8ByteLength } from '../core/internal/utf8'
 import { resolveEvidence } from './internal/evidence'
 import { continuationUsage } from './internal/usage-totals'
@@ -861,6 +862,8 @@ const advanceFacts = Effect.fnUntraced(function*(
       message.role === 'assistant' && typeof message.content !== 'string' ? message.content : []
     )
 
+    let refusals = 0
+
     for (const call of parts) {
       if (call.type !== 'tool-call') continue
 
@@ -876,10 +879,15 @@ const advanceFacts = Effect.fnUntraced(function*(
       ) {
         continue
       }
+      if (!call.providerExecuted && isCodeModeBoundaryRefusal(result)) {
+        refusals += 1
+        continue
+      }
       accounting.consecutiveToolFailures = result.isFailure
         ? accounting.consecutiveToolFailures + 1
         : 0
     }
+    accounting.toolCalls = Math.max(0, accounting.toolCalls - refusals)
     accounting.accountedToolTurn = response.turn
     results.clear()
     if (position !== 'settling' && position !== 'settled') position = 'awaiting-model'

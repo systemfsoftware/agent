@@ -1,6 +1,6 @@
 {
   "name": "@systemfsoftware/agent-platform-cloudflare",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Cloudflare Layer assembly for Effect Agent: Durable Objects and Browser Run adapters.",
   "license": "MIT",
   "repository": {
@@ -134,12 +134,15 @@
     "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
   },
   "dependencies": {
+    "@cloudflare/codemode": "0.5.6",
     "@effect/platform-browser": "catalog:",
     "@effect/sql-sqlite-do": "catalog:",
     "@systemfsoftware/agent": "workspace:*",
     "@systemfsoftware/agent-storage-cloudflare": "workspace:*",
     "@systemfsoftware/agent-storage-sql": "workspace:*",
-    "puppeteer-core": "catalog:"
+    "acorn": "^8.19.0",
+    "puppeteer-core": "catalog:",
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
