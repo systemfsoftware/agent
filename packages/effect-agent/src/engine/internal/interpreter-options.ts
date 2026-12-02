@@ -406,6 +406,7 @@ export type RunTurnResumeSettledCall = typeof RunTurnResumeSettledCallSchema.Typ
  */
 export const RunResumeUsageSchema = Schema.Struct({
   ...RunPolicyUsage.fields,
+  consecutiveBoundaryRefusals: Schema.optionalKey(Schema.Natural),
   modelCalls: Schema.Natural,
   webSearchCalls: Schema.optionalKey(Schema.Natural),
   inputTokens: Schema.Natural,

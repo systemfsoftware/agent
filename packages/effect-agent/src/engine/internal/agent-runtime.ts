@@ -55,6 +55,7 @@ import {
   AgentRunDispositionError,
   type AgentToolAuthorizationCheckError,
   AgentToolAuthorizationDenied,
+  CodeModeBoundaryRefusalLimitExceeded,
   ContextBudgetError,
   ContextOverflowError,
   ModelProtocolError,
@@ -74,6 +75,7 @@ import {
 } from '../../core/Identifiers'
 import { IdGenerator } from '../../core/IdGenerator'
 import { nativeUpdateId } from '../../core/internal/agent-updates'
+import { isCodeModeBoundaryRefusal } from '../../core/internal/code-mode-refusal.schema'
 import { completionDispositionCheck, CompletionMetadata, completionMetadataCheck } from '../../core/internal/completion'
 import { copyJson } from '../../core/internal/json'
 import { utf8ByteLength } from '../../core/internal/utf8'
@@ -436,6 +438,7 @@ export type AgentRuntimeFailure<
   | Agent.Failure<AgentValue>
   | ([Agent.UpdatesSchema<AgentValue>] extends [never] ? never : UpdateError)
   | AgentPolicyError
+  | CodeModeBoundaryRefusalLimitExceeded
   | ContextBudgetError
   | ContextOverflowError
   | CompactionError
@@ -563,6 +566,7 @@ interface RunContext {
   readonly childUsage: Map<RunId, Effect.Effect<RunUsageReport>>
   readonly liveChildren: Set<RunId>
   consecutiveToolFailures: number
+  consecutiveBoundaryRefusals: number
   inputTokens: number
   outputTokens: number
   /** The most recent model call's provider-reported tokens — the live-context estimate (RUN-023). */
@@ -712,6 +716,7 @@ interface TurnTrace {
     readonly name: string
     readonly encodedResult: unknown
     readonly isFailure: boolean
+    readonly boundaryRefusal?: boolean
     readonly cause?: Cause.Cause<unknown> | undefined
     /** Settled synthetically by budget rejection: no handler ran, exempt from repeated-failure folding. */
     readonly budgetRejected?: boolean
@@ -1554,6 +1559,7 @@ const decodeResumeUsage = Effect.fnUntraced(function*(input: unknown) {
       'children',
       'modelRestarts',
       'webSearchCalls',
+      'consecutiveBoundaryRefusals',
     ] satisfies ReadonlyArray<keyof RunResumeUsage>
   ) {
     const value = yield* readSnapshotProperty(input, key, invalid, true)
@@ -2295,6 +2301,9 @@ const executePreparedToolCall = Effect.fnUntraced(function*<
       name: call.name,
       encodedResult,
       isFailure: result.isFailure,
+      ...(isCodeModeBoundaryRefusal({ isFailure: result.isFailure, result: result.encodedResult })
+        ? { boundaryRefusal: true }
+        : {}),
       ...(failureCause === undefined ? {} : { cause: failureCause }),
     }
     terminalResultCommitted = true
@@ -2959,19 +2968,23 @@ const schedulingConcurrency = Effect.fnUntraced(function*(
   return Math.min(configured, concurrency)
 })
 
+type ToolOutcome = 'success' | 'failure' | 'refused'
+
+const BOUNDARY_REFUSAL_LIMIT = 3
+
 /**
  * One terminal outcome per declared Tool Call of the completed Turn, in
  * declaration order. Provider-executed results are read from the response
  * parts; application results from the settled batch.
  */
-const turnToolFailures = (trace: TurnTrace): ReadonlyArray<boolean> => {
-  const outcomes: Array<boolean> = []
+const turnToolOutcomes = (trace: TurnTrace): ReadonlyArray<ToolOutcome> => {
+  const outcomes: Array<ToolOutcome> = []
 
   for (const [id, call] of trace.toolCalls) {
     if (call.providerExecuted) {
       for (const part of trace.parts) {
         if (part.type === 'tool-result' && part.id === id && part.preliminary !== true) {
-          outcomes.push(part.isFailure)
+          outcomes.push(part.isFailure ? 'failure' : 'success')
           break
         }
       }
@@ -2979,31 +2992,58 @@ const turnToolFailures = (trace: TurnTrace): ReadonlyArray<boolean> => {
     }
     const result = trace.applicationToolResults.find((candidate) => candidate?.id === id)
 
-    // Budget-rejected calls never ran a handler; they neither advance nor
-    // reset the consecutive-failure counter.
     if (result !== undefined && result.budgetRejected !== true) {
-      outcomes.push(result.isFailure)
+      outcomes.push(
+        result.boundaryRefusal === true ? 'refused' : result.isFailure ? 'failure' : 'success',
+      )
     }
   }
 
   return outcomes
 }
 
+const boundaryRefusalCount = (trace: TurnTrace): number =>
+  trace.applicationToolResults.filter((result) => result?.boundaryRefusal === true).length
+
 /**
  * Fold the completed Turn's terminal Tool outcomes into the Run's
- * consecutive-failure counter in declaration order, then enforce the
- * repeated-failure Stop Policy before the next model request. A terminal
- * success resets the counter; a `repeatedFailureLimit` of `0` disables the
- * bound.
+ * consecutive-failure and boundary-refusal counters in declaration order, then
+ * enforce both Stop Policies before the next model request. A terminal success
+ * resets both counters; a `repeatedFailureLimit` of `0` disables only the
+ * failure bound. A boundary refusal returns the Tool Call it charged, because
+ * the program never ran.
  */
 const applyRepeatedFailurePolicy = (
   context: RunContext,
   trace: TurnTrace,
   repeatedFailureLimit: number,
-): Effect.Effect<void, AgentPolicyError> =>
-  Effect.suspend(() => {
-    for (const isFailure of turnToolFailures(trace)) {
-      context.consecutiveToolFailures = isFailure ? context.consecutiveToolFailures + 1 : 0
+  budget:
+    | { readonly releaseToolCalls?: (count: number) => Effect.Effect<void> }
+    | undefined,
+): Effect.Effect<void, AgentPolicyError | CodeModeBoundaryRefusalLimitExceeded> =>
+  Effect.gen(function*() {
+    let refusals = 0
+
+    for (const outcome of turnToolOutcomes(trace)) {
+      if (outcome === 'refused') {
+        refusals += 1
+        context.consecutiveBoundaryRefusals += 1
+        continue
+      }
+      context.consecutiveBoundaryRefusals = 0
+      context.consecutiveToolFailures = outcome === 'success' ? 0 : context.consecutiveToolFailures + 1
+    }
+
+    if (refusals > 0 && budget?.releaseToolCalls !== undefined) {
+      yield* budget.releaseToolCalls(refusals)
+    }
+    if (context.consecutiveBoundaryRefusals >= BOUNDARY_REFUSAL_LIMIT) {
+      return yield* CodeModeBoundaryRefusalLimitExceeded.make({
+        limit: BOUNDARY_REFUSAL_LIMIT,
+        refusals: context.consecutiveBoundaryRefusals,
+        message:
+          `Agent reached its ${BOUNDARY_REFUSAL_LIMIT} consecutive Code Mode boundary refusal limit; the refused program never started and its refusal reports the syntax error`,
+      })
     }
     if (repeatedFailureLimit > 0 && context.consecutiveToolFailures >= repeatedFailureLimit) {
       const cause = Cause.fromReasons(
@@ -3014,18 +3054,14 @@ const applyRepeatedFailurePolicy = (
         ),
       )
 
-      return Effect.fail(
-        FailureDiagnostic.withCause(
-          AgentPolicyError.make({
-            limit: 'repeated-failures',
-            message: `Agent reached its ${repeatedFailureLimit} consecutive Tool Call failure limit`,
-          }),
-          cause,
-        ),
+      return yield* FailureDiagnostic.withCause(
+        AgentPolicyError.make({
+          limit: 'repeated-failures',
+          message: `Agent reached its ${repeatedFailureLimit} consecutive Tool Call failure limit`,
+        }),
+        cause,
       )
     }
-
-    return Effect.void
   })
 
 const inputsToPrompt = (
@@ -7175,7 +7211,7 @@ const makeTurn = <
             const steering = yield* drainInputs(context, options)
             const nextPrompt = yield* appendDrainedInputs(context, history, steering, options)
 
-            return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls))
+            return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls - boundaryRefusalCount(trace)))
           })
 
           /**
@@ -7229,11 +7265,12 @@ const makeTurn = <
                 context,
                 trace,
                 agent.definition.policy.repeatedFailureLimit,
+                options.budget,
               )
               yield* settleTurn(context, trace, turn, turnId, options)
               const nextPrompt = yield* appendDrainedInputs(context, history, queued, options)
 
-              return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls))
+              return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls - boundaryRefusalCount(trace)))
             }
 
             const output = yield* prepareWithinDeadline(
@@ -7387,12 +7424,13 @@ const makeTurn = <
                     context,
                     trace,
                     agent.definition.policy.repeatedFailureLimit,
+                    options.budget,
                   )
 
                   const steering = yield* drainInputs(context, options)
                   const nextPrompt = yield* appendDrainedInputs(context, history, steering, options)
 
-                  return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls))
+                  return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls - boundaryRefusalCount(trace)))
                 }),
               )
             }
@@ -7755,6 +7793,7 @@ const toolBatchContinuation = <
         context,
         trace,
         agent.definition.policy.repeatedFailureLimit,
+        options.budget,
       )
 
       const rolloverResult = orderedResults.length === 1 ? orderedResults[0] : undefined
@@ -7818,7 +7857,7 @@ const toolBatchContinuation = <
           ? 'tokens'
           : turn > bounds.maxTurns
           ? 'turns'
-          : toolCalls + context.programmaticToolCalls > bounds.maxToolCalls
+          : toolCalls - boundaryRefusalCount(trace) + context.programmaticToolCalls > bounds.maxToolCalls
           ? 'tool-calls'
           : context.exhaustedDimension
 
@@ -7848,7 +7887,7 @@ const toolBatchContinuation = <
       }
       const nextPrompt = yield* appendDrainedInputs(context, history, steering, options)
 
-      return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls))
+      return yield* Effect.succeed(nextTurn(nextPrompt, turn + 1, toolCalls - boundaryRefusalCount(trace)))
     }),
   ).pipe(
     Effect.catchCauseIf(
@@ -8222,6 +8261,9 @@ const makeResumeTurn = <
           name: declared.name,
           encodedResult: settledCall.result,
           isFailure: settledCall.isFailure,
+          ...(isCodeModeBoundaryRefusal(settledCall)
+            ? { boundaryRefusal: true }
+            : {}),
           ...(settledCall.budgetRejected === undefined
             ? {}
             : { budgetRejected: settledCall.budgetRejected }),
@@ -8796,6 +8838,7 @@ function executeWithCompletion<
             ),
             liveChildren: new Set(),
             consecutiveToolFailures: resumeUsage?.consecutiveToolFailures ?? 0,
+            consecutiveBoundaryRefusals: resumeUsage?.consecutiveBoundaryRefusals ?? 0,
             inputTokens: resumeUsage?.inputTokens ?? 0,
             outputTokens: resumeUsage?.outputTokens ?? 0,
             lastInputTokens: resumeUsage?.lastInputTokens ?? 0,
