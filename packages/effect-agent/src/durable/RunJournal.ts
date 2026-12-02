@@ -1214,7 +1214,7 @@ export const projectRunJournalStream = Effect.fnUntraced(function*<
         continue
       }
       if (!('isFailure' in result)) continue
-      if (result.isFailure && 'boundaryRefusal' in result && result.boundaryRefusal === true) {
+      if ('boundaryRefusal' in result && result.boundaryRefusal === true) {
         consecutiveBoundaryRefusals += 1
         continue
       }

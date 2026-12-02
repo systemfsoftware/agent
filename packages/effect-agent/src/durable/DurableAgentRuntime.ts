@@ -4088,7 +4088,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
       if (
         payload._tag === 'ToolCallSettled' &&
         payload.runId === childRunId &&
-        !isCodeModeBoundaryRefusal(payload.result)
+        !isCodeModeBoundaryRefusal(payload)
       ) {
         toolCalls += 1
       }

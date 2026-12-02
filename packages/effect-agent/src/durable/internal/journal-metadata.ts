@@ -144,7 +144,7 @@ export const makeJournalMetadata = (ownerRunId: RunId | undefined) => {
         if (payload.runId === ownerRunId) {
           settledById.set(envelope.record.recordId, {
             isFailure: payload.isFailure,
-            boundaryRefusal: isCodeModeBoundaryRefusal(payload.result),
+            boundaryRefusal: isCodeModeBoundaryRefusal(payload),
             ...(!('toolSelection' in payload) || payload.toolSelection === undefined
               ? {}
               : { toolSelection: payload.toolSelection }),

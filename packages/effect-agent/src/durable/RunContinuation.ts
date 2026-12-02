@@ -879,7 +879,7 @@ const advanceFacts = Effect.fnUntraced(function*(
       ) {
         continue
       }
-      if (!call.providerExecuted && isCodeModeBoundaryRefusal(result.result)) {
+      if (!call.providerExecuted && isCodeModeBoundaryRefusal(result)) {
         refusals += 1
         continue
       }

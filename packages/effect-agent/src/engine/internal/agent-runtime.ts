@@ -2301,7 +2301,7 @@ const executePreparedToolCall = Effect.fnUntraced(function*<
       name: call.name,
       encodedResult,
       isFailure: result.isFailure,
-      ...(result.isFailure && isCodeModeBoundaryRefusal(result.encodedResult)
+      ...(isCodeModeBoundaryRefusal({ isFailure: result.isFailure, result: result.encodedResult })
         ? { boundaryRefusal: true }
         : {}),
       ...(failureCause === undefined ? {} : { cause: failureCause }),
@@ -8261,7 +8261,7 @@ const makeResumeTurn = <
           name: declared.name,
           encodedResult: settledCall.result,
           isFailure: settledCall.isFailure,
-          ...(settledCall.isFailure && isCodeModeBoundaryRefusal(settledCall.result)
+          ...(isCodeModeBoundaryRefusal(settledCall)
             ? { boundaryRefusal: true }
             : {}),
           ...(settledCall.budgetRejected === undefined
