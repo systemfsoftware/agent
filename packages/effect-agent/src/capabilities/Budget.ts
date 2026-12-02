@@ -100,6 +100,7 @@ export interface UsageBudgetNode {
    */
   readonly retire: Effect.Effect<void>
   readonly consume: (delta: UsageDelta) => Effect.Effect<UsageTotals, BudgetExceeded>
+  readonly releaseToolCalls: (count: number) => Effect.Effect<UsageTotals>
   readonly snapshot: Effect.Effect<UsageTotals>
   /**
    * Guard stalled model/tool work with the earliest configured ancestor deadline.
@@ -281,12 +282,12 @@ const makeNode = (
 ): UsageBudgetNode => {
   const hierarchy = [...ancestors, key]
 
-  const retiredDefect = () =>
-    Effect.die(
-      RetiredBudgetHandle.make({
-        message: `Usage budget handle ${config.level}:${config.id} was used after retirement`,
-      }),
-    )
+  const retiredHandle = () =>
+    RetiredBudgetHandle.make({
+      message: `Usage budget handle ${config.level}:${config.id} was used after retirement`,
+    })
+
+  const retiredDefect = () => Effect.die(retiredHandle())
 
   const liveHierarchy = (state: BudgetLedger): ReadonlyArray<LedgerNode> | undefined => {
     const current = state.nodes.get(key)
@@ -506,6 +507,36 @@ const makeNode = (
         ),
       ),
     snapshot,
+    releaseToolCalls: (count) =>
+      Ref.modify(ledger, (state): readonly [UsageTotals | undefined, BudgetLedger] => {
+        if (liveHierarchy(state) === undefined) return [undefined, state]
+        const updates = new Map<string, LedgerNode>()
+
+        for (const ancestorKey of hierarchy) {
+          const node = state.nodes.get(ancestorKey)
+
+          if (node === undefined) return [undefined, state]
+          updates.set(ancestorKey, {
+            ...node,
+            totals: UsageTotals.make({
+              ...node.totals,
+              toolCalls: Math.max(0, node.totals.toolCalls - count),
+            }),
+          })
+        }
+        const nextNodes = new Map(state.nodes)
+
+        for (const [updatedKey, updatedNode] of updates) nextNodes.set(updatedKey, updatedNode)
+        const value = updates.get(key)?.totals
+
+        return [value, { nodes: nextNodes }]
+      }).pipe(
+        Effect.filterOrFail(
+          (value): value is UsageTotals => value !== undefined,
+          () => retiredHandle(),
+        ),
+        Effect.orDie,
+      ),
     guard,
   }
 }

@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import type * as Schema from 'effect/Schema'
 import { build } from 'esbuild'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -78,6 +79,48 @@ describe('DEPLOY-011 Cloudflare Dynamic Worker CodeExecutor', () => {
 
     expect(response.ok).toBe(true)
     expect(payload.failures).toEqual([])
+  }, 120_000)
+
+  it('normalizes model-authored program shapes before the Worker Loader compiles them', async () => {
+    const response = await runtime.dispatchFetch('http://placeholder/program-corpus')
+
+    expect(response.ok).toBe(true)
+    const payload = (await response.json()) as {
+      readonly outcomes: ReadonlyArray<{
+        readonly label: string
+        readonly tag: string
+        readonly value: Schema.Json
+        readonly reason: Schema.Json
+        readonly message: Schema.Json
+      }>
+    }
+    const byLabel = Object.fromEntries(
+      payload.outcomes.map((outcome) => [outcome.label, outcome]),
+    )
+
+    expect(byLabel).toMatchObject({
+      'function-expression': { tag: 'success', value: { shape: 'function' } },
+      'trailing-semicolon': { tag: 'success', value: { shape: 'semicolon' } },
+      'markdown-fence': { tag: 'success', value: { shape: 'fence' } },
+      'top-level-await': { tag: 'success', value: 42 },
+      'iife': { tag: 'success', value: { shape: 'iife' } },
+      'export-default-function': { tag: 'success', value: { shape: 'export' } },
+      'export-default-value': { tag: 'success', value: 7 },
+      'export-default-declaration': { tag: 'success', value: { shape: 'declaration' } },
+      'function-declaration-called': { tag: 'success', value: { shape: 'called' } },
+      'typescript-annotations': { tag: 'success', value: 'a-b' },
+      'typescript-arrow': { tag: 'success', value: { shape: 'ts' } },
+      'typescript-fence': { tag: 'success', value: 'a-b' },
+      'statement-list-with-tool': { tag: 'success', value: { first: 'ledger' } },
+      'invalid-syntax': { tag: 'CodeSourceError', reason: 'invalid' },
+    })
+    expect(byLabel['invalid-syntax'].message).toEqual(expect.stringMatching(/line 1, column 14/))
+    expect(byLabel['invalid-syntax'].message).toEqual(
+      expect.stringContaining('async () => {'),
+    )
+    expect(byLabel['invalid-syntax'].message).toEqual(
+      expect.stringContaining('Example: async () => ({ ok: true })'),
+    )
   }, 120_000)
 
   // Regression evidence:

@@ -71,6 +71,14 @@ export class AgentPolicyError extends Schema.TaggedError<AgentPolicyError>()('Ag
   declare readonly cause?: unknown
 }
 
+export class CodeModeBoundaryRefusalLimitExceeded extends Schema.TaggedError<
+  CodeModeBoundaryRefusalLimitExceeded
+>()('CodeModeBoundaryRefusalLimitExceeded', {
+  limit: Schema.Natural,
+  refusals: Schema.Natural,
+  message: Schema.String,
+}) {}
+
 /** A native Effect AI Tool approval was explicitly denied before its Handler started. */
 export class AgentApprovalDenied extends Schema.TaggedError<AgentApprovalDenied>()(
   'AgentApprovalDenied',
@@ -191,6 +199,7 @@ export const AgentError = Schema.Union([
   AgentOutputError,
   AgentRunDispositionError,
   AgentPolicyError,
+  CodeModeBoundaryRefusalLimitExceeded,
   AgentApprovalDenied,
   AgentToolAuthorizationDenied,
   AgentToolAuthorizationCheckError,
