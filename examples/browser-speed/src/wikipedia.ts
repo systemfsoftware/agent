@@ -146,7 +146,7 @@ export const prepareWikipedia = Effect.fnUntraced(function*(challenge: Wikipedia
         url: page.url(),
         canonical: await page.$eval(
           'link[rel="canonical"]',
-          (element) => element.getAttribute('href') ?? '',
+          (element: { getAttribute(name: string): string | null }) => element.getAttribute('href') ?? '',
         ),
       }))
 

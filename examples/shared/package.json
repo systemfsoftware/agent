@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@yielded/auth": "catalog:",
-    "@yielded/jose": "catalog:",
     "effect": "catalog:",
     "@systemfsoftware/effect-cf": "catalog:"
   },
