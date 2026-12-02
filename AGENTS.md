@@ -50,12 +50,12 @@ Load a doc when its trigger fires, not before.
 
 ## Boundaries
 
-| Surface                                                                                                                                        | Your limit                                                          |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Graders: the oxlint, dprint and commitlint configs, `oxlint.baseline.json`, `.github/workflows/`, `.mergify.yml`                               | Never change one to make your work pass; change the implementation. |
-| Law: `CODING_STANDARDS.md`, `REVIEW.md`, this file                                                                                             | Change only when the task is to change the law.                     |
-| Vendored: `repos/**`                                                                                                                           | Read only; update with `git subtree pull`.                          |
-| Everything else                                                                                                                                | Edit as the task needs.                                             |
+| Surface                                                                                                          | Your limit                                                          |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Graders: the oxlint, dprint and commitlint configs, `oxlint.baseline.json`, `.github/workflows/`, `.mergify.yml` | Never change one to make your work pass; change the implementation. |
+| Law: `CODING_STANDARDS.md`, `REVIEW.md`, this file                                                               | Change only when the task is to change the law.                     |
+| Vendored: `repos/**`                                                                                             | Read only; update with `git subtree pull`.                          |
+| Everything else                                                                                                  | Edit as the task needs.                                             |
 
 Doppler is the only credential store. Never print a secret.
 
