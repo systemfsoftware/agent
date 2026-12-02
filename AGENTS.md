@@ -55,7 +55,6 @@ Load a doc when its trigger fires, not before.
 | Graders: the oxlint, dprint and commitlint configs, `oxlint.baseline.json`, `.github/workflows/`, `.mergify.yml`                               | Never change one to make your work pass; change the implementation. |
 | Law: `CODING_STANDARDS.md`, `REVIEW.md`, this file                                                                                             | Change only when the task is to change the law.                     |
 | Vendored: `repos/**`                                                                                                                           | Read only; update with `git subtree pull`.                          |
-| Owner-reserved: `root`/`sudo`, spend and pricing, repository visibility, credentials outside the fleet's GitHub, Cloudflare and Doppler grants | Ask once, with the exact command or decision.                       |
 | Everything else                                                                                                                                | Edit as the task needs.                                             |
 
 Doppler is the only credential store. Never print a secret.
