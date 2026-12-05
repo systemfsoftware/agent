@@ -1,0 +1,61 @@
+{
+  "name": "@systemfsoftware/agent-platform-bun",
+  "version": "0.0.0",
+  "description": "Bun platform adapters for Effect Agent: an isolated microVM CodeExecutor for generated JavaScript.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/systemfsoftware/agent.git",
+    "directory": "packages/platform-bun"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    ".": "./src/index.ts",
+    "./code-executor": "./src/CodeExecutor.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./code-executor": {
+        "types": "./dist/CodeExecutor.d.mts",
+        "default": "./dist/CodeExecutor.mjs"
+      }
+    },
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -b",
+    "test": "vitest run --passWithNoTests",
+    "test:conformance-bun": "bun run tests/__fixtures__/conformance-runner.ts",
+    "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
+  },
+  "dependencies": {
+    "@systemfsoftware/agent": "workspace:*",
+    "microsandbox": "catalog:"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@effect/platform-bun": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@systemfsoftware/agent-testing": "workspace:*",
+    "@systemfsoftware/effect-gherkin-spec": "catalog:",
+    "@systemfsoftware/vitest": "catalog:",
+    "effect": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "^4.1.0"
+  }
+}

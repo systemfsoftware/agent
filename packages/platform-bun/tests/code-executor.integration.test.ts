@@ -3,7 +3,7 @@ import * as NodePath from '@effect/platform-node/NodePath'
 import {
   microVmCodeExecutorLayer,
   type MicroVmCodeExecutorOptions,
-} from '@systemfsoftware/agent-platform-node/node-code-executor'
+} from '@systemfsoftware/agent-platform-bun/code-executor'
 import {
   CodeExecutionHost,
   CodeExecutionLimits,
@@ -96,7 +96,7 @@ const withPinnedLibrary = <A, E, R>(
 
 const Feature = makeFeature({ it })
 
-Feature('Executing generated JavaScript in the Node CodeExecutor', { timeout: 300_000 })
+Feature('Executing generated JavaScript in the Bun CodeExecutor', { timeout: 300_000 })
   .live('each pass boots a real microVM and waits on its guest process')
   .withLayer(Layer.merge(NodeFileSystem.layer, NodePath.layer))
   .body(({ scenario }) => {

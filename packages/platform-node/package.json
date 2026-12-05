@@ -16,7 +16,6 @@
   "sideEffects": [],
   "exports": {
     ".": "./src/index.ts",
-    "./node-code-executor": "./src/NodeCodeExecutor.ts",
     "./node-durable-agent-runtime": "./src/NodeDurableAgentRuntime.ts",
     "./node-durable-host": "./src/NodeDurableHost.ts",
     "./node-scheduling": "./src/NodeScheduling.ts",
@@ -29,10 +28,6 @@
       ".": {
         "types": "./dist/index.d.mts",
         "default": "./dist/index.mjs"
-      },
-      "./node-code-executor": {
-        "types": "./dist/NodeCodeExecutor.d.mts",
-        "default": "./dist/NodeCodeExecutor.mjs"
       },
       "./node-durable-agent-runtime": {
         "types": "./dist/NodeDurableAgentRuntime.d.mts",
@@ -67,14 +62,11 @@
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@systemfsoftware/agent": "workspace:*",
-    "@systemfsoftware/agent-storage-sqlite": "workspace:*",
-    "microsandbox": "catalog:"
+    "@systemfsoftware/agent-storage-sqlite": "workspace:*"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@effect/vitest": "catalog:",
-    "@systemfsoftware/effect-gherkin-spec": "catalog:",
-    "@systemfsoftware/vitest": "catalog:",
     "effect": "catalog:",
     "esbuild": "catalog:",
     "tsdown": "catalog:",

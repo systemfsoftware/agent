@@ -51,8 +51,13 @@ const writeLog = (...values) => {
   logBytes += bytes
 }
 
+let outbox = Promise.resolve()
+
 const emit = (message, done) => {
-  process.stdout.write(JSON.stringify(message) + '\n', done)
+  const text = JSON.stringify(message) + '\n'
+
+  outbox = outbox.then(() => Bun.write(Bun.stdout, text))
+  if (done !== undefined) outbox = outbox.then(done)
 }
 
 const finish = (message) => {

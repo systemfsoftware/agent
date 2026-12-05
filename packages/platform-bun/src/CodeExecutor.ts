@@ -29,6 +29,7 @@ import * as Layer from 'effect/Layer'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Queue from 'effect/Queue'
+import * as Random from 'effect/Random'
 import * as Schema from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 import * as Semaphore from 'effect/Semaphore'
@@ -47,7 +48,7 @@ import {
 
 export const microVmCodeExecutorImplementation = SandboxImplementation.make({
   isolation: 'isolated',
-  identity: 'node-microvm-javascript',
+  identity: 'bun-microvm-javascript',
 })
 
 const GUEST_DIR = '/opt/code-executor'
@@ -58,7 +59,7 @@ const SCRATCH_UID = 65_534
 const SCRATCH_GID = 65_534
 const GUEST_USER = `${SCRATCH_UID}:${SCRATCH_GID}`
 const DEFAULT_SCRATCH_MIB = 64
-const DEFAULT_IMAGE = 'node:22-alpine'
+const DEFAULT_IMAGE = 'oven/bun:1-alpine'
 const PROVISION_SCRIPT =
   `chown ${SCRATCH_UID}:${SCRATCH_GID} ${GUEST_SCRATCH} && chmod 700 ${GUEST_SCRATCH} && mount -o remount,ro / && mount -o remount,ro /dev/shm`
 const GUEST_READY_TIMEOUT = Duration.seconds(60)
@@ -228,6 +229,12 @@ interface PassCounter {
 
 let sandboxSequence = 0
 
+const nextSandboxName = (entropy: number, second: number): string => {
+  sandboxSequence += 1
+
+  return `agent-code-executor-${entropy}-${second}-${sandboxSequence}`
+}
+
 const imageOf = (options: MicroVmCodeExecutorOptions): string => options.image ?? DEFAULT_IMAGE
 const scratchOf = (options: MicroVmCodeExecutorOptions): number => options.scratchMiB ?? DEFAULT_SCRATCH_MIB
 const mountsOf = (options: MicroVmCodeExecutorOptions): ReadonlyArray<ReadOnlyMount> => options.readOnlyMounts ?? []
@@ -255,12 +262,15 @@ interface GuestPackageMount {
   nodev(): GuestPackageMount
 }
 
-const createSandbox = async (config: GuestConfig, setup: SandboxSetup): Promise<MicroSandbox> => {
+const createSandbox = async (
+  config: GuestConfig,
+  setup: SandboxSetup,
+  name: string,
+): Promise<MicroSandbox> => {
   const { Sandbox } = await import('microsandbox')
 
-  sandboxSequence += 1
   const configText = Option.getOrElse(encodeGuestConfig(config), () => '')
-  const builder = Sandbox.builder(`effect-agent-code-executor-${process.pid}-${sandboxSequence}`)
+  const builder = Sandbox.builder(name)
     .image(setup.image)
     .ephemeral(true)
     .disableNetwork()
@@ -280,9 +290,10 @@ const createSandbox = async (config: GuestConfig, setup: SandboxSetup): Promise<
 const launchSandbox = (
   config: GuestConfig,
   setup: SandboxSetup,
+  name: string,
 ): Effect.Effect<MicroSandbox, CodeExecutorStartError> =>
   Effect.tryPromise({
-    try: () => createSandbox(config, setup),
+    try: () => createSandbox(config, setup, name),
     catch: (cause) =>
       startError(
         cause instanceof Error ? `The microVM could not start: ${cause.message}` : 'The microVM could not start',
@@ -316,7 +327,7 @@ const openGuestProcess = (sandbox: MicroSandbox): Effect.Effect<GuestProcess, Co
   Effect.gen(function*() {
     const handle = yield* Effect.tryPromise({
       try: () =>
-        sandbox.execStreamWith('node', (builder) =>
+        sandbox.execStreamWith('bun', (builder) =>
           builder
             .arg(GUEST_HARNESS_PATH)
             .arg(GUEST_CONFIG_PATH)
@@ -821,8 +832,10 @@ const makeExecute = (options: MicroVmCodeExecutorOptions): CodeExecutorExecute =
     yield* validateRequest(request)
 
     const host = yield* CodeExecutionHost
+    const entropy = yield* Random.nextInt
+    const second = yield* Random.nextInt
     const sandbox = yield* Effect.acquireRelease(
-      launchSandbox(guestConfigOf(request), setupOf(options)),
+      launchSandbox(guestConfigOf(request), setupOf(options), nextSandboxName(entropy, second)),
       stopSandbox,
     )
     yield* provisionSandbox(sandbox)
