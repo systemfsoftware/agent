@@ -11,6 +11,9 @@
       "path": "./packages/effect-agent"
     },
     {
+      "path": "./packages/platform-bun"
+    },
+    {
       "path": "./packages/platform-cloudflare"
     },
     {
