@@ -43,7 +43,7 @@ const report = Effect.gen(function*() {
     return yield* Console.log(`CodeExecutorConformance passed ${cases.length}/${cases.length} cases on Bun`)
   }
 
-  return yield* new ConformanceFailed({ failures })
+  return yield* ConformanceFailed.make({ failures })
 })
 
 BunRuntime.runMain(report)

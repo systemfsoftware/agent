@@ -53,7 +53,7 @@
     "effect": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "effect": "^4.1.0"
