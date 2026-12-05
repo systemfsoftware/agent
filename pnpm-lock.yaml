@@ -317,6 +317,9 @@ catalogs:
     memfs:
       specifier: 4.71.0
       version: 4.71.0
+    microsandbox:
+      specifier: ^0.7.8
+      version: 0.7.8
     miniflare:
       specifier: 5.20260811.1-alpha
       version: 5.20260811.1-alpha
@@ -1073,6 +1076,9 @@ importers:
       '@systemfsoftware/agent-storage-sqlite':
         specifier: workspace:*
         version: link:../storage-sqlite
+      microsandbox:
+        specifier: 'catalog:'
+        version: 0.7.8
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
