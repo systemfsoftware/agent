@@ -1,3 +1,4 @@
+export * as NodeCodeExecutor from './NodeCodeExecutor'
 export * as NodeDurableAgentRuntime from './NodeDurableAgentRuntime'
 export * as NodeDurableHost from './NodeDurableHost'
 export * as NodeScheduling from './NodeScheduling'
