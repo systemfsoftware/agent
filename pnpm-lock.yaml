@@ -183,8 +183,8 @@ catalogs:
       specifier: 0.13.0-next.830.1
       version: 0.13.0-next.830.1
     '@cloudflare/vitest-plugin':
-      specifier: 1.4.0
-      version: 1.4.0
+      specifier: 1.6.1
+      version: 1.6.1
     '@cloudflare/workers-types':
       specifier: 5.20261026.1
       version: 5.20261026.1
@@ -566,7 +566,7 @@ importers:
         version: link:../../packages/storage-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       effect:
         specifier: 4.1.5
         version: 4.1.5
@@ -645,7 +645,7 @@ importers:
         version: link:../../packages/platform-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -687,7 +687,7 @@ importers:
         version: link:../../packages/storage-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -738,13 +738,13 @@ importers:
         version: link:../../packages/platform-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       '@systemfsoftware/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@yielded/sandbox':
         specifier: 0.9.0
-        version: 0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
+        version: 0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.4(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.1.5)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7)
@@ -802,7 +802,7 @@ importers:
     dependencies:
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       '@yielded/auth':
         specifier: 'catalog:'
         version: 0.1.0-beta.47(effect@4.1.5)
@@ -853,7 +853,7 @@ importers:
         version: link:../../packages/testing
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       '@systemfsoftware/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1070,7 +1070,7 @@ importers:
         version: 0.18.5
       '@cloudflare/vitest-plugin':
         specifier: 'catalog:'
-        version: 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261026.1
@@ -1088,7 +1088,7 @@ importers:
         version: link:../testing
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       effect:
         specifier: 4.1.5
         version: 4.1.5
@@ -1224,7 +1224,7 @@ importers:
         version: 0.18.5
       '@cloudflare/vitest-plugin':
         specifier: 'catalog:'
-        version: 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261026.1
@@ -1549,7 +1549,7 @@ importers:
         version: link:../../packages/storage-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       effect:
         specifier: 4.1.5
         version: 4.1.5
@@ -1598,7 +1598,7 @@ importers:
         version: link:../../packages/platform-node
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
       effect:
         specifier: 4.1.5
         version: 4.1.5
@@ -2242,19 +2242,13 @@ packages:
       workerd:
         optional: true
 
-  '@cloudflare/vitest-plugin@1.4.0':
-    resolution: {integrity: sha512-SgIhyhpVH+2MVSJxidG8gosqrpzF25IwKevQhPykwulTgAFe4s0Nkj71pNzqCkwV2+A4NKkHJP2ReyyRsoIxsg==}
+  '@cloudflare/vitest-plugin@1.6.1':
+    resolution: {integrity: sha512-3r4UE6gLq/3JX/27ryIOhdh5NKNNOjIbr9/WLvDZu+yfaKr9qJbNcv0dCf+EhdKA4t82tvCWdbqdR/1LzLQNGA==}
     peerDependencies:
       vitest: 5.1.2
 
   '@cloudflare/workerd-darwin-64@1.20260811.1':
     resolution: {integrity: sha512-i5jqz+ywtOefr0AJbiAc8qxBLfSim/B0WJG7aW3B+pWnoVfMJdUQvi+BWcFKZJ0MoCci3KadTx6g31VfuEEqpQ==}
-    engines: {node: '>=16'}
-    cpu: [x64]
-    os: [darwin]
-
-  '@cloudflare/workerd-darwin-64@1.20261006.1':
-    resolution: {integrity: sha512-lCX6avJO2It9AyDEYitjmOtJRVp/xmaW0TziyoLAnfxlzozyyRbSFfIIMMCiDx/sTP1++E4VLbV+7BHSD33f0Q==}
     engines: {node: '>=16'}
     cpu: [x64]
     os: [darwin]
@@ -2271,14 +2265,14 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@cloudflare/workerd-darwin-arm64@1.20260811.1':
-    resolution: {integrity: sha512-NoOUM/nvaDdm2Onlnz33FikWjtatzulNtvwvy4xs0IrHaTCHwC0c8NwIt6s+AI13FkDs02/vm2I3GTPLCT9+hQ==}
+  '@cloudflare/workerd-darwin-64@1.20261109.1':
+    resolution: {integrity: sha512-ROhX8FGSXImzap1nC1hHpXTJpvD59jo14+q03f1irGOYmlnMgEXUlMfpM7p6vHiOFLmSXr+1mRM3th7ji8mLzA==}
     engines: {node: '>=16'}
-    cpu: [arm64]
+    cpu: [x64]
     os: [darwin]
 
-  '@cloudflare/workerd-darwin-arm64@1.20261006.1':
-    resolution: {integrity: sha512-PyFGjOaldtppnLuKsdkoYWXfLVpDjuf8u+uoykX+1Xvxo2EPmCVViq0iDKm+U7c7PRno85ehS3/MPVXyk2HwHw==}
+  '@cloudflare/workerd-darwin-arm64@1.20260811.1':
+    resolution: {integrity: sha512-NoOUM/nvaDdm2Onlnz33FikWjtatzulNtvwvy4xs0IrHaTCHwC0c8NwIt6s+AI13FkDs02/vm2I3GTPLCT9+hQ==}
     engines: {node: '>=16'}
     cpu: [arm64]
     os: [darwin]
@@ -2295,14 +2289,14 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@cloudflare/workerd-darwin-arm64@1.20261109.1':
+    resolution: {integrity: sha512-sJJzc4XBpALCPUgI3c8Xj/3Z3Q2l07aiflSyL1oM2R6oO5ZX2zT/4S0ykbcKNVSOgkAfVOxJtsJ4JE6f6//ICQ==}
+    engines: {node: '>=16'}
+    cpu: [arm64]
+    os: [darwin]
+
   '@cloudflare/workerd-linux-64@1.20260811.1':
     resolution: {integrity: sha512-sdYq2jL1AD1supa3fsi5O4zTB28wSjvTHj7Migh6/ts8EROPdvrSwv+rdGHhv8HJNAz/wbIAY3wZsi1Rw4uUIg==}
-    engines: {node: '>=16'}
-    cpu: [x64]
-    os: [linux]
-
-  '@cloudflare/workerd-linux-64@1.20261006.1':
-    resolution: {integrity: sha512-Ntf9S8eesmVufdjaT2kzWlz6Ng9XGYTc6cHQVRKAg59lFufwsIabGeMT6U4KkrpEeSIxgHq8aPtuLbZXE19tCA==}
     engines: {node: '>=16'}
     cpu: [x64]
     os: [linux]
@@ -2319,14 +2313,14 @@ packages:
     cpu: [x64]
     os: [linux]
 
-  '@cloudflare/workerd-linux-arm64@1.20260811.1':
-    resolution: {integrity: sha512-RIRv4shbu1kg05sD+DHTpSFCNnb5Dl2SkPDMUykqZa508tkPqe7VVw7gO0Q5msTBGyL0FfFrLuRxwwfA8u5Sow==}
+  '@cloudflare/workerd-linux-64@1.20261109.1':
+    resolution: {integrity: sha512-eIxylodRwwOc9NR0SEjyNqlibkUAUkzfPdoJG+d1UG7A2cMqZNBe+do0auzJBD8ISecZIiVSHKW+ceAj2aoKaw==}
     engines: {node: '>=16'}
-    cpu: [arm64]
+    cpu: [x64]
     os: [linux]
 
-  '@cloudflare/workerd-linux-arm64@1.20261006.1':
-    resolution: {integrity: sha512-JyeDBymVWw5tVRebSsVE8ojDYxd6UlZrAseHU8G+NpIyd5wF61tXlF/axLeCUqu0pOhBFHb8I5QKi0jwrCK41Q==}
+  '@cloudflare/workerd-linux-arm64@1.20260811.1':
+    resolution: {integrity: sha512-RIRv4shbu1kg05sD+DHTpSFCNnb5Dl2SkPDMUykqZa508tkPqe7VVw7gO0Q5msTBGyL0FfFrLuRxwwfA8u5Sow==}
     engines: {node: '>=16'}
     cpu: [arm64]
     os: [linux]
@@ -2343,14 +2337,14 @@ packages:
     cpu: [arm64]
     os: [linux]
 
+  '@cloudflare/workerd-linux-arm64@1.20261109.1':
+    resolution: {integrity: sha512-PjP/eLwruDRD8GIFLRIS+6PhZqtxi7k4dSOoGK7pZGL2HTUMXuaCrClXinPW9jjbhWOiThyxZkpBvO2rdDxxVQ==}
+    engines: {node: '>=16'}
+    cpu: [arm64]
+    os: [linux]
+
   '@cloudflare/workerd-windows-64@1.20260811.1':
     resolution: {integrity: sha512-g6VquwjASlYAibcNW/0E6Zszht4qLkmnXOGwIjjRHl2A0Qz48kVeMcGvyH6eA0G9U3OzZojjYFpP+YeyQmmdjw==}
-    engines: {node: '>=16'}
-    cpu: [x64]
-    os: [win32]
-
-  '@cloudflare/workerd-windows-64@1.20261006.1':
-    resolution: {integrity: sha512-nWP0URNqOBN9fa/gZ7eh/w051DwjOXN8j4lDZDYVXyQPsux6sV3DfyYZT+CjR/rt9nKBSmJT9QE9/bWT18+84w==}
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
@@ -2363,6 +2357,12 @@ packages:
 
   '@cloudflare/workerd-windows-64@1.20261026.1':
     resolution: {integrity: sha512-7T6udxUWajK0NIpLkmX5FU7i7MnoFYWA3CXmywvO1SmWdabuNCqcB4Wc+88QBIbYhbmAbW+7yfIe7No2nmdoSA==}
+    engines: {node: '>=16'}
+    cpu: [x64]
+    os: [win32]
+
+  '@cloudflare/workerd-windows-64@1.20261109.1':
+    resolution: {integrity: sha512-dBgjXtuNcqcSsI7FEASYAGk0FXaZrKeVcCjUzNuYVKpYM1u34DYzKRHzvS62X40OeJjhMs93VluNCSauJgvpuA==}
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
@@ -8411,13 +8411,18 @@ packages:
     resolution: {integrity: sha512-DtOG0BeanIxs2sH0smFvExZD89cBQwGckbHiFkRJrrNAUu3NGClZkUxqu+zy7HYfKBAgq935EMY49vIPm3JVdA==}
     engines: {node: '>=22.0.0'}
 
-  miniflare@5.20261006.1-alpha:
-    resolution: {integrity: sha512-6ylv8tamkrspDI2R/cAYfv+YWmfGNdXe76Pi9TauEUWsFVXn3LNF9Yk8oduzf1a+TYsSRYTqlOE7+nGGRsMHdw==}
-    engines: {node: '>=22.0.0'}
-
   miniflare@5.20261012.0-beta:
     resolution: {integrity: sha512-Cjrs+vHHQ7krLO4HYELYpYBJBuMhcnNZD/Z5z/UcQSnFqWSQY3DhtTCFalXgI1/yO1iK+YrRKK8EYkumrEopxg==}
     engines: {node: '>=22.0.0'}
+
+  miniflare@5.20261109.0-beta:
+    resolution: {integrity: sha512-mS60bC8hdUnbTpb3f5zxQtdxEAjPRFIlzMqOomOrb8b8WE+kq3+LdoHftkEhwL7c/IWd7don2jLhJRY9SxjyQA==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      kerberos: ^2.0.0
+    peerDependenciesMeta:
+      kerberos:
+        optional: true
 
   minimatch@11.0.9:
     resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
@@ -9376,6 +9381,10 @@ packages:
     resolution: {integrity: sha512-RYONW2MeafgYlkVOKYKkA/Ag7BmXqgIWCa8t1m0JcxrQg9pI9lEqRhAOruOBCbAohOa/gkCF+iPi9hrgvTzu6Q==}
     engines: {node: '>=20.18.1'}
 
+  undici@7.30.1:
+    resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
+    engines: {node: '>=20.18.1'}
+
   undici@8.13.1:
     resolution: {integrity: sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==}
     engines: {node: '>=22.19.0'}
@@ -9736,11 +9745,6 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  workerd@1.20261006.1:
-    resolution: {integrity: sha512-8MadBuffZ5NdpLwZjUmsqT5QlaKXq4gjgT6wzcKeynZTICNXyePhc+5QVoKiK7+MMhFTLNrRO2KXLlpk8Q6BkA==}
-    engines: {node: '>=16'}
-    hasBin: true
-
   workerd@1.20261012.1:
     resolution: {integrity: sha512-tEHoMPsMga0seVjxfsR8Pd3f8IRqYwkq++dTUKI5Gdgj6zuSDluYwisydq+dn90SsIACwBquJUQ1nBpcOqaWTA==}
     engines: {node: '>=16'}
@@ -9748,6 +9752,11 @@ packages:
 
   workerd@1.20261026.1:
     resolution: {integrity: sha512-zMkGDn4DHj7AEDrD0FT3VuaVf9QKWbE3Xg6j8oGt1vE+UtDY5gubW5jcyEYXULy5ojCYwVbmEyDkiukWY7gtVg==}
+    engines: {node: '>=16'}
+    hasBin: true
+
+  workerd@1.20261109.1:
+    resolution: {integrity: sha512-gEqHTBDsqn3fIYrlnGobonu57xGOP1TgvNN/7qKhuexn+lxA41kRqe8aq6f/4ZrK/ydiDjL8pl5De/yAJwFwxg==}
     engines: {node: '>=16'}
     hasBin: true
 
@@ -9761,8 +9770,8 @@ packages:
       '@cloudflare/workers-types':
         optional: true
 
-  wrangler@4.149.0:
-    resolution: {integrity: sha512-OzK7xmB5r5iLKb3cIT3783g13fe6T7xyeKu9LEdUyl+DKAM2KP/jkjnE0OUhyw+mB/XJM9ycjgF3MWm8PR9amg==}
+  wrangler@4.151.0:
+    resolution: {integrity: sha512-ra8MpzSR+ClkbGofu9S+AmAKjytS60MqSuayXKpa1CAYIzP+NIc8q6EiF55Gz5PS3lxT4qcvMuPHihCNhTPpDg==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -9771,12 +9780,12 @@ packages:
       '@cloudflare/workers-types':
         optional: true
 
-  wrangler@4.151.0:
-    resolution: {integrity: sha512-ra8MpzSR+ClkbGofu9S+AmAKjytS60MqSuayXKpa1CAYIzP+NIc8q6EiF55Gz5PS3lxT4qcvMuPHihCNhTPpDg==}
-    engines: {node: '>=22.0.0'}
+  wrangler@4.159.0:
+    resolution: {integrity: sha512-5XE9FKel1RoVU/mtiDpLSDE1xF1reifP0F16UFuTHCYIpUusrBM1RBOhBTOquP4/mB3HzkC2EdbY2QKxAz35fA==}
+    engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
-      '@cloudflare/workers-types': ^5.20261006.1
+      '@cloudflare/workers-types': ^5.20261109.1
     peerDependenciesMeta:
       '@cloudflare/workers-types':
         optional: true
@@ -9891,6 +9900,9 @@ packages:
 
   zod@4.6.5:
     resolution: {integrity: sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q==}
+
+  zod@4.6.6:
+    resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
 
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
@@ -10518,12 +10530,6 @@ snapshots:
     optionalDependencies:
       workerd: 1.20260811.1
 
-  '@cloudflare/unenv-preset@2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261006.1)':
-    dependencies:
-      unenv: 2.0.0-rc.24
-    optionalDependencies:
-      workerd: 1.20261006.1
-
   '@cloudflare/unenv-preset@2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261012.1)':
     dependencies:
       unenv: 2.0.0-rc.24
@@ -10536,39 +10542,44 @@ snapshots:
     optionalDependencies:
       workerd: 1.20261026.1
 
-  '@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))':
+  '@cloudflare/unenv-preset@2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261109.1)':
+    dependencies:
+      unenv: 2.0.0-rc.24
+    optionalDependencies:
+      workerd: 1.20261109.1
+
+  '@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))':
     dependencies:
       cjs-module-lexer: 1.2.3
       esbuild: 0.28.2
-      miniflare: 5.20261006.1-alpha(@types/node@26.1.2)
+      miniflare: 5.20261109.0-beta(@types/node@26.1.2)
       vitest: 5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
-      wrangler: 4.149.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)
-      zod: 4.6.5
+      wrangler: 4.159.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)
+      zod: 4.6.6
     transitivePeerDependencies:
       - '@cloudflare/workers-types'
       - '@types/node'
       - bufferutil
+      - kerberos
       - utf-8-validate
     optional: true
 
-  '@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
       cjs-module-lexer: 1.2.3
       esbuild: 0.28.2
-      miniflare: 5.20261006.1-alpha(@types/node@26.1.2)
+      miniflare: 5.20261109.0-beta(@types/node@26.1.2)
       vitest: 5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
-      wrangler: 4.149.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)
-      zod: 4.6.5
+      wrangler: 4.159.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)
+      zod: 4.6.6
     transitivePeerDependencies:
       - '@cloudflare/workers-types'
       - '@types/node'
       - bufferutil
+      - kerberos
       - utf-8-validate
 
   '@cloudflare/workerd-darwin-64@1.20260811.1':
-    optional: true
-
-  '@cloudflare/workerd-darwin-64@1.20261006.1':
     optional: true
 
   '@cloudflare/workerd-darwin-64@1.20261012.1':
@@ -10577,10 +10588,10 @@ snapshots:
   '@cloudflare/workerd-darwin-64@1.20261026.1':
     optional: true
 
-  '@cloudflare/workerd-darwin-arm64@1.20260811.1':
+  '@cloudflare/workerd-darwin-64@1.20261109.1':
     optional: true
 
-  '@cloudflare/workerd-darwin-arm64@1.20261006.1':
+  '@cloudflare/workerd-darwin-arm64@1.20260811.1':
     optional: true
 
   '@cloudflare/workerd-darwin-arm64@1.20261012.1':
@@ -10589,10 +10600,10 @@ snapshots:
   '@cloudflare/workerd-darwin-arm64@1.20261026.1':
     optional: true
 
-  '@cloudflare/workerd-linux-64@1.20260811.1':
+  '@cloudflare/workerd-darwin-arm64@1.20261109.1':
     optional: true
 
-  '@cloudflare/workerd-linux-64@1.20261006.1':
+  '@cloudflare/workerd-linux-64@1.20260811.1':
     optional: true
 
   '@cloudflare/workerd-linux-64@1.20261012.1':
@@ -10601,10 +10612,10 @@ snapshots:
   '@cloudflare/workerd-linux-64@1.20261026.1':
     optional: true
 
-  '@cloudflare/workerd-linux-arm64@1.20260811.1':
+  '@cloudflare/workerd-linux-64@1.20261109.1':
     optional: true
 
-  '@cloudflare/workerd-linux-arm64@1.20261006.1':
+  '@cloudflare/workerd-linux-arm64@1.20260811.1':
     optional: true
 
   '@cloudflare/workerd-linux-arm64@1.20261012.1':
@@ -10613,16 +10624,19 @@ snapshots:
   '@cloudflare/workerd-linux-arm64@1.20261026.1':
     optional: true
 
-  '@cloudflare/workerd-windows-64@1.20260811.1':
+  '@cloudflare/workerd-linux-arm64@1.20261109.1':
     optional: true
 
-  '@cloudflare/workerd-windows-64@1.20261006.1':
+  '@cloudflare/workerd-windows-64@1.20260811.1':
     optional: true
 
   '@cloudflare/workerd-windows-64@1.20261012.1':
     optional: true
 
   '@cloudflare/workerd-windows-64@1.20261026.1':
+    optional: true
+
+  '@cloudflare/workerd-windows-64@1.20261109.1':
     optional: true
 
   '@cloudflare/workers-types@5.20261026.1': {}
@@ -12993,7 +13007,7 @@ snapshots:
     dependencies:
       effect: 4.1.5
 
-  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
+  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
     dependencies:
       '@effect/platform-browser': 4.1.0(effect@4.1.5)
       '@effect/sql-d1': 4.1.5(effect@4.1.5)
@@ -13001,11 +13015,11 @@ snapshots:
       effect: 4.1.5
     optionalDependencies:
       '@cloudflare/sandbox': 0.13.0-next.830.1
-      '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
+      '@cloudflare/vitest-plugin': 1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
       '@effect/sql-pg': 4.1.5(effect@4.1.5)
 
-  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
+  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
     dependencies:
       '@effect/platform-browser': 4.1.0(effect@4.1.5)
       '@effect/sql-d1': 4.1.5(effect@4.1.5)
@@ -13013,11 +13027,11 @@ snapshots:
       effect: 4.1.5
     optionalDependencies:
       '@cloudflare/sandbox': 1.0.3
-      '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
+      '@cloudflare/vitest-plugin': 1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
       '@effect/sql-pg': 4.1.5(effect@4.1.5)
 
-  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
+  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
     dependencies:
       '@effect/platform-browser': 4.1.0(effect@4.1.5)
       '@effect/sql-d1': 4.1.5(effect@4.1.5)
@@ -13025,7 +13039,7 @@ snapshots:
       effect: 4.1.5
     optionalDependencies:
       '@cloudflare/sandbox': 1.0.3
-      '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      '@cloudflare/vitest-plugin': 1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
       '@effect/sql-pg': 4.1.5(effect@4.1.5)
 
@@ -13857,11 +13871,11 @@ snapshots:
       '@yielded/jose': 0.1.0-beta.47(effect@4.1.5)
       effect: 4.1.5
 
-  '@yielded/sandbox@0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)':
+  '@yielded/sandbox@0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)':
     dependencies:
       '@cloudflare/sandbox': 1.0.3
       effect: 4.1.5
-      effect-cf: 0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+      effect-cf: 0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
 
   '@yielded/starlight-theme@0.2.2(@astrojs/starlight@0.42.4(astro@7.3.5(@types/node@26.1.2)(aws4fetch@1.0.20)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.3.5(@types/node@26.1.2)(aws4fetch@1.0.20)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)':
     dependencies:
@@ -14745,7 +14759,7 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5):
+  effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5):
     dependencies:
       '@effect/platform-browser': 4.1.5(effect@4.1.5)
       '@effect/sql-d1': 4.1.5(effect@4.1.5)
@@ -14753,7 +14767,7 @@ snapshots:
       effect: 4.1.5
     optionalDependencies:
       '@cloudflare/sandbox': 1.0.3
-      '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
+      '@cloudflare/vitest-plugin': 1.6.1(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.1.2(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
       '@effect/sql-pg': 4.1.5(effect@4.1.5)
 
@@ -16261,12 +16275,12 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  miniflare@5.20261006.1-alpha(@types/node@26.1.2):
+  miniflare@5.20261012.0-beta(@types/node@26.1.2):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       sharp: 0.35.5(@types/node@26.1.2)
       undici: 7.29.1
-      workerd: 1.20261006.1
+      workerd: 1.20261012.1
       ws: 8.21.0
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
@@ -16274,12 +16288,12 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  miniflare@5.20261012.0-beta(@types/node@26.1.2):
+  miniflare@5.20261109.0-beta(@types/node@26.1.2):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       sharp: 0.35.5(@types/node@26.1.2)
-      undici: 7.29.1
-      workerd: 1.20261012.1
+      undici: 7.30.1
+      workerd: 1.20261109.1
       ws: 8.21.0
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
@@ -17520,6 +17534,8 @@ snapshots:
 
   undici@7.29.1: {}
 
+  undici@7.30.1: {}
+
   undici@8.13.1: {}
 
   unenv@2.0.0-rc.24:
@@ -17760,14 +17776,6 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20260811.1
       '@cloudflare/workerd-windows-64': 1.20260811.1
 
-  workerd@1.20261006.1:
-    optionalDependencies:
-      '@cloudflare/workerd-darwin-64': 1.20261006.1
-      '@cloudflare/workerd-darwin-arm64': 1.20261006.1
-      '@cloudflare/workerd-linux-64': 1.20261006.1
-      '@cloudflare/workerd-linux-arm64': 1.20261006.1
-      '@cloudflare/workerd-windows-64': 1.20261006.1
-
   workerd@1.20261012.1:
     optionalDependencies:
       '@cloudflare/workerd-darwin-64': 1.20261012.1
@@ -17784,6 +17792,14 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261026.1
       '@cloudflare/workerd-windows-64': 1.20261026.1
 
+  workerd@1.20261109.1:
+    optionalDependencies:
+      '@cloudflare/workerd-darwin-64': 1.20261109.1
+      '@cloudflare/workerd-darwin-arm64': 1.20261109.1
+      '@cloudflare/workerd-linux-64': 1.20261109.1
+      '@cloudflare/workerd-linux-arm64': 1.20261109.1
+      '@cloudflare/workerd-windows-64': 1.20261109.1
+
   wrangler@4.123.0(@cloudflare/workers-types@5.20261026.1):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.0
@@ -17798,24 +17814,6 @@ snapshots:
       '@cloudflare/workers-types': 5.20261026.1
       fsevents: 2.3.3
     transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  wrangler@4.149.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2):
-    dependencies:
-      '@cloudflare/kv-asset-handler': 0.5.0
-      '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261006.1)
-      blake3-wasm: 2.1.5
-      esbuild: 0.28.2
-      miniflare: 5.20261006.1-alpha(@types/node@26.1.2)
-      path-to-regexp: 6.3.0
-      unenv: 2.0.0-rc.24
-      workerd: 1.20261006.1
-    optionalDependencies:
-      '@cloudflare/workers-types': 5.20261026.1
-      fsevents: 2.3.3
-    transitivePeerDependencies:
-      - '@types/node'
       - bufferutil
       - utf-8-validate
 
@@ -17835,6 +17833,26 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
+      - utf-8-validate
+
+  wrangler@4.159.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2):
+    dependencies:
+      '@cloudflare/kv-asset-handler': 0.5.0
+      '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261109.1)
+      '@cspotcode/source-map-support': 0.8.1
+      blake3-wasm: 2.1.5
+      esbuild: 0.28.2
+      miniflare: 5.20261109.0-beta(@types/node@26.1.2)
+      path-to-regexp: 6.3.0
+      unenv: 2.0.0-rc.24
+      workerd: 1.20261109.1
+    optionalDependencies:
+      '@cloudflare/workers-types': 5.20261026.1
+      fsevents: 2.3.3
+    transitivePeerDependencies:
+      - '@types/node'
+      - bufferutil
+      - kerberos
       - utf-8-validate
 
   wrap-ansi@7.0.0:
@@ -17932,6 +17950,8 @@ snapshots:
       '@yuku-toolchain/win32-x64': 0.28.1
 
   zod@4.6.5: {}
+
+  zod@4.6.6: {}
 
   zod@4.6.7: {}
 
