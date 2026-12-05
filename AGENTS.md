@@ -1,8 +1,8 @@
 # agent
 
-Effect-native agents with durable Threads, published as eleven packages: `@systemfsoftware/agent`,
-`@systemfsoftware/agent-ai-decision`, `@systemfsoftware/agent-platform-cloudflare`,
-`@systemfsoftware/agent-platform-node`, `@systemfsoftware/agent-pr-review`,
+Effect-native agents with durable Threads, published as twelve packages: `@systemfsoftware/agent`,
+`@systemfsoftware/agent-ai-decision`, `@systemfsoftware/agent-platform-bun`,
+`@systemfsoftware/agent-platform-cloudflare`, `@systemfsoftware/agent-platform-node`, `@systemfsoftware/agent-pr-review`,
 `@systemfsoftware/agent-storage-cloudflare`, `@systemfsoftware/agent-storage-memory`,
 `@systemfsoftware/agent-storage-postgres`, `@systemfsoftware/agent-storage-sql`,
 `@systemfsoftware/agent-storage-sqlite` and `@systemfsoftware/agent-testing`, beside the private
