@@ -189,41 +189,41 @@ catalogs:
       specifier: 5.20261026.1
       version: 5.20261026.1
     '@effect/ai-anthropic':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/ai-openai':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/ai-openai-compat':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/ai-typesafe':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/atom-react':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/platform-browser':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/platform-bun':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/sql-d1':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/sql-pg':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/sql-sqlite-do':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/sql-sqlite-node':
-      specifier: 4.1.5
-      version: 4.1.5
+      specifier: 4.2.0
+      version: 4.2.0
     '@effect/tsgo':
-      specifier: 0.73.4
-      version: 0.73.4
+      specifier: 0.74.1
+      version: 0.74.1
     '@fontsource-variable/ibm-plex-sans':
       specifier: 5.3.0
       version: 5.3.0
@@ -380,9 +380,9 @@ catalogs:
       version: 6.0.3
 
 overrides:
-  '@effect/platform-node': 4.1.5
-  '@effect/vitest': 4.1.5
-  effect: 4.1.5
+  '@effect/platform-node': 4.2.0
+  '@effect/vitest': 4.2.0
+  effect: 4.2.0
 
 importers:
 
@@ -390,7 +390,7 @@ importers:
     devDependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+        version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@effect/sql-pg@4.2.0(effect@4.2.0))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
       '@commitlint/cli':
         specifier: ^21.2.4
         version: 21.2.4(conventional-commits-parser@7.1.4)(typescript@7.0.2)
@@ -401,11 +401,11 @@ importers:
         specifier: ^21.2.3
         version: 21.2.3
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/tsgo':
         specifier: 'catalog:'
-        version: 0.73.4
+        version: 0.74.1
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:packages/effect-agent
@@ -414,7 +414,7 @@ importers:
         version: link:packages/storage-sql
       '@systemfsoftware/oxlint-config-recommended':
         specifier: ^9.0.2
-        version: 9.0.2(@effect/tsgo@0.73.4)(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)
+        version: 9.0.2(@effect/tsgo@0.74.1)(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -422,17 +422,17 @@ importers:
         specifier: 'catalog:'
         version: 0.65.0
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
       oxlint:
-        specifier: ~1.94.0
-        version: 1.94.0(oxlint-tsgolint@7.0.2008)
+        specifier: ~1.96.0
+        version: 1.96.0(oxlint-tsgolint@7.0.2009)
       oxlint-tsgolint:
-        specifier: 7.0.2008
-        version: 7.0.2008
+        specifier: 7.0.2009
+        version: 7.0.2009
       tsrs:
         specifier: 'catalog:'
         version: 0.18.0-ts7.1.0-dev.20260929
@@ -472,22 +472,22 @@ importers:
     devDependencies:
       '@effect/ai-anthropic':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/ai-typesafe':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-bun':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/sql-pg':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
         version: 5.3.0
@@ -531,23 +531,23 @@ importers:
         specifier: workspace:*
         version: link:../packages/testing
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
 
   examples/browser-speed:
     dependencies:
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/ai-openai-compat':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/atom-react':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)(react@19.2.8)(scheduler@0.27.0)
+        version: 4.2.0(effect@4.2.0)(react@19.2.8)(scheduler@0.27.0)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
         version: 5.3.0
@@ -568,10 +568,10 @@ importers:
         version: link:../../packages/storage-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       lucide-react:
         specifier: 'catalog:'
         version: 1.27.0(react@19.2.8)
@@ -592,8 +592,8 @@ importers:
         specifier: 'catalog:'
         version: 5.20261026.1
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -632,13 +632,13 @@ importers:
         version: 5.20261026.1
       '@effect/ai-openai-compat':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../../packages/effect-agent
@@ -647,13 +647,13 @@ importers:
         version: link:../../packages/platform-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
@@ -665,19 +665,19 @@ importers:
     devDependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+        version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@effect/sql-pg@4.2.0(effect@4.2.0))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261026.1
       '@effect/ai-openai-compat':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-bun':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../../packages/effect-agent
@@ -689,16 +689,16 @@ importers:
         version: link:../../packages/storage-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
       alchemy:
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
+        version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
@@ -716,13 +716,13 @@ importers:
         version: 1.6.0(@types/react@19.2.17)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/atom-react':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)(react@19.2.8)(scheduler@0.27.0)
+        version: 4.2.0(effect@4.2.0)(react@19.2.8)(scheduler@0.27.0)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
         version: 5.3.0
@@ -740,19 +740,19 @@ importers:
         version: link:../../packages/platform-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       '@systemfsoftware/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@yielded/sandbox':
         specifier: 0.9.0
-        version: 0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
+        version: 0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0))(effect@4.2.0)
       drizzle-orm:
         specifier: 'catalog:'
-        version: 1.0.0-rc.4(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.1.5)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7)
+        version: 1.0.0-rc.4(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(@effect/sql-sqlite-node@4.2.0(effect@4.2.0))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.2.0)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       lucide-react:
         specifier: 'catalog:'
         version: 1.27.0(react@19.2.8)
@@ -804,16 +804,16 @@ importers:
     dependencies:
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       '@yielded/auth':
         specifier: 'catalog:'
-        version: 0.1.0-beta.47(effect@4.1.5)
+        version: 0.1.0-beta.47(effect@4.2.0)
       '@yielded/jose':
         specifier: 'catalog:'
-        version: 0.1.0-beta.47(effect@4.1.5)
+        version: 0.1.0-beta.47(effect@4.2.0)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
 
   examples/travel-planner:
     dependencies:
@@ -825,16 +825,16 @@ importers:
         version: 0.13.0-next.830.1
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/atom-react':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)(react@19.2.8)(scheduler@0.27.0)
+        version: 4.2.0(effect@4.2.0)(react@19.2.8)(scheduler@0.27.0)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/sql-sqlite-do':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@streamparser/json':
         specifier: 'catalog:'
         version: 0.0.26
@@ -855,7 +855,7 @@ importers:
         version: link:../../packages/testing
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       '@systemfsoftware/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -866,8 +866,8 @@ importers:
         specifier: 'catalog:'
         version: 1.168.33(esbuild@0.28.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(rolldown@1.2.16)(rollup@4.68.8)(supports-color@10.2.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       isomorphic-git:
         specifier: 'catalog:'
         version: 1.41.9
@@ -889,19 +889,19 @@ importers:
     devDependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
+        version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@effect/sql-pg@4.2.0(effect@4.2.0))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
       '@alchemy.run/cloudflare-runtime':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.1.5))(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/node@26.1.2)(effect@4.1.5)(rolldown@1.2.16)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
+        version: 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/node@26.1.2)(effect@4.2.0)(rolldown@1.2.16)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261026.1
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.3(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
@@ -919,7 +919,7 @@ importers:
         version: 6.0.4(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
       '@yielded/auth':
         specifier: 'catalog:'
-        version: 0.1.0-beta.47(effect@4.1.5)
+        version: 0.1.0-beta.47(effect@4.2.0)
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
@@ -946,13 +946,13 @@ importers:
         version: 0.18.5
       '@effect/ai-typesafe':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -974,19 +974,19 @@ importers:
         version: 0.18.5
       '@effect/ai-anthropic':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1011,22 +1011,22 @@ importers:
         version: 0.18.5
       '@effect/platform-bun':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@systemfsoftware/agent-testing':
         specifier: workspace:*
         version: link:../testing
       '@systemfsoftware/effect-gherkin-spec':
         specifier: 'catalog:'
-        version: 8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.2.0)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@systemfsoftware/vitest':
         specifier: 'catalog:'
-        version: 4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1044,10 +1044,10 @@ importers:
         version: 0.5.6(zod@4.6.7)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/sql-sqlite-do':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../effect-agent
@@ -1077,23 +1077,23 @@ importers:
         specifier: 'catalog:'
         version: 5.20261026.1
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/sql-d1':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@systemfsoftware/agent-testing':
         specifier: workspace:*
         version: link:../testing
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
@@ -1113,11 +1113,11 @@ importers:
   packages/platform-node:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../effect-agent
@@ -1129,11 +1129,11 @@ importers:
         specifier: 'catalog:'
         version: 0.18.5
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
@@ -1157,11 +1157,11 @@ importers:
         specifier: 'catalog:'
         version: 0.18.5
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1176,10 +1176,10 @@ importers:
     dependencies:
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@systemfsoftware/agent-pr-review':
         specifier: workspace:*
         version: link:../pr-review
@@ -1187,12 +1187,12 @@ importers:
         specifier: 'catalog:'
         version: 8.0.4
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -1210,10 +1210,10 @@ importers:
     dependencies:
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/sql-sqlite-do':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../effect-agent
@@ -1231,14 +1231,14 @@ importers:
         specifier: 'catalog:'
         version: 5.20261026.1
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@systemfsoftware/agent-testing':
         specifier: workspace:*
         version: link:../testing
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1259,14 +1259,14 @@ importers:
         specifier: 'catalog:'
         version: 0.18.5
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1290,23 +1290,23 @@ importers:
         specifier: 'catalog:'
         version: 0.18.5
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/sql-pg':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@systemfsoftware/effect-microsandbox':
         specifier: 'catalog:'
-        version: 6.1.0(effect@4.1.5)(redis@6.3.1)(typescript@7.0.2)
+        version: 6.1.0(effect@4.2.0)(redis@6.3.1)(typescript@7.0.2)
       '@systemfsoftware/effect-readiness':
         specifier: 'catalog:'
-        version: 1.1.4(effect@4.1.5)(redis@6.3.1)(typescript@7.0.2)
+        version: 1.1.4(effect@4.2.0)(redis@6.3.1)(typescript@7.0.2)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1327,11 +1327,11 @@ importers:
         specifier: 'catalog:'
         version: 0.18.5
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1345,11 +1345,11 @@ importers:
   packages/storage-sqlite:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../effect-agent
@@ -1361,11 +1361,11 @@ importers:
         specifier: 'catalog:'
         version: 0.18.5
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1387,19 +1387,19 @@ importers:
         version: 0.18.5
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/sql-pg':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@systemfsoftware/agent-ai-decision':
         specifier: workspace:*
         version: link:../ai-decision
@@ -1417,13 +1417,13 @@ importers:
         version: link:../storage-sqlite
       '@systemfsoftware/effect-microsandbox':
         specifier: 'catalog:'
-        version: 6.1.0(effect@4.1.5)(redis@6.3.1)(typescript@7.0.2)
+        version: 6.1.0(effect@4.2.0)(redis@6.3.1)(typescript@7.0.2)
       '@systemfsoftware/effect-readiness':
         specifier: 'catalog:'
-        version: 1.1.4(effect@4.1.5)(redis@6.3.1)(typescript@7.0.2)
+        version: 1.1.4(effect@4.2.0)(redis@6.3.1)(typescript@7.0.2)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -1487,13 +1487,13 @@ importers:
     dependencies:
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../../packages/effect-agent
@@ -1501,21 +1501,21 @@ importers:
         specifier: workspace:*
         version: link:../../packages/platform-cloudflare
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261026.1
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
       alchemy:
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
+        version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
@@ -1538,8 +1538,8 @@ importers:
   tooling/cloudflare-memory:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../../packages/effect-agent
@@ -1551,10 +1551,10 @@ importers:
         version: link:../../packages/storage-cloudflare
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
@@ -1582,13 +1582,13 @@ importers:
     dependencies:
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-browser':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@systemfsoftware/agent':
         specifier: workspace:*
         version: link:../../packages/effect-agent
@@ -1600,14 +1600,14 @@ importers:
         version: link:../../packages/platform-node
       '@systemfsoftware/effect-cf':
         specifier: 'catalog:'
-        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+        version: 0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@alchemy.run/cloudflare':
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
+        version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@effect/sql-pg@4.2.0(effect@4.2.0))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261026.1
@@ -1616,7 +1616,7 @@ importers:
         version: 26.1.2
       alchemy:
         specifier: 'catalog:'
-        version: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
+        version: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
       esbuild:
         specifier: 'catalog:'
         version: 0.28.1
@@ -1640,10 +1640,10 @@ importers:
     dependencies:
       '@effect/ai-openai':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@systemfsoftware/agent-pr-review':
         specifier: workspace:*
         version: link:../../packages/pr-review
@@ -1651,12 +1651,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/pr-review-action
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@systemfsoftware/agent-testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -1676,11 +1676,11 @@ importers:
   tooling/semantic-memory-eval:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.5
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.2.0(effect@4.2.0)
       '@huggingface/transformers':
         specifier: 4.2.0
         version: 4.2.0
@@ -1694,8 +1694,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/storage-sqlite
       effect:
-        specifier: 4.1.5
-        version: 4.1.5
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1713,15 +1713,15 @@ packages:
     resolution: {integrity: sha512-ifXmSexsV3E7Jix6FwP17AqXz3yQDP20jCLdZecUyFSKNPGmZ2jGe1+XNfwdcccOvTVM1eL89iESjGScqEOICg==}
     peerDependencies:
       alchemy: 2.0.0-beta.87
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@alchemy.run/cloudflare-runtime@2.0.0-beta.87':
     resolution: {integrity: sha512-9nVPgg0czwEf4zdDB/FBNU+Fa4il0RoB+pspFZa96Z6Ve6MgTxau+PX5En7Vmw3amLzR0y+fQbgZFKKRHBgSQw==}
     peerDependencies:
       '@distilled.cloud/cloudflare': 1.0.0-rc.20
       '@effect/platform-bun': ^4.1.4
-      '@effect/platform-node': 4.1.5
-      effect: 4.1.5
+      '@effect/platform-node': 4.2.0
+      effect: 4.2.0
       rolldown: 1.2.16
       vite: ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
@@ -1739,9 +1739,9 @@ packages:
     peerDependencies:
       '@alchemy.run/frontend-frameworks': 2.0.0-beta.87
       '@effect/platform-bun': ^4.1.4
-      '@effect/platform-node': 4.1.5
+      '@effect/platform-node': 4.2.0
       alchemy: 2.0.0-beta.87
-      effect: 4.1.5
+      effect: 4.2.0
       vite: ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       '@alchemy.run/frontend-frameworks':
@@ -1758,7 +1758,7 @@ packages:
     peerDependencies:
       '@effect/platform-bun': ^4.1.4
       alchemy: 2.0.0-beta.87
-      effect: 4.1.5
+      effect: 4.2.0
     peerDependenciesMeta:
       '@effect/platform-bun':
         optional: true
@@ -1785,7 +1785,7 @@ packages:
       '@effect/sql-mysql2': ^4.1.4
       '@effect/sql-pg': ^4.1.4
       alchemy: 2.0.0-beta.87
-      effect: 4.1.5
+      effect: 4.2.0
       mysql2: ^3.24.2
       pg: ^8.22.0
     peerDependenciesMeta:
@@ -2375,6 +2375,9 @@ packages:
   '@cloudflare/workers-types@5.20261123.1':
     resolution: {integrity: sha512-T5ZYVByysoCFgJytSwsGBLS0ebNhxFYLSbsERdVZ04YErfmpBGlvYErvUmKT+mjNR/xAl4fxCedpjqLgYIyWSg==}
 
+  '@cloudflare/workers-types@5.20261201.1':
+    resolution: {integrity: sha512-L34Vr3QDacBmZY9nVxyqU/dj6XNgl/c+MduZDcxlwE9f4qH7uifcyIfDHmdekn6XFL0VMzpj6Z7QVnuFZ30pug==}
+
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
@@ -2475,37 +2478,37 @@ packages:
   '@distilled.cloud/acme@1.0.0-rc.20':
     resolution: {integrity: sha512-+rLrcJaCJJGOWDmF0cIN47fu6Gjt0QbKV4U5rX5KbYZpSe6qhE6h5ZVo8yfQYIlLkqal7r3Lt/eplDMidqK7pw==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@distilled.cloud/aws4signer@1.0.0-rc.20':
     resolution: {integrity: sha512-7lYmG5Pj7/hqEhygqMmkeb4eph0Z8BEJFDlGDrNrHNxa03F39JqmZpp+YXO8v85Jx0O5G92Fl9UnfwHxvY4D1w==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@distilled.cloud/aws@1.0.0-rc.20':
     resolution: {integrity: sha512-fRh8t95wyYVGPxLVJld0k9NLA9Dt8lb+Juvo6ky9HqOxQ/QfwX8FzONkxEVZy+RnVb5HhHoz19eOtOXvRMpMBw==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@distilled.cloud/cloudflare@1.0.0-rc.20':
     resolution: {integrity: sha512-Vcb9hNRqlrec3pSaf9mOFHg5bKoUfpKytAH9w6+Y9L2HmU2Bval3zAXx4viQx9yqUeU5CbhaEH+/SdKywcaEZw==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@distilled.cloud/core@1.0.0-rc.20':
     resolution: {integrity: sha512-uoZ8W5QhxcSyyM6/XZzRJCKc55FC4fZfXWX2ypx8AOIC4PTOtdyDZ3fswGpVp/SRiC4ua0HYGhAgFA8Ub7Ot5Q==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@distilled.cloud/iceberg@1.0.0-rc.20':
     resolution: {integrity: sha512-m0JErahIw1Z+/EDYJRqDA0A8iW9Xv5xHGFeUqSn/ne8VdZX1GAqX4uxesAFQV0ZdoW2yPh4zoKj3JLWphYTtbw==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@distilled.cloud/s3@1.0.0-rc.20':
     resolution: {integrity: sha512-MqJlG+CVCgkIX7iPDo8hb4YlcEELYTlJFLg2Whp8TjBPieViNiiRAJR/5TtDApa38dzrTsMc69ul965Myagrdg==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@dprint/android-arm64@0.65.0':
     resolution: {integrity: sha512-BEE0RLN+yjDZnPHnw/c+QUk6l0YIIoQP/dqbw5WjYWsl0AC5htu/6f9gIYFdtu7H7TzLQhqIQuIq5uRpHEuU3g==}
@@ -2631,124 +2634,129 @@ packages:
     peerDependencies:
       typescript: ^5.5.0
 
-  '@effect/ai-anthropic@4.1.5':
-    resolution: {integrity: sha512-rLqL6hm/8J/CXJDNYhbF9g+isyZjiRNtiekL7iUxwflaEGLclXTP31/RxQwEzb6ihGeMMYmJz3yt6+besNaUzg==}
+  '@effect/ai-anthropic@4.2.0':
+    resolution: {integrity: sha512-iUWiEKqffmhwkDD6B4+7/8fRy6FeKxxLzgLOI6FR15UY/tiDTpflI5rze9idqDrrRN5/o43DoNXTZUwTrJRNtg==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/ai-openai-compat@4.1.5':
-    resolution: {integrity: sha512-FxPZzJTF5e6OxozN7s2BLrUJVpp8hZFmPEjtxV9W/VNMkcqC+9ortfZlAU8PLeuaPQwC1+tAN0fH5eB8kl1oZw==}
+  '@effect/ai-openai-compat@4.2.0':
+    resolution: {integrity: sha512-jXN72dzG3IeKqzpxEz5Ruu/zLSbd3bRWYWp+UA0OLDvVWL/C+JHEJyncs4eILOKxxb/Qz2jOWNPPL//r9ElbPQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/ai-openai@4.1.5':
-    resolution: {integrity: sha512-JucWxv+12K5cV71oMaU0XT97HJLQC4xSbZwT1BEWsT6AX6y2t9jL3LuzNUhczffypifs4RUUtpx9sIzjiAhYbw==}
+  '@effect/ai-openai@4.2.0':
+    resolution: {integrity: sha512-kEszw92gQGcPhbRAFfaFuy59fJTxs8SNop6txNZE2aJ0uC2CWYF8pNSnrjc4IxZV394XGzRtj8WTUEuKKQQyhw==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/ai-typesafe@4.1.5':
-    resolution: {integrity: sha512-QvCGWIssDkd/de101yh2WSJ41lKFWzsV8AMs2fwZEAKXTfH0298LaWcPnmQdQJcU3mggcJScLVsRVk5wt26uNQ==}
+  '@effect/ai-typesafe@4.2.0':
+    resolution: {integrity: sha512-ja9CTtVc2MYWAAe/+et9eiweYWO5Bs/RA+OkVfF1R6YOFykOq2LijXTRpj89+jmyhWo7V32oO0hHaiB4oG7fyA==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/atom-react@4.1.5':
-    resolution: {integrity: sha512-7bFJUOa4hatIE4LD4EmuOSS7+jNniZxaltX3TRExBCYAFqMd6vjZs9G/Ez3u24oUaJnkschmjfG3EwVzzebgig==}
+  '@effect/atom-react@4.2.0':
+    resolution: {integrity: sha512-nOax5yBTt7wPDx5D5+IfmIphpLJE6zchpBZy2EMgKG46M9b8o3apcbegSOfL5SNb8xrzHA+fzIfSNiuQTi5nsA==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       react: '>=19.0.0 <20.0.0'
       scheduler: '>=0.25.0 <0.29.0'
 
   '@effect/platform-browser@4.1.0':
     resolution: {integrity: sha512-IEyaPzejKozHDupOUSjQIgQYGv2C0I828up8z7/nvQTHzmQHUS2/tGMEwXX/FwAvnrWZ0H9MhlhTl18ZgCHQiQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/platform-browser@4.1.5':
-    resolution: {integrity: sha512-48wRnowGMrUtcF8A0xlqPh6HY/01NTYoA9HNwqGRLNGUXbQHbN97zhr6+qvsxJ4seHipjLXazegSwMkUHarPdQ==}
+  '@effect/platform-browser@4.2.0':
+    resolution: {integrity: sha512-9rU28t5eEv7tJR+NMIZc6NlrCTtflaKtK2Jnfffkz7LU10Z0ZSI204q3O4R8lyLjRl3OmIyz7g+xXSoM1TcglQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/platform-bun@4.1.5':
-    resolution: {integrity: sha512-VzUugWhIKQSWp/xtFrYIrCISDcUXWrCFfxSkqg8ul0DZgo23WRqfz+38Y3mJ2NenUv5kUj14FnjLohm2t8ZGCw==}
+  '@effect/platform-bun@4.2.0':
+    resolution: {integrity: sha512-cfkZD1TAMFbLqujyMjTrMKiawBS3I6Yaf8piaGXdZvGSyMXYjnGoQaqxi0RB8BG53MWnGnEgprWgQUm/8Rzd9w==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/platform-node-shared@4.1.5':
-    resolution: {integrity: sha512-JzlrYe4uKaBFTWihBRXo2pDjkUVB39kQpKdGfXdbp7Co5sKT8hbcjOmdB5pg/WOYESdGTddd3fxD4lwlZELbZQ==}
+  '@effect/platform-node-shared@4.2.0':
+    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/platform-node@4.1.5':
-    resolution: {integrity: sha512-tFnRvxF9EKc3oU17sDHj1JeLP+TL/IkaOEl3IUk2EjgMS0x7AWs0ioUXjdNKLb3Z1LdjVfMf/DxsNh9PW5FFAg==}
+  '@effect/platform-node@4.2.0':
+    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       redis: '>=5.1.0 <7.0.0'
 
   '@effect/sql-d1@4.1.5':
     resolution: {integrity: sha512-UBGAoDhy26GR2W0KvBtCASJRvYpM4Wadng1MaJbMEvwbasEbQ+KKiZpWICVe0JpSLp3vxbQTD+1l1JYzp30V2g==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/sql-pg@4.1.5':
-    resolution: {integrity: sha512-Fs/5EmXykN4vKzWES54aRSLts0jBiQn65Y2jnGq//IX8Qj2McB7+WGYwaGNwxXUq4mXvagGWZPNMO0GefwDpQw==}
+  '@effect/sql-d1@4.2.0':
+    resolution: {integrity: sha512-qsmn9m34NF6hSIlYTxQMtKd7Fe4MD3BRx9vNZjTWXeokaZ2HPY+7ej5u14YfiB8sE2xU+l3R9qG93cbsoP4dYA==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/sql-sqlite-do@4.1.5':
-    resolution: {integrity: sha512-489bi5qSHj4g42Lrv4KeTI8faaOdjwuOx54xmbQxLisGkg50GAEXHbl6OD2cglsREAx2xj6YznFByvziFk7MBw==}
+  '@effect/sql-pg@4.2.0':
+    resolution: {integrity: sha512-NDVY4mmoD3xU2QYH7lfafWYPRkAKwsIJWjEY1bEl0FybMqrjDBs+/P2jxbSpH9yoPu7Luq8/E9b+4sAefelTzQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/sql-sqlite-node@4.1.5':
-    resolution: {integrity: sha512-eo+1W3lX/2cT3ATzjqhya/WvnhEByjG7DWfmWSPcENG04jjywV5p0eZ+COr+4nsXTMSoA9H2TdaqYWTnXNM9Qw==}
+  '@effect/sql-sqlite-do@4.2.0':
+    resolution: {integrity: sha512-Z6pniip/9xbgkICSJqdXyVBXOb5kE+m/iusrLViNp5FYH5NwMyCc7kD6miAkbSz/wYG+cL/AHArpFY9FHr8m4A==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/tsgo-darwin-arm64@0.73.4':
-    resolution: {integrity: sha512-ssm9LJHOn+m/Q74iCwBPOYEwRirZ+47+kEjdfOOLy8RIBt03zYBtHcrcDzQZMZSCehhmvIeHRrWCIUiMkjsCzw==}
+  '@effect/sql-sqlite-node@4.2.0':
+    resolution: {integrity: sha512-nfhXkslZZESO7jrLhMCxkZLcY1ebfzOsfUL/Jv0Us9Vctw/qmSGhHEuV2ZfZqJzogHpdDnACa2berUdblZdOMw==}
+    peerDependencies:
+      effect: 4.2.0
+
+  '@effect/tsgo-darwin-arm64@0.74.1':
+    resolution: {integrity: sha512-t4+bXeD8Fzesm2achI/SX3N5K3bId6SFXpOc3fxdmXBASLu0pPAuZlOK6hsI3bsUvezrf3UmixU7Q718Tllveg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@effect/tsgo-darwin-x64@0.73.4':
-    resolution: {integrity: sha512-OJi7bBXn1T/7Vic/WP0N3CjKHjy0SU29z+ggZcazPQFpZkZsTLVU3DtQyPpr4aH1Q0/PWo+/IK++BlVumqNbxw==}
+  '@effect/tsgo-darwin-x64@0.74.1':
+    resolution: {integrity: sha512-+3D6yNaIfJHG/6c61uWZFO7251NUoJ0bDWr/sC3r0bxJMF1UvejRKszpyaFtHx7cMUCzMiD9sYOR9ZZYxm6NOg==}
     cpu: [x64]
     os: [darwin]
 
-  '@effect/tsgo-linux-arm64@0.73.4':
-    resolution: {integrity: sha512-Wu6fraJ5tN8gqKGD11rndALB7XA9s5/XKNYOyBbeENy7zvO4YF8LMD04h5BxInSstZYacQcixqM9VmGMk0fn3w==}
+  '@effect/tsgo-linux-arm64@0.74.1':
+    resolution: {integrity: sha512-OVoAOPJM9owq6Jiq73iS5FqDN+iZDoslSvwJVeRq5r3YY+l6KyCstcQUCB+UD0lSJNp70KG1Homp//Q0k0slig==}
     cpu: [arm64]
     os: [linux]
 
-  '@effect/tsgo-linux-arm@0.73.4':
-    resolution: {integrity: sha512-TDyhIVaW8HQ1Y0a9SVcZ0dlsjYv2mPmNVOx/66aDKhAkFb9BiPnXPUpMKfj8MV8NeB/EHJxXm+7KDjs4OeC8xA==}
+  '@effect/tsgo-linux-arm@0.74.1':
+    resolution: {integrity: sha512-zBsN6/14tqRngM1VTouEmbf7GzoOCZfyWKxl43MoZ7wvXHPWhgg9aShWUSAHRBtATrCGun7CYoRCjCHs1tBPgA==}
     cpu: [arm]
     os: [linux]
 
-  '@effect/tsgo-linux-x64@0.73.4':
-    resolution: {integrity: sha512-/E7g/Dm9+WvYxkN4cfZSybJ+/qpoYU69W5OtRPTzBPEIAR85qbBaLvFO+JWtiKtMdidgDNbbqdwooSFH1duc8A==}
+  '@effect/tsgo-linux-x64@0.74.1':
+    resolution: {integrity: sha512-XeFR22rFGNkHX7IEJOqML99J/MvwLzcxrpPtkU049LjAdeuCzf9ELBm6hxXPoT711YQ3p4rGP1blv0gOUfBCog==}
     cpu: [x64]
     os: [linux]
 
-  '@effect/tsgo-win32-arm64@0.73.4':
-    resolution: {integrity: sha512-Xm+ZiDb1RIZ6Qs1JiC6A/v/NDxwSfEscaMe6r6u7oZ2nixploTEzcFGBd0/6efjxBgoMMT4CDDVyknRQjstoeg==}
+  '@effect/tsgo-win32-arm64@0.74.1':
+    resolution: {integrity: sha512-et6/D25yBf+emYWRRxZeIqYtSAhMr1Z924UqbbQmLXhIGl5fW0kAviMrjs6y8vnp2D4mxAQv/jNSzBK2ISNFdw==}
     cpu: [arm64]
     os: [win32]
 
-  '@effect/tsgo-win32-x64@0.73.4':
-    resolution: {integrity: sha512-pMBxITcRw6Ryb6wikntzd/GK8hVpltHZC23Z3vB+oprx8EVe5TAf3sM2GN8EYOF6y1JbX5rN8G7oJMsLUiPqvg==}
+  '@effect/tsgo-win32-x64@0.74.1':
+    resolution: {integrity: sha512-QK/FVrXElIXQlVyQFxFPFly2bobOZEfUILhoesyQf5xc4eHlxszD6JdskSjA1pLZYsFmcE+EH5uND//+J0Yn8g==}
     cpu: [x64]
     os: [win32]
 
-  '@effect/tsgo@0.73.4':
-    resolution: {integrity: sha512-geduC9fV5lEU14M7xo1av2wZx7zNbSslyAAxob3UMGUh3wUGJLme5emsjXULSILBbByt3HpMPaI0HaRFVPJBhg==}
+  '@effect/tsgo@0.74.1':
+    resolution: {integrity: sha512-SGfx5zK3mMRDxe5Meli8saW07eQPJTwPhUgFsZ+8uNqWLuHoCHK7Xc2Mv0VWc2X0Z/0YDgwdvwx6bgAsxqxPtw==}
     hasBin: true
 
-  '@effect/vitest@4.1.5':
-    resolution: {integrity: sha512-18u1013wkJtSelk1ZYLc/5aUnluTQyDfi2hAemkJW1GQ9qXw4mtPSiSf0AXZPhesmGCvG1Dk2C4JYD2sz+R72w==}
+  '@effect/vitest@4.2.0':
+    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       vitest: '>=5.0.0 <6.0.0'
 
   '@electric-sql/pglite@0.3.15':
@@ -4296,33 +4304,33 @@ packages:
   '@oxc-project/types@0.159.0':
     resolution: {integrity: sha512-QWjWhxheluOJ82kDHNyps00UvRpQCtI34B5A/SzpgQycUD/79FuvT4I0aQIfE/bdPwKmX4QPftnywFBH6FxJhQ==}
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2008':
-    resolution: {integrity: sha512-RXcQ439KXqspwHtw39825cyFmvrkOa1AA2CnqFNNG0pVJB0FdhpfQZsDLjRc/3Mt/uEG0MWOG50Hl09J2Ra9UA==}
+  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
+    resolution: {integrity: sha512-yPUFODKwEHNvSI54M6samyEAkjwe+Tt+MgPy5k6f2tojZ1YIEufwubkY7B8Ry2EJ3uOBGwO+lrHTfd3d3/LNeg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2008':
-    resolution: {integrity: sha512-4FpkHVDF1I4W0Owgsff8rDdf/XVcI9aoqflqyh3JiMCg7zCzWNkB0hfKMNjMDYDAeK/k1CNawAb7Y7mYGr/Xhg==}
+  '@oxlint-tsgolint/darwin-x64@7.0.2009':
+    resolution: {integrity: sha512-D2LJsW2RaIcG3bi0qL3e1VMIx6xEM6xeYaoXBScOCdxsJNkaGTOMfGOgZcTlm8vk2HnsCU4DPS10MgV1PMhxAw==}
     cpu: [x64]
     os: [darwin]
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2008':
-    resolution: {integrity: sha512-CmheyZowc+sbXlZ2ksFrbqR6Mnu+HHheZZKTP3FpDBe64eCp6DzSrjcR2VHRj6mC2UKF1ZO0J8Z1e9Bgji4kKw==}
+  '@oxlint-tsgolint/linux-arm64@7.0.2009':
+    resolution: {integrity: sha512-8rKl7j0naU4pIU7+N5hk3S6TLqQLP46LLnNcj5x5P2eDEjL8CpBsWMmuEB/NdYKV3R8CQ/RZuO8dr8TXXvvLmg==}
     cpu: [arm64]
     os: [linux]
 
-  '@oxlint-tsgolint/linux-x64@7.0.2008':
-    resolution: {integrity: sha512-7by4bup5rF9q7i19G6zPDXgywBi3tFB6jGzefoc/BfleNS0Q/eleYpD2SDLmsXzN2hFpDrfAskx7H0WnUtKbtQ==}
+  '@oxlint-tsgolint/linux-x64@7.0.2009':
+    resolution: {integrity: sha512-VHD84yifxfJuaDq51SHWxqBfZ7h2JJ1HCvk8nKTOBtWmkFeBBLgh29gHdHrZVitR39FO07mdSatne6VUyCATfQ==}
     cpu: [x64]
     os: [linux]
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2008':
-    resolution: {integrity: sha512-u12UqT/xG64vXclqfe3/7I4j2mWSMZmXsMRBxbgmGfHaEfZUEzxl1QCNyx3TDM5OfsWWKH4dAHJtDRxTAiYA7A==}
+  '@oxlint-tsgolint/win32-arm64@7.0.2009':
+    resolution: {integrity: sha512-2P7oJtofm6NJZ62TaEB89sexWDom0kpExL6ILBKN+F1Vwwrog1vrobeNQqCBwMSZw0kN0Uvfb711xUVidLqv0Q==}
     cpu: [arm64]
     os: [win32]
 
-  '@oxlint-tsgolint/win32-x64@7.0.2008':
-    resolution: {integrity: sha512-Vjev4Ns8rdGa4Tb85ZsBkei0reLa77j3FNJsCKPo2gi5oTPK5O2eN42sim2ewoorgx7JQ3+49YuUKa1d6UKHPw==}
+  '@oxlint-tsgolint/win32-x64@7.0.2009':
+    resolution: {integrity: sha512-DoJefH72ocXA2URCd07or65X0bR0UV1nTaJd6zFL6g3rHW3t4Ob/hsvRFRAPT4N/ufrfGXkcXxOEWUTsh6U5yg==}
     cpu: [x64]
     os: [win32]
 
@@ -4332,8 +4340,8 @@ packages:
     cpu: [arm]
     os: [android]
 
-  '@oxlint/binding-android-arm-eabi@1.94.0':
-    resolution: {integrity: sha512-730FKSBsKg/NawYnpI3gXRroXptOVqY32iYBPLUZaSx0vgYzOeiNtwojZL4gJdzo9wDvHUlstShmGRHrWcbRYg==}
+  '@oxlint/binding-android-arm-eabi@1.96.0':
+    resolution: {integrity: sha512-SCINGNIfxMCeONnTjTQdm27XYY3zWv5olN/RIJmoTbMgphJ8JkZMeivswWqPdjwYpTAuskGNpHbevtECumuIxg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [android]
@@ -4344,8 +4352,8 @@ packages:
     cpu: [arm64]
     os: [android]
 
-  '@oxlint/binding-android-arm64@1.94.0':
-    resolution: {integrity: sha512-8v8TICIiZpXLot1HSq5+vsG9NEKQ5czQBYlUqJR75OVfFDr3cGOmRU/CtHDWnS4tm8nW+Z4Y357qGToSfYqFvA==}
+  '@oxlint/binding-android-arm64@1.96.0':
+    resolution: {integrity: sha512-jmRRp4pThMoYheXzhDrEMOHMU6X0geGSzJznkF2xhE9l0aViXNBvZrWasR5WLc3FXlc0rQAtV/o9mH1wosXZGQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [android]
@@ -4356,8 +4364,8 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
-  '@oxlint/binding-darwin-arm64@1.94.0':
-    resolution: {integrity: sha512-NePcRMO/ltt1Pnytohl6pl0bd/QyRX8HbpptuDz9LK7FTsFD4lKxDMBt7di9k6IFLO0J05jO2nm7wGqIh6dRHA==}
+  '@oxlint/binding-darwin-arm64@1.96.0':
+    resolution: {integrity: sha512-RxRoSJY2xa9/dKRzPv1rLn36OvaCwu7Qg9o+NhrSIP7FkLWackAkfbf+5bcgIC5H1r78sdWUvVAIDJKDdfkXPg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [darwin]
@@ -4368,8 +4376,8 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@oxlint/binding-darwin-x64@1.94.0':
-    resolution: {integrity: sha512-QV+m+OaEgLmYyillvP1wKXhMm6tDZEWx3vG7Wjmx9ybg15+6YMfqzvp6e+uPukC6zNywuule0vMn0fZgihZzZA==}
+  '@oxlint/binding-darwin-x64@1.96.0':
+    resolution: {integrity: sha512-pokl9aeRHG0ke37GooIG/Jjd5bIFx9TDZ9//JkO0KDROJ3MIGz+KD9/hlq6siE40+auswpyaolZ4xNqzaX1VWw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [darwin]
@@ -4380,8 +4388,8 @@ packages:
     cpu: [x64]
     os: [freebsd]
 
-  '@oxlint/binding-freebsd-x64@1.94.0':
-    resolution: {integrity: sha512-KVZjca581nrV6P71kZ9M1otBib9LH0IMn9rr4mrnbRp18V0HiZhBHbU26gji/Ieq2G34qMacnMc3zrmKmvWqWA==}
+  '@oxlint/binding-freebsd-x64@1.96.0':
+    resolution: {integrity: sha512-zV8oqk0kzAFa8hsiBXz431E9DvYZuhIOveTKk7bgKmeYy1KixJ//iwdBMvD6+IGq0HAxxX2eCAbdzecC2Qsrpw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [freebsd]
@@ -4392,8 +4400,8 @@ packages:
     cpu: [arm]
     os: [linux]
 
-  '@oxlint/binding-linux-arm-gnueabihf@1.94.0':
-    resolution: {integrity: sha512-AMQtgQJk8DgdIV+qaQ5sFoHAko4iKa8zo+gYqELy2grtU8hXWB08DAGB3u90aQL1YSxbd3zqHjgcODBHDFyzBQ==}
+  '@oxlint/binding-linux-arm-gnueabihf@1.96.0':
+    resolution: {integrity: sha512-hT4CHT09eiWrwIikLjqiQrcjF1lASaRrJR4rGwXhHQcXC8Z5ohkDOy897tV/+UK/RkDvhtX3YOV3LGultcJTxg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
@@ -4404,8 +4412,8 @@ packages:
     cpu: [arm]
     os: [linux]
 
-  '@oxlint/binding-linux-arm-musleabihf@1.94.0':
-    resolution: {integrity: sha512-ZLzoGVGAmQkp9leeB5rNxAXLcvlmkmd/GY71LKd5uikk+28NEApY3S2FB3pq6MkfOCFFnFg6QgD9lJIjd07D0Q==}
+  '@oxlint/binding-linux-arm-musleabihf@1.96.0':
+    resolution: {integrity: sha512-ro+mX13ijz/Z2IIstN3TnPjoOzMZmvvS6xj/RIkyWZJveU/W5WkuFkISb81M7dxVDywHNUUljs9kGXL+ZpCkAA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
@@ -4417,8 +4425,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-arm64-gnu@1.94.0':
-    resolution: {integrity: sha512-N1dW6o7cY90hLVkDsvz8nWIFOwbO+n272pvW7uLYB7u47HagJVnLChfK6QA9dWFdiPudud9zfksVUOciHc5PNA==}
+  '@oxlint/binding-linux-arm64-gnu@1.96.0':
+    resolution: {integrity: sha512-kpJqgwJ4xCzg0HiZr0IqPumqoskk7z9m+epDKC8cxuC6sS5GeX0u8XpuotC7BKto0htzq+AmpZ6/LPIqOJ2J2w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
@@ -4431,8 +4439,8 @@ packages:
     os: [linux]
     libc: [musl]
 
-  '@oxlint/binding-linux-arm64-musl@1.94.0':
-    resolution: {integrity: sha512-7tCF4OV/bGDQ2xxgb+sDI97SpmmDrUII4JxTG553voJVA9cnkbXSGSXzo78Ax73BuhEOPoQc2Qi6VrfT0cDG2A==}
+  '@oxlint/binding-linux-arm64-musl@1.96.0':
+    resolution: {integrity: sha512-sPqrWFuk8IsDx5ftGQVCaxRfnR95b3aXFQrknHDsb0W6UGYkhmhU6ZcirV/9Etyf44dAYo3ZMyA30bRow1sz5w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
@@ -4445,8 +4453,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-ppc64-gnu@1.94.0':
-    resolution: {integrity: sha512-B5vUHE4wNisVEuaYxwFUn6tY+vw7A+9APxxqGKI+UmP3yKLpkhnt0qsaCrzjpX55F8rCRHBaTvIDdYo32NE36g==}
+  '@oxlint/binding-linux-ppc64-gnu@1.96.0':
+    resolution: {integrity: sha512-41bcNpgz0TDw2bPseL18MWtiyxrkadp5XVqRPr3TmGSDO2NpXdrHQ3UbXOiSpi5Dko7H22iNg9kcl/q/TZrcWA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
@@ -4459,8 +4467,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-riscv64-gnu@1.94.0':
-    resolution: {integrity: sha512-/U0b15+c4hTodo8YhEqDlQ6OjnGKvc8igjM/mh23ukqqCUBKiBCaxqUV8bcaofK9uZ+f8wCygkyXLS6LN25YSA==}
+  '@oxlint/binding-linux-riscv64-gnu@1.96.0':
+    resolution: {integrity: sha512-XsuYByplvx4CjLwBTDNiWEB3Igk1NVgg0jqndZA9Op59ssCqO9PYZmg8af+GMOfrOtpdiFiGnogi0PfvCihGrg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
@@ -4473,8 +4481,8 @@ packages:
     os: [linux]
     libc: [musl]
 
-  '@oxlint/binding-linux-riscv64-musl@1.94.0':
-    resolution: {integrity: sha512-ba94Vwl0qOnwXIXNDR33AEbLXuX++ckM74t+9Te7CiPSPAHivhOYyeEkUAicrvOEei1pxXkWggLbFeBFFBTuHA==}
+  '@oxlint/binding-linux-riscv64-musl@1.96.0':
+    resolution: {integrity: sha512-J+JcvoObB6gsi3TxaY8tu0gc2ZEcxYbKz7t0N85RurdEU1ubXHTJqKOe8D5aH3KPSmlT3+8f81UhVI4qF4WoUQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
@@ -4487,8 +4495,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-s390x-gnu@1.94.0':
-    resolution: {integrity: sha512-GVwwwms3O8pdgbCiPavwq2vltyB4661GkDz6kJduZ0E5nsSJUDJ0svaP+ePYpuDVYi4+K1qhCKnWa/Ec8I4LUA==}
+  '@oxlint/binding-linux-s390x-gnu@1.96.0':
+    resolution: {integrity: sha512-wON5n7KlNpVWMhzYt9G3Ew2iuL6hHt0LV69dg51quv78mx7jOWFZp/+2ny2vARWl1542RRSip70hb7DAj2yy+Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
@@ -4501,8 +4509,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-x64-gnu@1.94.0':
-    resolution: {integrity: sha512-iUfCFJN8ZIresSnpTfiIkhF3s8X+XA4I9KJ249QwR2QYTMwh0+pla1pj1xaFi+HtR9McjM4Jaemf70HzX7ilOQ==}
+  '@oxlint/binding-linux-x64-gnu@1.96.0':
+    resolution: {integrity: sha512-AURdLIDjJvUK1XjWtnQI6TJs8F3SAQOFsDeL3QQChNwKAWbCZmT4jjflXMb6hjTY6NS1mnP1Z2sWz/yLI1BvTg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
@@ -4515,8 +4523,8 @@ packages:
     os: [linux]
     libc: [musl]
 
-  '@oxlint/binding-linux-x64-musl@1.94.0':
-    resolution: {integrity: sha512-RqWVeWpDACS4Oh0m21OBmy+CQ50CbbhuHFmNNPVS2P/4R3d188MjEuEuV7So82/tAM8UAT+UuMDtRDESd9NJ7g==}
+  '@oxlint/binding-linux-x64-musl@1.96.0':
+    resolution: {integrity: sha512-4+qtiKtCov+b8psbs4/O3nOtNh40bZN/QYxjjmOgV7OHmcD8rBwJqV4AeeXGZ/pSUCGNYGm1sQtiy4AAhJ5xqQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
@@ -4528,8 +4536,8 @@ packages:
     cpu: [arm64]
     os: [openharmony]
 
-  '@oxlint/binding-openharmony-arm64@1.94.0':
-    resolution: {integrity: sha512-K/2DHOUoypwYVqzxJMRPdMuBKjAetZEAsGPP7rHimd+2+5J1TxM+17pG8kw+ayH4+rqBXiPd+H9wgPcU+fF77A==}
+  '@oxlint/binding-openharmony-arm64@1.96.0':
+    resolution: {integrity: sha512-eYZmZlTFgwz3c0+nLlZc+QdFTJJQ9B98vvLSk8LPJm+edhhiuLOe6jIUiLWwc52s95GKz5US05cAsVd8e5BzOA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [openharmony]
@@ -4540,8 +4548,8 @@ packages:
     cpu: [arm64]
     os: [win32]
 
-  '@oxlint/binding-win32-arm64-msvc@1.94.0':
-    resolution: {integrity: sha512-hYOCaOJiB4ZCGswBWKl3JQrhqu6mnC5DCUw/1UMNzRXgsHIJ0V226J43LAVICVIDGlhFUZTYShFW+wHWpt6qCQ==}
+  '@oxlint/binding-win32-arm64-msvc@1.96.0':
+    resolution: {integrity: sha512-elsIvBZeDYDO3swjXGBh8kGrsVrlcDNv6X2+ASA7q02UPuAWjH5F8urTa2d32c+f7l9MFohMokdWZ82pV+oZ9Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [win32]
@@ -4552,8 +4560,8 @@ packages:
     cpu: [ia32]
     os: [win32]
 
-  '@oxlint/binding-win32-ia32-msvc@1.94.0':
-    resolution: {integrity: sha512-1l1FDlzbPmAeDoZ8UGspOE2dOmz1ZL6SlDsvOmRCmWSQjCdTy5LzUepS8mO/SGpAoz4D6WAt/yNZAUyHqbkmkQ==}
+  '@oxlint/binding-win32-ia32-msvc@1.96.0':
+    resolution: {integrity: sha512-Sl6tX5MdGZ886jSHmeg71ijhtsELauPl4ii4pfAtrQV3W7uj+v5QF1eAZB74KySWt6sdZuNDyjfhaKGaCf6NWA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ia32]
     os: [win32]
@@ -4564,8 +4572,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint/binding-win32-x64-msvc@1.94.0':
-    resolution: {integrity: sha512-I3eZdd4bemIJQDNv9XDV/FEofDxIoN32tzCv98wIgLdW05EqxZb5hF4AwPrRzHD/dQhl0n7KgPy5AQPfM0HWrA==}
+  '@oxlint/binding-win32-x64-msvc@1.96.0':
+    resolution: {integrity: sha512-gLx6y/CsxfNZdfBfSLbVHB75AHDfV2/XdilDqPgh7oNRL6y72s75TCbMt500km+Mk5izFYNYXX8+LYR6U4n/zA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
@@ -5517,7 +5525,7 @@ packages:
   '@systemfsoftware/effect-cell-types@12.2.4':
     resolution: {integrity: sha512-ZOQEB320yvtbJ4bw9+4q6MsDNotZPyDW+cD7RnAjVyAEKUv+RDt89wW5DtmHg4EhywV5VdAsUaBQdd/ochpjBw==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@systemfsoftware/effect-cf@0.60.0':
     resolution: {integrity: sha512-U+whejo67yk225aG49sUKa6Ck1Htt9URFUap0nXcAEO5hooUT1BWuohcRirMxT3Nfpx/ClXgGcINUKyWlZc5jA==}
@@ -5529,7 +5537,7 @@ packages:
       '@effect/sql-d1': ^4.0.0
       '@effect/sql-pg': ^4.0.0
       '@effect/sql-sqlite-do': ^4.0.0
-      effect: 4.1.5
+      effect: 4.2.0
       just-bash: ^3.0.1
     peerDependenciesMeta:
       '@cloudflare/computer':
@@ -5549,45 +5557,45 @@ packages:
     resolution: {integrity: sha512-Wkzg+BtDlgaIGH93uFmE8mmUnaHLFe+6aHFn7Gqe7vZp7t4kfFjRt27Z4bYv7tZXJMjbwAKYwAb3zeOyiHjxIA==}
     peerDependencies:
       '@systemfsoftware/vitest': ^4.4.0
-      effect: 4.1.5
+      effect: 4.2.0
       vitest: ^5.1.0
 
   '@systemfsoftware/effect-microsandbox@6.1.0':
     resolution: {integrity: sha512-YTeMvbwzVdz0FyKXRKo0IqXIWz7P5NKLVu9fMTEiE69sKyh1qvC20ZOd42QWGOBaxAvuE4rp3BNVR2TkZnOBwQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: '>=7.0.0'
 
   '@systemfsoftware/effect-readiness@1.1.4':
     resolution: {integrity: sha512-DVoty5PIXkr6ez5jE9a2Wu3kuK+mUlCNyTxBohPxtSPrncdTal6+syvrr2b7ssq0jMus/vqRynwAJr8GglKO9A==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: '>=7.0.0'
 
   '@systemfsoftware/effect-sim-kernel@2.1.1':
     resolution: {integrity: sha512-iOYNsa32d7p2VwV7Rlc3qghW7oqlcfMAVCVLHEnGr4JyxS8KHcjC8fCIdwyMqTz4FpxRiOx6fXvrtQ6bw2iCLA==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@systemfsoftware/effect-spec-runtime@1.4.3':
     resolution: {integrity: sha512-AQQ+S4P1NJiVHdRA7sGTg2lyvfdlgxItdWyzn0cO3v77F01rogDZoa0i8mR8dI9bGZzIG4xg5CIbtx9wl1I2pQ==}
     peerDependencies:
       '@systemfsoftware/vitest': ^4.4.0
-      effect: 4.1.5
+      effect: 4.2.0
       vitest: ^5.1.0
 
   '@systemfsoftware/oxlint-config-cell-architecture@6.0.5':
     resolution: {integrity: sha512-rju0BG6XXU81WZrfzeOIHYEAkLGFKNf3AoeM7xaq3/b59DrGFQWFUlpDu8W9IcrjbKCiE2f2lOdELJvjwhoVMQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       oxlint: ~1.93.0
       typescript: '>=5.0.0'
 
   '@systemfsoftware/oxlint-config-dmmf@5.0.3':
     resolution: {integrity: sha512-XkwE/Uh2vq4RjeosBB9KMPkTsW0nC7+ZE+A5nJlBicXVQ0fJvgYOrlJZ5rbUJu/b5rwhtgSBKb8fEf9OVPhIIQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       oxlint: ~1.93.0
       oxlint-tsgolint: 7.0.2007
       typescript: '>=5.0.0'
@@ -5596,7 +5604,7 @@ packages:
     resolution: {integrity: sha512-sUZXMDjZzSGmk0Foe/aR3UpvwLcyJTxiEI8LRJbmMLbUpLukLRAkH0dWPmYjIS1MH+btcOD6qDe9DMQT0WPDUg==}
     peerDependencies:
       '@effect/tsgo': ^0.70.0
-      effect: 4.1.5
+      effect: 4.2.0
       oxlint: ~1.93.0
       oxlint-tsgolint: 7.0.2007
       typescript: '>=5.0.0'
@@ -5610,39 +5618,39 @@ packages:
   '@systemfsoftware/oxlint-plugin-cell-architecture@7.1.2':
     resolution: {integrity: sha512-LfOnFMxJHU8ulW37KFfHYaSn0j0CrhLBj1iUhNFDRnYORXBK4vmFP8NytbuAFbHU8HMcJkvAspl3kZaYUNlZ0A==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: '>=5.0.0'
 
   '@systemfsoftware/oxlint-plugin-dmmf-workflow@8.1.0':
     resolution: {integrity: sha512-2t4SqFuxOn7QVRcqw/EV+BrxaorgMpEtxQtl01C19LBf9xn7vKjmp7YNSX5ao7mGNaKN9QL/hxu79Fxh3nwLwQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: '>=5.0.0'
 
   '@systemfsoftware/oxlint-plugin-effect-platform@2.2.0':
     resolution: {integrity: sha512-Wx68xI4QW6pbkie940Q/KxJzQJOn5qeRkS5nQIvLVNkY8fWbTRni+4cET0JxqsYMiZxZnXrlt67+W7ru8Dw6gA==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: '>=5.0.0'
 
   '@systemfsoftware/oxlint-plugin-effect-schema@6.0.9':
     resolution: {integrity: sha512-BSJtxVW9Atzx2c6+jvlBr7M8xFPLej9pionriBcltGw5/0BgxBjnNT1OgglFzjLpuUsz9+7G8ZT3aYtj5SKGug==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: '>=5.0.0'
 
   '@systemfsoftware/oxlint-plugin-test-discipline@9.0.2':
     resolution: {integrity: sha512-L8UJPckxD/oC1qtj796TyqyOMygvZ1X1DGlv07cXd649Ik2aR+hByYruXDVzT/+GOm6DFn+5NjdVu7NyWuniEg==}
     hasBin: true
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: '>=5.0.0'
 
   '@systemfsoftware/vitest@4.4.0':
     resolution: {integrity: sha512-dgYxolRzI21ABlNflBa1UXTrjZ/UH8TUAAQ9NfjICn6UWy1UIj5uqL9DHHTSlHeBUgPs3SjwQzkDEYN17OPfHQ==}
     engines: {node: ^22.19.0 || ^24.0.0 || >=26.0.0}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       vitest: ^5.1.0
 
   '@tailwindcss/node@4.3.3':
@@ -6302,22 +6310,22 @@ packages:
   '@yielded/auth@0.1.0-beta.47':
     resolution: {integrity: sha512-/EiCCzEJxPXzzfpiGdOWgqgYYmoy8HlSl2Rbtzsu1FjFFek/8f8HVHSY5EDd7qowYxrF1EzcjBq2vQBUDzz2UA==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@yielded/jose@0.1.0-beta.47':
     resolution: {integrity: sha512-xFrwhZ1ljgvF7fFrMCYDrO0ovIDnKDg0aXo3g/3w8ipUylrmyhPf0xCoAruGIuZTEoZNOb9Ct+6VZewKJoQCdQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@yielded/oauth@0.1.0-beta.47':
     resolution: {integrity: sha512-5cIh18WLSuQSQSj17XUulSCiOwIyPf9jqPvGzfS99ldNrCaTljceh49OSnAgwFDwjmayRb9ptxSl9ezseFj49Q==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
   '@yielded/sandbox@0.9.0':
     resolution: {integrity: sha512-poRmMD/XLEmZ63vNrpuviIba1oD/lKygVyxLK/IspaI21+xuolDSlc5+UYsE7AUbKqXHpDRA6pdNfUN0W9V5dQ==}
     peerDependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       effect-cf: ^0.59.0
 
   '@yielded/starlight-theme@0.2.2':
@@ -6399,8 +6407,8 @@ packages:
     peerDependencies:
       '@alchemy.run/frontend-frameworks': 2.0.0-beta.87
       '@effect/platform-bun': ^4.1.4
-      '@effect/platform-node': 4.1.5
-      effect: 4.1.5
+      '@effect/platform-node': 4.2.0
+      effect: 4.2.0
       vite: ^7.0.0 || ^8.0.0
       ws: ^8.21.0
     peerDependenciesMeta:
@@ -7128,7 +7136,7 @@ packages:
       arktype: '>=2.0.0'
       better-sqlite3: '>=9.3.0'
       bun-types: '*'
-      effect: 4.1.5
+      effect: 4.2.0
       expo-sqlite: '>=14.0.0'
       mssql: ^11.0.1
       mysql2: '>=2'
@@ -7262,7 +7270,7 @@ packages:
       '@effect/sql-d1': ^4.0.0
       '@effect/sql-pg': ^4.0.0
       '@effect/sql-sqlite-do': ^4.0.0
-      effect: 4.1.5
+      effect: 4.2.0
       just-bash: ^3.0.1
     peerDependenciesMeta:
       '@cloudflare/computer':
@@ -7278,8 +7286,8 @@ packages:
       just-bash:
         optional: true
 
-  effect@4.1.5:
-    resolution: {integrity: sha512-xyR20KhQI0vg2gD8ILUSQRTTESEYJ0JKdP+QD8J37xbwPTqXRxFM/l0+vUVD9fuSvoYruoTqyt33C4FZv1s4TQ==}
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   electron-to-chromium@1.5.493:
     resolution: {integrity: sha512-/Wto2sKd0EpepzMqwSP2il2TNc+rnBDF6k1poCvhRKpaSSD4sLGRBE+FydqHs2QwcW9cXKLVDqnauzJy1oByYw==}
@@ -8564,8 +8572,8 @@ packages:
     resolution: {integrity: sha512-Z1OaHU1EeTtobDHlYOAijfCTZr13PpWs/ZvwbJHaz5zOHfV6fLSmYZwB6klE8cggz51syi8HmLikHju0orJr4g==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  oxlint-tsgolint@7.0.2008:
-    resolution: {integrity: sha512-QuRK+gdriCwpOs+1PGq6/aImEEEK+EClNptdVtI0y4bDOhJ0uH/v3noz+yPKe+DYOTdkej75/5f3ouOGP5EGrQ==}
+  oxlint-tsgolint@7.0.2009:
+    resolution: {integrity: sha512-KlIxq6cR8+O71Q9iUyFbkFat98FPfKwXMUIYXl91sdD2Cb4vBCDzviB9Yafk9OyUmYMGpqiDegn+aaGwHYCiog==}
     hasBin: true
 
   oxlint@1.93.0:
@@ -8581,12 +8589,12 @@ packages:
       vite-plus:
         optional: true
 
-  oxlint@1.94.0:
-    resolution: {integrity: sha512-Fnt+3wSKRhtLmvgRfxgRX0excSPCoyiXRol4eWKZLtXxWMQtwQ3KjKQUYXOw5loyinfnZfGzh4RCYf7opfL0vw==}
+  oxlint@1.96.0:
+    resolution: {integrity: sha512-jyiSvUjzM6GPHNbNQSk9ov63KDusn7FJaIX4LqxJYN/VnRrEgwMplyZaoAfmVclfzxCmVhaIXLixnRJ2IAa0Hw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
-      oxlint-tsgolint: '>=7.0.2007'
+      oxlint-tsgolint: '>=7.0.2008'
       vite-plus: '*'
     peerDependenciesMeta:
       oxlint-tsgolint:
@@ -9400,6 +9408,10 @@ packages:
     resolution: {integrity: sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==}
     engines: {node: '>=22.19.0'}
 
+  undici@8.14.0:
+    resolution: {integrity: sha512-MqM6wqORYo0jb1WFUwFKZTFWFz6VeBMPj9op5Hq+RvlrQjISQCyLEfx5+/iqOLWC/LL1HliJ5t0NP1BgYpXeVQ==}
+    engines: {node: '>=22.19.0'}
+
   unenv@2.0.0-rc.24:
     resolution: {integrity: sha512-i7qRCmY42zmCwnYlh9H2SvLEypEFGye5iRmEMKjcGi7zk9UquigRjFtTLz0TYqr0ZGLZhaMHl/foy1bZR+Cwlw==}
 
@@ -9973,26 +9985,26 @@ packages:
 
 snapshots:
 
-  '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)':
+  '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/acme': 1.0.0-rc.20(effect@4.1.5)
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      '@distilled.cloud/acme': 1.0.0-rc.20(effect@4.2.0)
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
 
-  '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)':
+  '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/acme': 1.0.0-rc.20(effect@4.1.5)
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      '@distilled.cloud/acme': 1.0.0-rc.20(effect@4.2.0)
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
 
-  '@alchemy.run/cloudflare-runtime@2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.1.5))(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/node@26.1.2)(effect@4.1.5)(rolldown@1.2.16)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare-runtime@2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/node@26.1.2)(effect@4.2.0)(rolldown@1.2.16)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))':
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.87
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261026.1)
-      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.1.5)
+      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.2.0)
       '@puppeteer/browsers': 3.2.7(yauzl@3.4.0)
       capnp-es: 0.0.16(typescript@7.0.2)
-      effect: 4.1.5
+      effect: 4.2.0
       magic-string: 0.30.21
       mime: 4.1.2
       sharp: 0.35.5(@types/node@26.1.2)
@@ -10000,8 +10012,8 @@ snapshots:
       workerd: 1.20261026.1
       yauzl: 3.4.0
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
       rolldown: 1.2.16
       vite: 7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -10009,14 +10021,14 @@ snapshots:
       - proxy-agent
       - typescript
 
-  '@alchemy.run/cloudflare-runtime@2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.1.5))(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/node@26.1.2)(effect@4.1.5)(rolldown@1.2.16)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare-runtime@2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/node@26.1.2)(effect@4.2.0)(rolldown@1.2.16)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.87
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261026.1)
-      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.1.5)
+      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.2.0)
       '@puppeteer/browsers': 3.2.7(yauzl@3.4.0)
       capnp-es: 0.0.16(typescript@7.0.2)
-      effect: 4.1.5
+      effect: 4.2.0
       magic-string: 0.30.21
       mime: 4.1.2
       sharp: 0.35.5(@types/node@26.1.2)
@@ -10024,8 +10036,8 @@ snapshots:
       workerd: 1.20261026.1
       yauzl: 3.4.0
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
       rolldown: 1.2.16
       vite: 8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -10033,27 +10045,27 @@ snapshots:
       - proxy-agent
       - typescript
 
-  '@alchemy.run/cloudflare@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@effect/sql-pg@4.2.0(effect@4.2.0))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))':
     dependencies:
-      '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)
-      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.1.5))(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/node@26.1.2)(effect@4.1.5)(rolldown@1.2.16)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
-      '@alchemy.run/docker': 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)
-      '@alchemy.run/sql': 2.0.0-beta.87(@effect/sql-pg@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)
-      '@distilled.cloud/aws': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/iceberg': 1.0.0-rc.20(effect@4.1.5)
-      '@effect/sql-d1': 4.1.5(effect@4.1.5)
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)
+      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/node@26.1.2)(effect@4.2.0)(rolldown@1.2.16)(typescript@7.0.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
+      '@alchemy.run/docker': 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)
+      '@alchemy.run/sql': 2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)
+      '@distilled.cloud/aws': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/iceberg': 1.0.0-rc.20(effect@4.2.0)
+      '@effect/sql-d1': 4.1.5(effect@4.2.0)
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
       pathe: 2.0.3
       picomatch: 4.0.7
       rolldown: 1.2.16
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
       vite: 7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@effect/sql-libsql'
@@ -10065,27 +10077,27 @@ snapshots:
       - proxy-agent
       - typescript
 
-  '@alchemy.run/cloudflare@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))':
+  '@alchemy.run/cloudflare@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@effect/sql-pg@4.2.0(effect@4.2.0))(@types/node@26.1.2)(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
-      '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)
-      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.1.5))(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/node@26.1.2)(effect@4.1.5)(rolldown@1.2.16)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
-      '@alchemy.run/docker': 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)
-      '@alchemy.run/sql': 2.0.0-beta.87(@effect/sql-pg@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)
-      '@distilled.cloud/aws': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/iceberg': 1.0.0-rc.20(effect@4.1.5)
-      '@effect/sql-d1': 4.1.5(effect@4.1.5)
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)
+      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/node@26.1.2)(effect@4.2.0)(rolldown@1.2.16)(typescript@7.0.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+      '@alchemy.run/docker': 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)
+      '@alchemy.run/sql': 2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)
+      '@distilled.cloud/aws': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/iceberg': 1.0.0-rc.20(effect@4.2.0)
+      '@effect/sql-d1': 4.1.5(effect@4.2.0)
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
       pathe: 2.0.3
       picomatch: 4.0.7
       rolldown: 1.2.16
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
       vite: 8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@effect/sql-libsql'
@@ -10097,21 +10109,21 @@ snapshots:
       - proxy-agent
       - typescript
 
-  '@alchemy.run/docker@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)':
+  '@alchemy.run/docker@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)':
     dependencies:
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
       rolldown: 1.2.16
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
 
-  '@alchemy.run/docker@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)':
+  '@alchemy.run/docker@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)':
     dependencies:
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
       rolldown: 1.2.16
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
 
   '@alchemy.run/node-utils@2.0.0-beta.87':
     dependencies:
@@ -10122,19 +10134,19 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.17
 
-  '@alchemy.run/sql@2.0.0-beta.87(@effect/sql-pg@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)':
+  '@alchemy.run/sql@2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)':
     dependencies:
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
     optionalDependencies:
-      '@effect/sql-pg': 4.1.5(effect@4.1.5)
+      '@effect/sql-pg': 4.2.0(effect@4.2.0)
 
-  '@alchemy.run/sql@2.0.0-beta.87(@effect/sql-pg@4.1.5(effect@4.1.5))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.5)':
+  '@alchemy.run/sql@2.0.0-beta.87(@effect/sql-pg@4.2.0(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.0)':
     dependencies:
-      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
-      effect: 4.1.5
+      alchemy: 2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.0
     optionalDependencies:
-      '@effect/sql-pg': 4.1.5(effect@4.1.5)
+      '@effect/sql-pg': 4.2.0(effect@4.2.0)
 
   '@andrewbranch/untar.js@1.0.4': {}
 
@@ -10702,6 +10714,8 @@ snapshots:
 
   '@cloudflare/workers-types@5.20261123.1': {}
 
+  '@cloudflare/workers-types@5.20261201.1': {}
+
   '@colors/colors@1.5.0':
     optional: true
 
@@ -10828,42 +10842,42 @@ snapshots:
 
   '@ctrl/tinycolor@4.3.2': {}
 
-  '@distilled.cloud/acme@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/acme@1.0.0-rc.20(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      effect: 4.2.0
 
-  '@distilled.cloud/aws4signer@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/aws4signer@1.0.0-rc.20(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      effect: 4.2.0
 
-  '@distilled.cloud/aws@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/aws@1.0.0-rc.20(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/s3': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/s3': 1.0.0-rc.20(effect@4.2.0)
+      effect: 4.2.0
 
-  '@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/s3': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/s3': 1.0.0-rc.20(effect@4.2.0)
+      effect: 4.2.0
 
-  '@distilled.cloud/core@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/core@1.0.0-rc.20(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@distilled.cloud/iceberg@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/iceberg@1.0.0-rc.20(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      effect: 4.2.0
 
-  '@distilled.cloud/s3@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/s3@1.0.0-rc.20(effect@4.2.0)':
     dependencies:
-      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.2.0)
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.0)
+      effect: 4.2.0
 
   '@dprint/android-arm64@0.65.0':
     optional: true
@@ -10941,119 +10955,124 @@ snapshots:
     dependencies:
       typescript: 6.0.3
 
-  '@effect/ai-anthropic@4.1.5(effect@4.1.5)':
+  '@effect/ai-anthropic@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/ai-openai-compat@4.1.5(effect@4.1.5)':
+  '@effect/ai-openai-compat@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/ai-openai@4.1.5(effect@4.1.5)':
+  '@effect/ai-openai@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/ai-typesafe@4.1.5(effect@4.1.5)':
+  '@effect/ai-typesafe@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/atom-react@4.1.5(effect@4.1.5)(react@19.2.8)(scheduler@0.27.0)':
+  '@effect/atom-react@4.2.0(effect@4.2.0)(react@19.2.8)(scheduler@0.27.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       react: 19.2.8
       scheduler: 0.27.0
 
-  '@effect/platform-browser@4.1.0(effect@4.1.5)':
+  '@effect/platform-browser@4.1.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/platform-browser@4.1.5(effect@4.1.5)':
+  '@effect/platform-browser@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/platform-bun@4.1.5(effect@4.1.5)':
+  '@effect/platform-bun@4.2.0(effect@4.2.0)':
     dependencies:
-      '@effect/platform-node-shared': 4.1.5(effect@4.1.5)
-      effect: 4.1.5
+      '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node-shared@4.1.5(effect@4.1.5)':
+  '@effect/platform-node-shared@4.2.0(effect@4.2.0)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.1.5
-      ws: 8.23.0
+      effect: 4.2.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1)':
+  '@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1)':
     dependencies:
-      '@effect/platform-node-shared': 4.1.5(effect@4.1.5)
-      effect: 4.1.5
+      '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
       redis: 6.3.1
-      undici: 8.13.1
+      undici: 8.14.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/sql-d1@4.1.5(effect@4.1.5)':
+  '@effect/sql-d1@4.1.5(effect@4.2.0)':
     dependencies:
       '@cloudflare/workers-types': 5.20261123.1
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/sql-pg@4.1.5(effect@4.1.5)':
+  '@effect/sql-d1@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      '@cloudflare/workers-types': 5.20261201.1
+      effect: 4.2.0
 
-  '@effect/sql-sqlite-do@4.1.5(effect@4.1.5)':
+  '@effect/sql-pg@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/sql-sqlite-node@4.1.5(effect@4.1.5)':
+  '@effect/sql-sqlite-do@4.2.0(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@effect/tsgo-darwin-arm64@0.73.4':
+  '@effect/sql-sqlite-node@4.2.0(effect@4.2.0)':
+    dependencies:
+      effect: 4.2.0
+
+  '@effect/tsgo-darwin-arm64@0.74.1':
     optional: true
 
-  '@effect/tsgo-darwin-x64@0.73.4':
+  '@effect/tsgo-darwin-x64@0.74.1':
     optional: true
 
-  '@effect/tsgo-linux-arm64@0.73.4':
+  '@effect/tsgo-linux-arm64@0.74.1':
     optional: true
 
-  '@effect/tsgo-linux-arm@0.73.4':
+  '@effect/tsgo-linux-arm@0.74.1':
     optional: true
 
-  '@effect/tsgo-linux-x64@0.73.4':
+  '@effect/tsgo-linux-x64@0.74.1':
     optional: true
 
-  '@effect/tsgo-win32-arm64@0.73.4':
+  '@effect/tsgo-win32-arm64@0.74.1':
     optional: true
 
-  '@effect/tsgo-win32-x64@0.73.4':
+  '@effect/tsgo-win32-x64@0.74.1':
     optional: true
 
-  '@effect/tsgo@0.73.4':
+  '@effect/tsgo@0.74.1':
     optionalDependencies:
-      '@effect/tsgo-darwin-arm64': 0.73.4
-      '@effect/tsgo-darwin-x64': 0.73.4
-      '@effect/tsgo-linux-arm': 0.73.4
-      '@effect/tsgo-linux-arm64': 0.73.4
-      '@effect/tsgo-linux-x64': 0.73.4
-      '@effect/tsgo-win32-arm64': 0.73.4
-      '@effect/tsgo-win32-x64': 0.73.4
+      '@effect/tsgo-darwin-arm64': 0.74.1
+      '@effect/tsgo-darwin-x64': 0.74.1
+      '@effect/tsgo-linux-arm': 0.74.1
+      '@effect/tsgo-linux-arm64': 0.74.1
+      '@effect/tsgo-linux-x64': 0.74.1
+      '@effect/tsgo-win32-arm64': 0.74.1
+      '@effect/tsgo-win32-x64': 0.74.1
 
-  '@effect/vitest@4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))':
+  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       vitest: 5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
 
-  '@effect/vitest@4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
       vitest: 5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
 
   '@electric-sql/pglite@0.3.15':
@@ -12184,136 +12203,136 @@ snapshots:
 
   '@oxc-project/types@0.159.0': {}
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2008':
+  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
     optional: true
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2008':
+  '@oxlint-tsgolint/darwin-x64@7.0.2009':
     optional: true
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2008':
+  '@oxlint-tsgolint/linux-arm64@7.0.2009':
     optional: true
 
-  '@oxlint-tsgolint/linux-x64@7.0.2008':
+  '@oxlint-tsgolint/linux-x64@7.0.2009':
     optional: true
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2008':
+  '@oxlint-tsgolint/win32-arm64@7.0.2009':
     optional: true
 
-  '@oxlint-tsgolint/win32-x64@7.0.2008':
+  '@oxlint-tsgolint/win32-x64@7.0.2009':
     optional: true
 
   '@oxlint/binding-android-arm-eabi@1.93.0':
     optional: true
 
-  '@oxlint/binding-android-arm-eabi@1.94.0':
+  '@oxlint/binding-android-arm-eabi@1.96.0':
     optional: true
 
   '@oxlint/binding-android-arm64@1.93.0':
     optional: true
 
-  '@oxlint/binding-android-arm64@1.94.0':
+  '@oxlint/binding-android-arm64@1.96.0':
     optional: true
 
   '@oxlint/binding-darwin-arm64@1.93.0':
     optional: true
 
-  '@oxlint/binding-darwin-arm64@1.94.0':
+  '@oxlint/binding-darwin-arm64@1.96.0':
     optional: true
 
   '@oxlint/binding-darwin-x64@1.93.0':
     optional: true
 
-  '@oxlint/binding-darwin-x64@1.94.0':
+  '@oxlint/binding-darwin-x64@1.96.0':
     optional: true
 
   '@oxlint/binding-freebsd-x64@1.93.0':
     optional: true
 
-  '@oxlint/binding-freebsd-x64@1.94.0':
+  '@oxlint/binding-freebsd-x64@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-arm-gnueabihf@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-arm-gnueabihf@1.94.0':
+  '@oxlint/binding-linux-arm-gnueabihf@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-arm-musleabihf@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-arm-musleabihf@1.94.0':
+  '@oxlint/binding-linux-arm-musleabihf@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-arm64-gnu@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-arm64-gnu@1.94.0':
+  '@oxlint/binding-linux-arm64-gnu@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-arm64-musl@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-arm64-musl@1.94.0':
+  '@oxlint/binding-linux-arm64-musl@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-ppc64-gnu@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-ppc64-gnu@1.94.0':
+  '@oxlint/binding-linux-ppc64-gnu@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-riscv64-gnu@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-riscv64-gnu@1.94.0':
+  '@oxlint/binding-linux-riscv64-gnu@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-riscv64-musl@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-riscv64-musl@1.94.0':
+  '@oxlint/binding-linux-riscv64-musl@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-s390x-gnu@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-s390x-gnu@1.94.0':
+  '@oxlint/binding-linux-s390x-gnu@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-x64-gnu@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-x64-gnu@1.94.0':
+  '@oxlint/binding-linux-x64-gnu@1.96.0':
     optional: true
 
   '@oxlint/binding-linux-x64-musl@1.93.0':
     optional: true
 
-  '@oxlint/binding-linux-x64-musl@1.94.0':
+  '@oxlint/binding-linux-x64-musl@1.96.0':
     optional: true
 
   '@oxlint/binding-openharmony-arm64@1.93.0':
     optional: true
 
-  '@oxlint/binding-openharmony-arm64@1.94.0':
+  '@oxlint/binding-openharmony-arm64@1.96.0':
     optional: true
 
   '@oxlint/binding-win32-arm64-msvc@1.93.0':
     optional: true
 
-  '@oxlint/binding-win32-arm64-msvc@1.94.0':
+  '@oxlint/binding-win32-arm64-msvc@1.96.0':
     optional: true
 
   '@oxlint/binding-win32-ia32-msvc@1.93.0':
     optional: true
 
-  '@oxlint/binding-win32-ia32-msvc@1.94.0':
+  '@oxlint/binding-win32-ia32-msvc@1.96.0':
     optional: true
 
   '@oxlint/binding-win32-x64-msvc@1.93.0':
     optional: true
 
-  '@oxlint/binding-win32-x64-msvc@1.94.0':
+  '@oxlint/binding-win32-x64-msvc@1.96.0':
     optional: true
 
   '@oxlint/plugins@1.93.0': {}
@@ -13062,59 +13081,59 @@ snapshots:
   '@superradcompany/microsandbox-win32-x64-msvc@0.7.8':
     optional: true
 
-  '@systemfsoftware/effect-cell-types@12.2.4(effect@4.1.5)':
+  '@systemfsoftware/effect-cell-types@12.2.4(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
+  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@0.13.0-next.830.1)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)':
     dependencies:
-      '@effect/platform-browser': 4.1.0(effect@4.1.5)
-      '@effect/sql-d1': 4.1.5(effect@4.1.5)
-      '@effect/sql-sqlite-do': 4.1.5(effect@4.1.5)
-      effect: 4.1.5
+      '@effect/platform-browser': 4.1.0(effect@4.2.0)
+      '@effect/sql-d1': 4.2.0(effect@4.2.0)
+      '@effect/sql-sqlite-do': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
     optionalDependencies:
       '@cloudflare/sandbox': 0.13.0-next.830.1
       '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
-      '@effect/sql-pg': 4.1.5(effect@4.1.5)
+      '@effect/sql-pg': 4.2.0(effect@4.2.0)
 
-  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
+  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)':
     dependencies:
-      '@effect/platform-browser': 4.1.0(effect@4.1.5)
-      '@effect/sql-d1': 4.1.5(effect@4.1.5)
-      '@effect/sql-sqlite-do': 4.1.5(effect@4.1.5)
-      effect: 4.1.5
+      '@effect/platform-browser': 4.1.0(effect@4.2.0)
+      '@effect/sql-d1': 4.2.0(effect@4.2.0)
+      '@effect/sql-sqlite-do': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
     optionalDependencies:
       '@cloudflare/sandbox': 1.0.3
       '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
-      '@effect/sql-pg': 4.1.5(effect@4.1.5)
+      '@effect/sql-pg': 4.2.0(effect@4.2.0)
 
-  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)':
+  '@systemfsoftware/effect-cf@0.60.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)':
     dependencies:
-      '@effect/platform-browser': 4.1.0(effect@4.1.5)
-      '@effect/sql-d1': 4.1.5(effect@4.1.5)
-      '@effect/sql-sqlite-do': 4.1.5(effect@4.1.5)
-      effect: 4.1.5
+      '@effect/platform-browser': 4.1.0(effect@4.2.0)
+      '@effect/sql-d1': 4.2.0(effect@4.2.0)
+      '@effect/sql-sqlite-do': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
     optionalDependencies:
       '@cloudflare/sandbox': 1.0.3
       '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
-      '@effect/sql-pg': 4.1.5(effect@4.1.5)
+      '@effect/sql-pg': 4.2.0(effect@4.2.0)
 
-  '@systemfsoftware/effect-gherkin-spec@8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@systemfsoftware/effect-gherkin-spec@8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.2.0)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
-      '@systemfsoftware/effect-spec-runtime': 1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
-      '@systemfsoftware/vitest': 4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
-      effect: 4.1.5
+      '@systemfsoftware/effect-spec-runtime': 1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.2.0)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      '@systemfsoftware/vitest': 4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      effect: 4.2.0
       vitest: 5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@systemfsoftware/effect-microsandbox@6.1.0(effect@4.1.5)(redis@6.3.1)(typescript@7.0.2)':
+  '@systemfsoftware/effect-microsandbox@6.1.0(effect@4.2.0)(redis@6.3.1)(typescript@7.0.2)':
     dependencies:
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
-      '@systemfsoftware/effect-cell-types': 12.2.4(effect@4.1.5)
-      '@systemfsoftware/effect-readiness': 1.1.4(effect@4.1.5)(redis@6.3.1)(typescript@7.0.2)
-      effect: 4.1.5
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@systemfsoftware/effect-cell-types': 12.2.4(effect@4.2.0)
+      '@systemfsoftware/effect-readiness': 1.1.4(effect@4.2.0)(redis@6.3.1)(typescript@7.0.2)
+      effect: 4.2.0
       microsandbox: 0.7.8
       typescript: 7.0.2
     transitivePeerDependencies:
@@ -13122,76 +13141,76 @@ snapshots:
       - redis
       - utf-8-validate
 
-  '@systemfsoftware/effect-readiness@1.1.4(effect@4.1.5)(redis@6.3.1)(typescript@7.0.2)':
+  '@systemfsoftware/effect-readiness@1.1.4(effect@4.2.0)(redis@6.3.1)(typescript@7.0.2)':
     dependencies:
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
-      '@systemfsoftware/effect-cell-types': 12.2.4(effect@4.1.5)
-      effect: 4.1.5
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@systemfsoftware/effect-cell-types': 12.2.4(effect@4.2.0)
+      effect: 4.2.0
       typescript: 7.0.2
     transitivePeerDependencies:
       - bufferutil
       - redis
       - utf-8-validate
 
-  '@systemfsoftware/effect-sim-kernel@2.1.1(effect@4.1.5)':
+  '@systemfsoftware/effect-sim-kernel@2.1.1(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@systemfsoftware/effect-spec-runtime@1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@systemfsoftware/effect-spec-runtime@1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.2.0)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
-      '@systemfsoftware/effect-sim-kernel': 2.1.1(effect@4.1.5)
-      '@systemfsoftware/vitest': 4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
-      effect: 4.1.5
+      '@systemfsoftware/effect-sim-kernel': 2.1.1(effect@4.2.0)
+      '@systemfsoftware/vitest': 4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      effect: 4.2.0
       vitest: 5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@systemfsoftware/oxlint-config-cell-architecture@6.0.5(effect@4.1.5)(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-config-cell-architecture@6.0.5(effect@4.2.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)':
     dependencies:
-      '@systemfsoftware/oxlint-config-rule-authoring': 3.0.3(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)
-      '@systemfsoftware/oxlint-plugin-cell-architecture': 7.1.2(effect@4.1.5)(typescript@7.0.2)
-      effect: 4.1.5
-      oxlint: 1.94.0(oxlint-tsgolint@7.0.2008)
+      '@systemfsoftware/oxlint-config-rule-authoring': 3.0.3(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)
+      '@systemfsoftware/oxlint-plugin-cell-architecture': 7.1.2(effect@4.2.0)(typescript@7.0.2)
+      effect: 4.2.0
+      oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript: 7.0.2
 
-  '@systemfsoftware/oxlint-config-dmmf@5.0.3(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-config-dmmf@5.0.3(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)':
     dependencies:
-      '@systemfsoftware/oxlint-config-rule-authoring': 3.0.3(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)
-      '@systemfsoftware/oxlint-plugin-dmmf-workflow': 8.1.0(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)
-      '@systemfsoftware/oxlint-plugin-effect-schema': 6.0.9(effect@4.1.5)(typescript@7.0.2)
-      effect: 4.1.5
-      oxlint: 1.94.0(oxlint-tsgolint@7.0.2008)
-      oxlint-tsgolint: 7.0.2008
-      typescript: 7.0.2
-    transitivePeerDependencies:
-      - vite-plus
-
-  '@systemfsoftware/oxlint-config-recommended@9.0.2(@effect/tsgo@0.73.4)(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)':
-    dependencies:
-      '@effect/tsgo': 0.73.4
-      '@systemfsoftware/oxlint-config-cell-architecture': 6.0.5(effect@4.1.5)(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)
-      '@systemfsoftware/oxlint-config-dmmf': 5.0.3(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)
-      '@systemfsoftware/oxlint-config-rule-authoring': 3.0.3(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)
-      '@systemfsoftware/oxlint-plugin-effect-platform': 2.2.0(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)
-      '@systemfsoftware/oxlint-plugin-test-discipline': 9.0.2(effect@4.1.5)(typescript@7.0.2)
-      effect: 4.1.5
-      oxlint: 1.94.0(oxlint-tsgolint@7.0.2008)
-      oxlint-tsgolint: 7.0.2008
+      '@systemfsoftware/oxlint-config-rule-authoring': 3.0.3(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)
+      '@systemfsoftware/oxlint-plugin-dmmf-workflow': 8.1.0(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(typescript@7.0.2)
+      '@systemfsoftware/oxlint-plugin-effect-schema': 6.0.9(effect@4.2.0)(typescript@7.0.2)
+      effect: 4.2.0
+      oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint: 7.0.2009
       typescript: 7.0.2
     transitivePeerDependencies:
       - vite-plus
 
-  '@systemfsoftware/oxlint-config-rule-authoring@3.0.3(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-config-recommended@9.0.2(@effect/tsgo@0.74.1)(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)':
     dependencies:
-      oxlint: 1.94.0(oxlint-tsgolint@7.0.2008)
+      '@effect/tsgo': 0.74.1
+      '@systemfsoftware/oxlint-config-cell-architecture': 6.0.5(effect@4.2.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)
+      '@systemfsoftware/oxlint-config-dmmf': 5.0.3(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)
+      '@systemfsoftware/oxlint-config-rule-authoring': 3.0.3(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)
+      '@systemfsoftware/oxlint-plugin-effect-platform': 2.2.0(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(typescript@7.0.2)
+      '@systemfsoftware/oxlint-plugin-test-discipline': 9.0.2(effect@4.2.0)(typescript@7.0.2)
+      effect: 4.2.0
+      oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint: 7.0.2009
+      typescript: 7.0.2
+    transitivePeerDependencies:
+      - vite-plus
+
+  '@systemfsoftware/oxlint-config-rule-authoring@3.0.3(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(typescript@7.0.2)':
+    dependencies:
+      oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript: 7.0.2
 
-  '@systemfsoftware/oxlint-plugin-cell-architecture@7.1.2(effect@4.1.5)(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-plugin-cell-architecture@7.1.2(effect@4.2.0)(typescript@7.0.2)':
     dependencies:
       '@oxc-project/types': 0.159.0
       '@oxlint/plugins': 1.93.0
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: 7.0.2
 
-  '@systemfsoftware/oxlint-plugin-dmmf-workflow@8.1.0(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-plugin-dmmf-workflow@8.1.0(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(typescript@7.0.2)':
     dependencies:
       '@oxc-project/types': 0.159.0
       '@oxlint/plugins': 1.93.0
@@ -13199,25 +13218,25 @@ snapshots:
       '@pnpm/workspace.projects-reader': 1101.1.8(@pnpm/logger@1100.0.0)
       '@pnpm/workspace.root-finder': 1100.1.7
       '@pnpm/workspace.workspace-manifest-reader': 1100.3.3
-      effect: 4.1.5
-      oxlint: 1.93.0(oxlint-tsgolint@7.0.2008)
+      effect: 4.2.0
+      oxlint: 1.93.0(oxlint-tsgolint@7.0.2009)
       typescript: 7.0.2
     transitivePeerDependencies:
       - oxlint-tsgolint
       - vite-plus
 
-  '@systemfsoftware/oxlint-plugin-effect-platform@2.2.0(effect@4.1.5)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-plugin-effect-platform@2.2.0(effect@4.2.0)(oxlint-tsgolint@7.0.2009)(typescript@7.0.2)':
     dependencies:
       '@oxc-project/types': 0.159.0
       '@oxlint/plugins': 1.93.0
-      effect: 4.1.5
-      oxlint: 1.93.0(oxlint-tsgolint@7.0.2008)
+      effect: 4.2.0
+      oxlint: 1.93.0(oxlint-tsgolint@7.0.2009)
       typescript: 7.0.2
     transitivePeerDependencies:
       - oxlint-tsgolint
       - vite-plus
 
-  '@systemfsoftware/oxlint-plugin-effect-schema@6.0.9(effect@4.1.5)(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-plugin-effect-schema@6.0.9(effect@4.2.0)(typescript@7.0.2)':
     dependencies:
       '@oxc-project/types': 0.159.0
       '@oxlint/plugins': 1.93.0
@@ -13225,21 +13244,21 @@ snapshots:
       '@pnpm/workspace.projects-reader': 1101.1.8(@pnpm/logger@1100.0.0)
       '@pnpm/workspace.root-finder': 1100.1.7
       '@pnpm/workspace.workspace-manifest-reader': 1100.3.3
-      effect: 4.1.5
+      effect: 4.2.0
       typescript: 7.0.2
 
-  '@systemfsoftware/oxlint-plugin-test-discipline@9.0.2(effect@4.1.5)(typescript@7.0.2)':
+  '@systemfsoftware/oxlint-plugin-test-discipline@9.0.2(effect@4.2.0)(typescript@7.0.2)':
     dependencies:
       '@oxc-project/types': 0.159.0
       '@oxlint/plugins': 1.93.0
-      effect: 4.1.5
+      effect: 4.2.0
       oxc-parser: 0.159.0
       typescript: 7.0.2
 
-  '@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@systemfsoftware/vitest@4.4.0(effect@4.2.0)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
-      effect: 4.1.5
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
+      effect: 4.2.0
       vitest: 5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
     transitivePeerDependencies:
       - bufferutil
@@ -13926,26 +13945,26 @@ snapshots:
 
   '@vue/shared@3.5.46': {}
 
-  '@yielded/auth@0.1.0-beta.47(effect@4.1.5)':
+  '@yielded/auth@0.1.0-beta.47(effect@4.2.0)':
     dependencies:
-      '@yielded/jose': 0.1.0-beta.47(effect@4.1.5)
-      '@yielded/oauth': 0.1.0-beta.47(effect@4.1.5)
-      effect: 4.1.5
+      '@yielded/jose': 0.1.0-beta.47(effect@4.2.0)
+      '@yielded/oauth': 0.1.0-beta.47(effect@4.2.0)
+      effect: 4.2.0
 
-  '@yielded/jose@0.1.0-beta.47(effect@4.1.5)':
+  '@yielded/jose@0.1.0-beta.47(effect@4.2.0)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.2.0
 
-  '@yielded/oauth@0.1.0-beta.47(effect@4.1.5)':
+  '@yielded/oauth@0.1.0-beta.47(effect@4.2.0)':
     dependencies:
-      '@yielded/jose': 0.1.0-beta.47(effect@4.1.5)
-      effect: 4.1.5
+      '@yielded/jose': 0.1.0-beta.47(effect@4.2.0)
+      effect: 4.2.0
 
-  '@yielded/sandbox@0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)':
+  '@yielded/sandbox@0.9.0(effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0))(effect@4.2.0)':
     dependencies:
       '@cloudflare/sandbox': 1.0.3
-      effect: 4.1.5
-      effect-cf: 0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5)
+      effect: 4.2.0
+      effect-cf: 0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0)
 
   '@yielded/starlight-theme@0.2.2(@astrojs/starlight@0.42.4(astro@7.3.5(@types/node@26.1.2)(aws4fetch@1.0.20)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@6.0.3))(astro@7.3.5(@types/node@26.1.2)(aws4fetch@1.0.20)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)':
     dependencies:
@@ -14018,12 +14037,12 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0):
+  alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(ws@8.23.0):
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.87
       '@alchemy.run/sigil': 0.1.0-alpha.4(@types/react@19.2.17)
       capnweb: 0.12.0
-      effect: 4.1.5
+      effect: 4.2.0
       fflate: 0.8.3
       pathe: 2.0.3
       picomatch: 4.0.7
@@ -14031,20 +14050,20 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
       vite: 7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
       ws: 8.23.0
     transitivePeerDependencies:
       - '@types/react'
       - react-devtools-core
 
-  alchemy@2.0.0-beta.87(@effect/platform-bun@4.1.5(effect@4.1.5))(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@types/react@19.2.17)(effect@4.1.5)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0):
+  alchemy@2.0.0-beta.87(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@types/react@19.2.17)(effect@4.2.0)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.0):
     dependencies:
       '@alchemy.run/node-utils': 2.0.0-beta.87
       '@alchemy.run/sigil': 0.1.0-alpha.4(@types/react@19.2.17)
       capnweb: 0.12.0
-      effect: 4.1.5
+      effect: 4.2.0
       fflate: 0.8.3
       pathe: 2.0.3
       picomatch: 4.0.7
@@ -14052,8 +14071,8 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
     optionalDependencies:
-      '@effect/platform-bun': 4.1.5(effect@4.1.5)
-      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
+      '@effect/platform-bun': 4.2.0(effect@4.2.0)
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.3.1)
       vite: 8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)
       ws: 8.23.0
     transitivePeerDependencies:
@@ -14806,16 +14825,16 @@ snapshots:
       get-tsconfig: 4.14.3
       jiti: 2.7.0
 
-  drizzle-orm@1.0.0-rc.4(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.1.5)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7):
+  drizzle-orm@1.0.0-rc.4(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(@effect/sql-sqlite-node@4.2.0(effect@4.2.0))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(effect@4.2.0)(valibot@1.2.0(typescript@7.0.2))(zod@4.6.7):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261026.1
-      '@effect/sql-d1': 4.1.5(effect@4.1.5)
-      '@effect/sql-pg': 4.1.5(effect@4.1.5)
-      '@effect/sql-sqlite-do': 4.1.5(effect@4.1.5)
-      '@effect/sql-sqlite-node': 4.1.5(effect@4.1.5)
+      '@effect/sql-d1': 4.2.0(effect@4.2.0)
+      '@effect/sql-pg': 4.2.0(effect@4.2.0)
+      '@effect/sql-sqlite-do': 4.2.0(effect@4.2.0)
+      '@effect/sql-sqlite-node': 4.2.0(effect@4.2.0)
       '@electric-sql/pglite': 0.3.15
       '@libsql/client': 0.17.4
-      effect: 4.1.5
+      effect: 4.2.0
       valibot: 1.2.0(typescript@7.0.2)
       zod: 4.6.7
 
@@ -14829,19 +14848,19 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.1.5(effect@4.1.5))(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-do@4.1.5(effect@4.1.5))(effect@4.1.5):
+  effect-cf@0.59.0(@cloudflare/sandbox@1.0.3)(@cloudflare/vitest-plugin@1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))))(@cloudflare/workers-types@5.20261026.1)(@effect/sql-d1@4.2.0(effect@4.2.0))(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-sqlite-do@4.2.0(effect@4.2.0))(effect@4.2.0):
     dependencies:
-      '@effect/platform-browser': 4.1.5(effect@4.1.5)
-      '@effect/sql-d1': 4.1.5(effect@4.1.5)
-      '@effect/sql-sqlite-do': 4.1.5(effect@4.1.5)
-      effect: 4.1.5
+      '@effect/platform-browser': 4.2.0(effect@4.2.0)
+      '@effect/sql-d1': 4.2.0(effect@4.2.0)
+      '@effect/sql-sqlite-do': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
     optionalDependencies:
       '@cloudflare/sandbox': 1.0.3
       '@cloudflare/vitest-plugin': 1.4.0(@cloudflare/workers-types@5.20261026.1)(@types/node@26.1.2)(vitest@5.0.3(@types/node@26.1.2)(vite@7.3.8(@types/node@26.1.2)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)))
       '@cloudflare/workers-types': 5.20261026.1
-      '@effect/sql-pg': 4.1.5(effect@4.1.5)
+      '@effect/sql-pg': 4.2.0(effect@4.2.0)
 
-  effect@4.1.5: {}
+  effect@4.2.0: {}
 
   electron-to-chromium@1.5.493: {}
 
@@ -16516,16 +16535,16 @@ snapshots:
       '@oxc-parser/binding-win32-ia32-msvc': 0.159.0
       '@oxc-parser/binding-win32-x64-msvc': 0.159.0
 
-  oxlint-tsgolint@7.0.2008:
+  oxlint-tsgolint@7.0.2009:
     optionalDependencies:
-      '@oxlint-tsgolint/darwin-arm64': 7.0.2008
-      '@oxlint-tsgolint/darwin-x64': 7.0.2008
-      '@oxlint-tsgolint/linux-arm64': 7.0.2008
-      '@oxlint-tsgolint/linux-x64': 7.0.2008
-      '@oxlint-tsgolint/win32-arm64': 7.0.2008
-      '@oxlint-tsgolint/win32-x64': 7.0.2008
+      '@oxlint-tsgolint/darwin-arm64': 7.0.2009
+      '@oxlint-tsgolint/darwin-x64': 7.0.2009
+      '@oxlint-tsgolint/linux-arm64': 7.0.2009
+      '@oxlint-tsgolint/linux-x64': 7.0.2009
+      '@oxlint-tsgolint/win32-arm64': 7.0.2009
+      '@oxlint-tsgolint/win32-x64': 7.0.2009
 
-  oxlint@1.93.0(oxlint-tsgolint@7.0.2008):
+  oxlint@1.93.0(oxlint-tsgolint@7.0.2009):
     optionalDependencies:
       '@oxlint/binding-android-arm-eabi': 1.93.0
       '@oxlint/binding-android-arm64': 1.93.0
@@ -16546,30 +16565,30 @@ snapshots:
       '@oxlint/binding-win32-arm64-msvc': 1.93.0
       '@oxlint/binding-win32-ia32-msvc': 1.93.0
       '@oxlint/binding-win32-x64-msvc': 1.93.0
-      oxlint-tsgolint: 7.0.2008
+      oxlint-tsgolint: 7.0.2009
 
-  oxlint@1.94.0(oxlint-tsgolint@7.0.2008):
+  oxlint@1.96.0(oxlint-tsgolint@7.0.2009):
     optionalDependencies:
-      '@oxlint/binding-android-arm-eabi': 1.94.0
-      '@oxlint/binding-android-arm64': 1.94.0
-      '@oxlint/binding-darwin-arm64': 1.94.0
-      '@oxlint/binding-darwin-x64': 1.94.0
-      '@oxlint/binding-freebsd-x64': 1.94.0
-      '@oxlint/binding-linux-arm-gnueabihf': 1.94.0
-      '@oxlint/binding-linux-arm-musleabihf': 1.94.0
-      '@oxlint/binding-linux-arm64-gnu': 1.94.0
-      '@oxlint/binding-linux-arm64-musl': 1.94.0
-      '@oxlint/binding-linux-ppc64-gnu': 1.94.0
-      '@oxlint/binding-linux-riscv64-gnu': 1.94.0
-      '@oxlint/binding-linux-riscv64-musl': 1.94.0
-      '@oxlint/binding-linux-s390x-gnu': 1.94.0
-      '@oxlint/binding-linux-x64-gnu': 1.94.0
-      '@oxlint/binding-linux-x64-musl': 1.94.0
-      '@oxlint/binding-openharmony-arm64': 1.94.0
-      '@oxlint/binding-win32-arm64-msvc': 1.94.0
-      '@oxlint/binding-win32-ia32-msvc': 1.94.0
-      '@oxlint/binding-win32-x64-msvc': 1.94.0
-      oxlint-tsgolint: 7.0.2008
+      '@oxlint/binding-android-arm-eabi': 1.96.0
+      '@oxlint/binding-android-arm64': 1.96.0
+      '@oxlint/binding-darwin-arm64': 1.96.0
+      '@oxlint/binding-darwin-x64': 1.96.0
+      '@oxlint/binding-freebsd-x64': 1.96.0
+      '@oxlint/binding-linux-arm-gnueabihf': 1.96.0
+      '@oxlint/binding-linux-arm-musleabihf': 1.96.0
+      '@oxlint/binding-linux-arm64-gnu': 1.96.0
+      '@oxlint/binding-linux-arm64-musl': 1.96.0
+      '@oxlint/binding-linux-ppc64-gnu': 1.96.0
+      '@oxlint/binding-linux-riscv64-gnu': 1.96.0
+      '@oxlint/binding-linux-riscv64-musl': 1.96.0
+      '@oxlint/binding-linux-s390x-gnu': 1.96.0
+      '@oxlint/binding-linux-x64-gnu': 1.96.0
+      '@oxlint/binding-linux-x64-musl': 1.96.0
+      '@oxlint/binding-openharmony-arm64': 1.96.0
+      '@oxlint/binding-win32-arm64-msvc': 1.96.0
+      '@oxlint/binding-win32-ia32-msvc': 1.96.0
+      '@oxlint/binding-win32-x64-msvc': 1.96.0
+      oxlint-tsgolint: 7.0.2009
 
   p-filter@4.1.0:
     dependencies:
@@ -17608,6 +17627,8 @@ snapshots:
 
   undici@8.13.1: {}
 
+  undici@8.14.0: {}
+
   unenv@2.0.0-rc.24:
     dependencies:
       pathe: 2.0.3
@@ -17966,8 +17987,7 @@ snapshots:
 
   ws@8.23.0: {}
 
-  ws@8.23.1:
-    optional: true
+  ws@8.23.1: {}
 
   xmlbuilder2@4.0.3:
     dependencies:
