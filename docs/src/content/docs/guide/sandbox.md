@@ -17,7 +17,10 @@ access disabled. The Node adapter runs each pass in a fresh hardware-isolated mi
 network device is disabled before boot; it requires hardware virtualization (KVM on Linux,
 Hypervisor.framework on Apple Silicon, or Windows Hypervisor Platform), pulls its guest image
 on first use, and fails the pass with `CodeExecutorStartError` when the host cannot start a VM.
-Calls into application tools still require the host's current authorization.
+Inside the Node guest the workload runs as an unprivileged user on a read-only root with one
+writable scratch directory, receives no host environment or credentials, and can read only the
+library directories the host mounts read-only. Calls into application tools still require the
+host's current authorization.
 
 Browser adapters own network access and page lifetimes separately. Their configuration controls
 which destinations and browser capabilities a session can use. Keep credentials and resource

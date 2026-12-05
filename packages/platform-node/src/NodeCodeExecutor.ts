@@ -53,7 +53,14 @@ export const microVmCodeExecutorImplementation = SandboxImplementation.make({
 const GUEST_DIR = '/opt/code-executor'
 const GUEST_HARNESS_PATH = `${GUEST_DIR}/harness.mjs`
 const GUEST_CONFIG_PATH = `${GUEST_DIR}/pass.json`
+const GUEST_SCRATCH = '/scratch'
+const SCRATCH_UID = 65_534
+const SCRATCH_GID = 65_534
+const GUEST_USER = `${SCRATCH_UID}:${SCRATCH_GID}`
+const DEFAULT_SCRATCH_MIB = 64
 const DEFAULT_IMAGE = 'node:22-alpine'
+const PROVISION_SCRIPT =
+  `chown ${SCRATCH_UID}:${SCRATCH_GID} ${GUEST_SCRATCH} && chmod 700 ${GUEST_SCRATCH} && mount -o remount,ro / && mount -o remount,ro /dev/shm`
 const GUEST_READY_TIMEOUT = Duration.seconds(60)
 const MAX_PROTOCOL_LINE_BYTES = 16 * 1024 * 1024
 const RESERVED_NAMESPACE = 'console'
@@ -98,8 +105,15 @@ const unsupported = (
     message,
   })
 
+export interface ReadOnlyMount {
+  readonly host: string
+  readonly guest: string
+}
+
 export interface MicroVmCodeExecutorOptions {
   readonly image?: string
+  readonly scratchMiB?: number
+  readonly readOnlyMounts?: ReadonlyArray<ReadOnlyMount>
 }
 
 const checkNetwork = (
@@ -193,8 +207,14 @@ const validateRequest = (
   })
 
 interface GuestPatch {
-  mkdir(path: string): GuestPatch
-  text(path: string, content: string): GuestPatch
+  mkdir(path: string, opts?: { readonly mode?: number }): GuestPatch
+  text(path: string, content: string, opts?: { readonly mode?: number }): GuestPatch
+}
+
+interface SandboxSetup {
+  readonly image: string
+  readonly scratchMiB: number
+  readonly readOnlyMounts: ReadonlyArray<ReadOnlyMount>
 }
 
 interface GuestProcess {
@@ -208,36 +228,81 @@ interface PassCounter {
 
 let sandboxSequence = 0
 
+const imageOf = (options: MicroVmCodeExecutorOptions): string => options.image ?? DEFAULT_IMAGE
+const scratchOf = (options: MicroVmCodeExecutorOptions): number => options.scratchMiB ?? DEFAULT_SCRATCH_MIB
+const mountsOf = (options: MicroVmCodeExecutorOptions): ReadonlyArray<ReadOnlyMount> => options.readOnlyMounts ?? []
+
+const setupOf = (options: MicroVmCodeExecutorOptions): SandboxSetup => ({
+  image: imageOf(options),
+  scratchMiB: scratchOf(options),
+  readOnlyMounts: mountsOf(options),
+})
+
 const guestPatch = (configText: string) => (patch: GuestPatch): GuestPatch =>
   patch
-    .mkdir('/opt')
-    .mkdir(GUEST_DIR)
-    .text(GUEST_HARNESS_PATH, codeExecutorGuestSource)
-    .text(GUEST_CONFIG_PATH, configText)
+    .mkdir('/opt', { mode: 0o755 })
+    .mkdir(GUEST_DIR, { mode: 0o755 })
+    .text(GUEST_HARNESS_PATH, codeExecutorGuestSource, { mode: 0o444 })
+    .text(GUEST_CONFIG_PATH, configText, { mode: 0o444 })
 
-const createSandbox = async (config: GuestConfig, image: string): Promise<MicroSandbox> => {
+interface GuestPackageMount {
+  tmpfs(): GuestPackageMount
+  size(mib: number): GuestPackageMount
+  bind(host: string): GuestPackageMount
+  readonly(): GuestPackageMount
+  noexec(): GuestPackageMount
+  nosuid(): GuestPackageMount
+  nodev(): GuestPackageMount
+}
+
+const createSandbox = async (config: GuestConfig, setup: SandboxSetup): Promise<MicroSandbox> => {
   const { Sandbox } = await import('microsandbox')
 
   sandboxSequence += 1
   const configText = Option.getOrElse(encodeGuestConfig(config), () => '')
-
-  return await Sandbox.builder(`effect-agent-code-executor-${process.pid}-${sandboxSequence}`)
-    .image(image)
+  const builder = Sandbox.builder(`effect-agent-code-executor-${process.pid}-${sandboxSequence}`)
+    .image(setup.image)
     .ephemeral(true)
     .disableNetwork()
+    .volume(GUEST_SCRATCH, (mount: GuestPackageMount) => mount.tmpfs().size(setup.scratchMiB))
     .patch(guestPatch(configText))
-    .create()
+
+  for (const mount of setup.readOnlyMounts) {
+    builder.volume(
+      mount.guest,
+      (volume: GuestPackageMount) => volume.bind(mount.host).readonly().noexec().nosuid().nodev(),
+    )
+  }
+
+  return await builder.create()
 }
 
 const launchSandbox = (
   config: GuestConfig,
-  image: string,
+  setup: SandboxSetup,
 ): Effect.Effect<MicroSandbox, CodeExecutorStartError> =>
   Effect.tryPromise({
-    try: () => createSandbox(config, image),
+    try: () => createSandbox(config, setup),
     catch: (cause) =>
       startError(
         cause instanceof Error ? `The microVM could not start: ${cause.message}` : 'The microVM could not start',
+      ),
+  })
+
+const provisionSandbox = (sandbox: MicroSandbox): Effect.Effect<void, CodeExecutorStartError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const result = await sandbox.exec('sh', ['-c', PROVISION_SCRIPT])
+
+      if (result.code !== 0) {
+        throw new Error(`provisioning exited ${result.code}: ${result.stderr()}`)
+      }
+    },
+    catch: (cause) =>
+      startError(
+        cause instanceof Error
+          ? `The microVM could not be sealed: ${cause.message}`
+          : 'The microVM could not be sealed',
       ),
   })
 
@@ -251,7 +316,15 @@ const openGuestProcess = (sandbox: MicroSandbox): Effect.Effect<GuestProcess, Co
   Effect.gen(function*() {
     const handle = yield* Effect.tryPromise({
       try: () =>
-        sandbox.execStreamWith('node', (builder) => builder.arg(GUEST_HARNESS_PATH).arg(GUEST_CONFIG_PATH).stdinPipe()),
+        sandbox.execStreamWith('node', (builder) =>
+          builder
+            .arg(GUEST_HARNESS_PATH)
+            .arg(GUEST_CONFIG_PATH)
+            .cwd(GUEST_SCRATCH)
+            .user(GUEST_USER)
+            .env('HOME', GUEST_SCRATCH)
+            .env('TMPDIR', GUEST_SCRATCH)
+            .stdinPipe()),
       catch: () => startError('The guest harness could not start'),
     })
     const sink = yield* Effect.tryPromise({
@@ -749,9 +822,10 @@ const makeExecute = (options: MicroVmCodeExecutorOptions): CodeExecutorExecute =
 
     const host = yield* CodeExecutionHost
     const sandbox = yield* Effect.acquireRelease(
-      launchSandbox(guestConfigOf(request), options.image ?? DEFAULT_IMAGE),
+      launchSandbox(guestConfigOf(request), setupOf(options)),
       stopSandbox,
     )
+    yield* provisionSandbox(sandbox)
     const process = yield* openGuestProcess(sandbox)
 
     return yield* runGuestPass(request, host, process)

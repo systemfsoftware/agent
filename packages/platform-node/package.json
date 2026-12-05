@@ -73,6 +73,8 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@effect/vitest": "catalog:",
+    "@systemfsoftware/effect-gherkin-spec": "catalog:",
+    "@systemfsoftware/vitest": "catalog:",
     "effect": "catalog:",
     "esbuild": "catalog:",
     "tsdown": "catalog:",
