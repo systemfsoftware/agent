@@ -1917,7 +1917,13 @@ describe('durable AG-UI run facts', () => {
           value: { submissionId: 'submission-journal', outcome: 'aborted', runId: 'run-agui' },
         },
       ])
-      expect(factsOf(projectDurableAgUi({ records }))).toEqual([])
+      const withFacts = projectDurableAgUi({ records }, { facts: true }).map(({ event }) => event.type)
+      expect(withFacts.lastIndexOf('CUSTOM')).toBeLessThan(
+        withFacts.findIndex((type) => type === 'RUN_FINISHED' || type === 'RUN_ERROR'),
+      )
+      expect(projectDurableAgUi({ records })).toEqual(
+        projectDurableAgUi({ records }, { facts: true }).filter(({ event }) => event.type !== 'CUSTOM'),
+      )
     }))
 })
 
