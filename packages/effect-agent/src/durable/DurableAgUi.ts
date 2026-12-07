@@ -11,6 +11,7 @@ import * as Stream from 'effect/Stream'
 
 import type { RunId, ThreadId } from '../core/Identifiers'
 import type * as ProvisionalText from '../core/ProvisionalText'
+import type { ModelCallUsage } from '../core/Usage'
 import type { CanonicalRecordEnvelope, SettlementFailureDiagnostic, SettlementOutcome } from './Records'
 
 /**
@@ -79,6 +80,7 @@ export interface DurableAgUiOptions<Output = never, Stop = never, Input = never,
   readonly input?: DurableAgUiUserInput<Input> | undefined
   readonly update?: DurableAgUiUpdate<Update> | undefined
   readonly timestamps?: boolean | undefined
+  readonly facts?: boolean | undefined
 }
 
 export interface DurableAgUiStreamOptions<Stop = never, Input = never, Update = never> {
@@ -87,6 +89,7 @@ export interface DurableAgUiStreamOptions<Stop = never, Input = never, Update = 
   readonly input?: DurableAgUiUserInput<Input> | undefined
   readonly update?: DurableAgUiUpdate<Update> | undefined
   readonly timestamps?: boolean | undefined
+  readonly facts?: boolean | undefined
 }
 
 export interface DurableAgUiInput {
@@ -128,6 +131,7 @@ interface Projector {
   readonly projectInput: (input: Schema.Json, context: DurableAgUiUserInputContext) => ReadonlyArray<AgUiSchema.Event>
   readonly projectUpdate: (value: Schema.Json, context: DurableAgUiUpdateContext) => ReadonlyArray<AgUiSchema.Event>
   readonly timestamps: boolean
+  readonly facts: boolean
   readonly items: Array<DurableAgUiEvent>
   record: DurableAgUiRecordContext
   readonly runs: Map<string, RunState>
@@ -212,6 +216,13 @@ const emit = (
 ): void => {
   for (const event of events) projector.items.push(toolResultEvent(sequence, stamped(projector, event)))
 }
+
+const emitFact = (projector: Projector, sequence: number, name: string, value: Schema.Json): void => {
+  if (projector.facts) emit(projector, sequence, { type: 'CUSTOM', name, value })
+}
+
+const usageFact = (usage: ReadonlyArray<ModelCallUsage>): Schema.Json =>
+  usage.map(({ provider, model }) => ({ provider, model }))
 
 const emitDraft = (projector: Projector, ...events: ReadonlyArray<AgUiSchema.Event>): void => {
   for (const event of events) projector.items.push({ sequence: projector.tail, event, provisional: true })
@@ -571,6 +582,7 @@ const makeProjectorOf = <Output, Stop, Input, Update>(
   projectInput: hostProjection(options.input),
   projectUpdate: hostProjection(options.update),
   timestamps: options.timestamps === true,
+  facts: options.facts === true,
   record: { recordId: '', sequence: 0, timestamp: 0 },
   items: [],
   runs: new Map(),
@@ -653,6 +665,7 @@ const onModelResponse = (
   turnId: string,
   turn: number,
   messages: Prompt.PromptEncoded,
+  usage: ReadonlyArray<ModelCallUsage>,
 ): void => {
   const run = liveRun(projector, sequence, runId)
   if (run === undefined) return
@@ -662,6 +675,7 @@ const onModelResponse = (
   const stepName = `turn-${turn}`
   run.stepName = stepName
   emit(projector, sequence, { type: 'STEP_STARTED', stepName })
+  emitFact(projector, sequence, 'effect_agent.model_response', { runId, turnId, turn, usage: usageFact(usage) })
   appendResponse(projector, run, runId, turnId, sequence, messages)
   closeOpen(projector, run, sequence)
 }
@@ -1049,7 +1063,20 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
           }),
         ),
       ModelResponseRecorded: (value) =>
-        onModelResponse(projector, sequence, value.runId, value.turnId, value.turn, value.messages),
+        onModelResponse(
+          projector,
+          sequence,
+          value.runId,
+          value.turnId,
+          value.turn,
+          value.messages,
+          value.modelUsage ?? [],
+        ),
+      AbortRequested: (value) =>
+        emitFact(projector, sequence, 'effect_agent.abort_requested', {
+          submissionId: value.submissionId,
+          reason: value.reason,
+        }),
       ToolCallSettled: (value) =>
         onToolCallSettled(projector, sequence, value.runId, value.toolCallId, value.result, value.isFailure),
       ToolApprovalRequested: (value) =>
@@ -1065,7 +1092,12 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
         onSubagentJoined(projector, sequence, value.runId, value.toolCallId, value.childOutcome),
       RunCompleted: (value) => onRunCompleted(projector, threadId, sequence, value.runId, value.output),
       RunFailed: (value) => onRunFailed(projector, sequence, value.runId, value.failure),
-      SubmissionSettled: (value) =>
+      SubmissionSettled: (value) => {
+        emitFact(projector, sequence, 'effect_agent.submission_settled', {
+          submissionId: value.submissionId,
+          outcome: value.outcome,
+          ...(value.runId === undefined ? {} : { runId: value.runId }),
+        })
         onSubmissionSettled(
           projector,
           threadId,
@@ -1074,7 +1106,8 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
           value.runId,
           value.result,
           { hostStop: value.hostStop, hostFailure: value.hostFailure },
-        ),
+        )
+      },
     }),
     Match.orElse(() => undefined),
   )
