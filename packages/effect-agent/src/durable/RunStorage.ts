@@ -321,9 +321,8 @@ const HostStopLogFields = Schema.Struct({
   _tag: Schema.optionalKey(Schema.String),
 })
 
-const hostStopLogFields = (payload: SubmissionSettledRecord): Record<string, string> => {
-  if (payload.outcome !== 'stopped') return {}
-  const decoded = Schema.decodeUnknownOption(HostStopLogFields)(payload.hostStop)
+const hostValueLogFields = (hostValue: unknown): Record<string, string> => {
+  const decoded = Schema.decodeUnknownOption(HostStopLogFields)(hostValue)
   if (Option.isNone(decoded)) return {}
   const code = decoded.value.code ?? Struct.get(decoded.value, '_tag')
   return {
@@ -334,13 +333,19 @@ const hostStopLogFields = (payload: SubmissionSettledRecord): Record<string, str
   }
 }
 
+const hostStopLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
+  payload.outcome === 'stopped' ? hostValueLogFields(payload.hostStop) : {}
+
+const failedLogFields = (
+  payload: SubmissionSettledRecord & { readonly outcome: 'failed' },
+): Record<string, string> => ({
+  'effect_agent.settlement.code': payload.result.errorTag,
+  'effect_agent.settlement.message': payload.result.message,
+  ...(payload.hostFailure === undefined ? {} : hostValueLogFields(payload.hostFailure)),
+})
+
 const settlementLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
-  payload.outcome === 'failed'
-    ? {
-      'effect_agent.settlement.code': payload.result.errorTag,
-      'effect_agent.settlement.message': payload.result.message,
-    }
-    : hostStopLogFields(payload)
+  payload.outcome === 'failed' ? failedLogFields(payload) : hostStopLogFields(payload)
 
 const runIdLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
   payload.runId === undefined ? {} : { 'effect_agent.settlement.run_id': payload.runId }

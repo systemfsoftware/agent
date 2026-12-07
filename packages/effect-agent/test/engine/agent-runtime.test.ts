@@ -897,7 +897,7 @@ const logHostStopField = (hostStop: Schema.Json | undefined) => hostStop === und
 
 const logSettlement = (
   outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
-  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json; readonly hostFailure?: Schema.Json } = {},
 ): SubmissionSettledRecord =>
   Option.getOrThrow(
     Schema.decodeOption(SubmissionSettledRecord)(
@@ -909,6 +909,7 @@ const logSettlement = (
         runId: LOG_RUN_ID,
         ...logResultField(options.result),
         ...logHostStopField(options.hostStop),
+        ...(options.hostFailure === undefined ? {} : { hostFailure: options.hostFailure }),
       }),
     ),
   )
@@ -1107,6 +1108,36 @@ it.effect('Should log the stop code and message of a stopped settlement', () => 
         'effect_agent.settlement.message': 'The tool step stopped responding.',
         'effect_agent.settlement.run_id': LOG_RUN_ID,
         'effect_agent.settlement.thread_id': LOG_THREAD_ID,
+      },
+    })
+  }).pipe(Effect.provide(captured.layer))
+})
+
+it.effect('Should log the host cause of a failed settlement instead of the generic stop tag', () => {
+  const captured = captureSettlementLogs()
+  return Effect.gen(function*() {
+    const record = logRecord(
+      logSettlement('failed', {
+        result: { errorTag: 'AgentRunStopped', message: 'the run stopped: ToolStepStalled', retryable: false },
+        hostFailure: { _tag: 'ToolStepStalled' },
+      }),
+    )
+    const publisher = SettlementPublisher.of({
+      publish: () => Effect.succeed(logResult(record, false)),
+    })
+
+    yield* Effect.gen(function*() {
+      const storage = yield* RunStorage
+      yield* storage.publishSettlement(logPublication(record))
+    }).pipe(Effect.provide(logRunStorageLayer(publisher)))
+
+    expect(captured.entries).toHaveLength(1)
+    expect(captured.entries[0]).toMatchObject({
+      message: 'agent run settled',
+      annotations: {
+        'effect_agent.settlement.outcome': 'failed',
+        'effect_agent.settlement.code': 'ToolStepStalled',
+        'effect_agent.settlement.message': 'the run stopped: ToolStepStalled',
       },
     })
   }).pipe(Effect.provide(captured.layer))

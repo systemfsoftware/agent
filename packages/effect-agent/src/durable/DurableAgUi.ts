@@ -2,6 +2,7 @@
 import * as AgUiSchema from 'effect/ai/AgUiSchema'
 import type * as Prompt from 'effect/ai/Prompt'
 import type * as Response from 'effect/ai/Response'
+import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
@@ -44,15 +45,48 @@ export interface DurableAgUiStop<Stop> {
   readonly project: (stop: Stop) => DurableAgUiStopProjection
 }
 
-export interface DurableAgUiOptions<Output = never, Stop = never> {
+export interface DurableAgUiRecordContext {
+  readonly recordId: string
+  readonly sequence: number
+  readonly timestamp: number
+}
+
+export interface DurableAgUiUserInputContext extends DurableAgUiRecordContext {
+  readonly kind: 'user' | 'steering' | 'follow-up'
+  readonly submissionId: string | undefined
+  readonly runId: string | undefined
+}
+
+export interface DurableAgUiUserInput<Input> {
+  readonly schema: Schema.Codec<Input, Schema.Json>
+  readonly project: (input: Input, context: DurableAgUiUserInputContext) => ReadonlyArray<AgUiSchema.Event>
+}
+
+export interface DurableAgUiUpdateContext extends DurableAgUiRecordContext {
+  readonly updateId: string
+  readonly runId: string
+}
+
+export interface DurableAgUiUpdate<Update> {
+  readonly schema: Schema.Codec<Update, Schema.Json>
+  readonly project: (update: Update, context: DurableAgUiUpdateContext) => ReadonlyArray<AgUiSchema.Event>
+}
+
+export interface DurableAgUiOptions<Output = never, Stop = never, Input = never, Update = never> {
   readonly includeSubagents?: boolean | undefined
   readonly output?: DurableAgUiOutput<Output> | undefined
   readonly stop?: DurableAgUiStop<Stop> | undefined
+  readonly input?: DurableAgUiUserInput<Input> | undefined
+  readonly update?: DurableAgUiUpdate<Update> | undefined
+  readonly timestamps?: boolean | undefined
 }
 
-export interface DurableAgUiStreamOptions<Stop = never> {
+export interface DurableAgUiStreamOptions<Stop = never, Input = never, Update = never> {
   readonly includeSubagents?: boolean | undefined
   readonly stop?: DurableAgUiStop<Stop> | undefined
+  readonly input?: DurableAgUiUserInput<Input> | undefined
+  readonly update?: DurableAgUiUpdate<Update> | undefined
+  readonly timestamps?: boolean | undefined
 }
 
 export interface DurableAgUiInput {
@@ -91,7 +125,11 @@ interface Projector {
   readonly includeSubagents: boolean
   readonly projectOutput: (output: ProjectionOutput) => ReadonlyArray<AgUiSchema.Event>
   readonly projectStop: ((hostStop: Schema.Json) => DurableAgUiStopProjection | undefined) | undefined
+  readonly projectInput: (input: Schema.Json, context: DurableAgUiUserInputContext) => ReadonlyArray<AgUiSchema.Event>
+  readonly projectUpdate: (value: Schema.Json, context: DurableAgUiUpdateContext) => ReadonlyArray<AgUiSchema.Event>
+  readonly timestamps: boolean
   readonly items: Array<DurableAgUiEvent>
+  record: DurableAgUiRecordContext
   readonly runs: Map<string, RunState>
   readonly committedTurnIds: Set<string>
   readonly terminatedRuns: Set<string>
@@ -164,12 +202,15 @@ const withApproval = (pending: ReadonlyArray<string>, toolCallId: string): Reado
 const withoutApproval = (pending: ReadonlyArray<string>, toolCallId: string): ReadonlyArray<string> =>
   pending.includes(toolCallId) ? pending.filter((value) => value !== toolCallId) : pending
 
+const stamped = (projector: Projector, event: AgUiSchema.Event): AgUiSchema.Event =>
+  projector.timestamps ? { timestamp: projector.record.timestamp, ...event } : event
+
 const emit = (
   projector: Projector,
   sequence: number,
   ...events: ReadonlyArray<AgUiSchema.Event>
 ): void => {
-  for (const event of events) projector.items.push(toolResultEvent(sequence, event))
+  for (const event of events) projector.items.push(toolResultEvent(sequence, stamped(projector, event)))
 }
 
 const emitDraft = (projector: Projector, ...events: ReadonlyArray<AgUiSchema.Event>): void => {
@@ -463,12 +504,12 @@ const decodeOutput = <Output>(
   return Option.isSome(decoded) ? extension.project(decoded.value) : []
 }
 
-const extensionOf = <Output, Stop>(
-  options: DurableAgUiOptions<Output, Stop> | undefined,
+const extensionOf = <Output, Stop, Input, Update>(
+  options: DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
 ): DurableAgUiOutput<Output> | undefined => options === undefined ? undefined : options.output
 
-const runOutputEvents = <Output, Stop>(
-  options: DurableAgUiOptions<Output, Stop> | undefined,
+const runOutputEvents = <Output, Stop, Input, Update>(
+  options: DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
   output: ProjectionOutput,
 ): ReadonlyArray<AgUiSchema.Event> => {
   const extension = extensionOf(options)
@@ -485,17 +526,52 @@ const stopProjection = <Stop>(
       return Option.isSome(decoded) ? stop.project(decoded.value) : undefined
     }
 
-const includeSubagentsOf = <Output, Stop>(options: DurableAgUiOptions<Output, Stop> | undefined): boolean =>
-  options?.includeSubagents === true
+const includeSubagentsOf = <Output, Stop, Input, Update>(
+  options: DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
+): boolean => options?.includeSubagents === true
 
-const projectStopOf = <Output, Stop>(
-  options: DurableAgUiOptions<Output, Stop> | undefined,
+const projectStopOf = <Output, Stop, Input, Update>(
+  options: DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
 ): Projector['projectStop'] => options === undefined ? undefined : stopProjection(options.stop)
 
-const makeProjector = <Output, Stop>(options: DurableAgUiOptions<Output, Stop> | undefined): Projector => ({
+interface HostExtension<Value, Context> {
+  readonly schema: Schema.Codec<Value, Schema.Json>
+  readonly project: (value: Value, context: Context) => ReadonlyArray<AgUiSchema.Event>
+}
+
+type HostProjection<Context> = (value: Schema.Json, context: Context) => ReadonlyArray<AgUiSchema.Event>
+
+const noHostEvents = (): ReadonlyArray<AgUiSchema.Event> => []
+
+const decodedHostEvents =
+  <Value, Context>(extension: HostExtension<Value, Context>): HostProjection<Context> => (value, context) =>
+    Option.match(Schema.decodeOption(extension.schema)(value), {
+      onNone: noHostEvents,
+      onSome: (decoded) => extension.project(decoded, context),
+    })
+
+const hostProjection = <Value, Context>(
+  extension: HostExtension<Value, Context> | undefined,
+): HostProjection<Context> => extension === undefined ? noHostEvents : decodedHostEvents(extension)
+
+const optionsOrNone = <Output, Stop, Input, Update>(
+  options: DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
+): DurableAgUiOptions<Output, Stop, Input, Update> => options ?? {}
+
+const makeProjector = <Output, Stop, Input, Update>(
+  options: DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
+): Projector => makeProjectorOf(optionsOrNone(options))
+
+const makeProjectorOf = <Output, Stop, Input, Update>(
+  options: DurableAgUiOptions<Output, Stop, Input, Update>,
+): Projector => ({
   includeSubagents: includeSubagentsOf(options),
   projectOutput: (output) => runOutputEvents(options, output),
   projectStop: projectStopOf(options),
+  projectInput: hostProjection(options.input),
+  projectUpdate: hostProjection(options.update),
+  timestamps: options.timestamps === true,
+  record: { recordId: '', sequence: 0, timestamp: 0 },
   items: [],
   runs: new Map(),
   committedTurnIds: new Set(),
@@ -940,11 +1016,38 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
   const sequence = envelope.sequence
   const threadId = envelope.threadId
   projector.threadId = threadId
+  projector.record = {
+    recordId: envelope.record.recordId,
+    sequence,
+    timestamp: DateTime.toEpochMillis(envelope.record.createdAt),
+  }
 
   Match.value(payload).pipe(
     Match.tags({
       RunStarted: (value) => onRunStarted(projector, sequence, value.runId),
-      UserInputRecorded: (value) => onUserInput(projector, sequence, value.kind, value.submissionId, value.runId),
+      UserInputRecorded: (value) => {
+        emit(
+          projector,
+          sequence,
+          ...projector.projectInput(value.input, {
+            ...projector.record,
+            kind: value.kind,
+            submissionId: value.submissionId,
+            runId: value.runId,
+          }),
+        )
+        onUserInput(projector, sequence, value.kind, value.submissionId, value.runId)
+      },
+      AgentUpdateEmitted: (value) =>
+        emit(
+          projector,
+          sequence,
+          ...projector.projectUpdate(value.update.value, {
+            ...projector.record,
+            updateId: value.update.updateId,
+            runId: value.update.runId,
+          }),
+        ),
       ModelResponseRecorded: (value) =>
         onModelResponse(projector, sequence, value.runId, value.turnId, value.turn, value.messages),
       ToolCallSettled: (value) =>
@@ -1116,9 +1219,9 @@ const restrictFrom = (
   from: number | undefined,
 ): ReadonlyArray<DurableAgUiEvent> => from === undefined ? items : items.filter((item) => item.sequence > from)
 
-const projectOf = <Output, Stop>(
+const projectOf = <Output, Stop, Input, Update>(
   input: DurableAgUiInput,
-  options: DurableAgUiOptions<Output, Stop> | undefined,
+  options: DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
 ): ReadonlyArray<DurableAgUiEvent> => {
   const projector = makeProjector(options)
   sortRecords(input.records).forEach((envelope) => processRecord(projector, envelope))
@@ -1128,13 +1231,13 @@ const projectOf = <Output, Stop>(
   return [...recordItems, ...projector.items.slice(textStart)]
 }
 
-const isInput = <Output, Stop>(
-  value: DurableAgUiInput | DurableAgUiOptions<Output, Stop> | undefined,
+const isInput = <Output, Stop, Input, Update>(
+  value: DurableAgUiInput | DurableAgUiOptions<Output, Stop, Input, Update> | undefined,
 ): value is DurableAgUiInput => value !== undefined && 'records' in value
 
-const streamOf = <E, R, Stop>(
+const streamOf = <E, R, Stop, Input, Update>(
   records: Stream.Stream<CanonicalRecordEnvelope, E, R>,
-  options: DurableAgUiStreamOptions<Stop> | undefined,
+  options: DurableAgUiStreamOptions<Stop, Input, Update> | undefined,
 ): Stream.Stream<DurableAgUiEvent, E, R> =>
   records.pipe(
     Stream.mapAccumEffect(
@@ -1147,16 +1250,16 @@ const streamOf = <E, R, Stop>(
     ),
   )
 
-export function projectDurableAgUi<Output = never, Stop = never>(
+export function projectDurableAgUi<Output = never, Stop = never, Input = never, Update = never>(
   input: DurableAgUiInput,
-  options?: DurableAgUiOptions<Output, Stop>,
+  options?: DurableAgUiOptions<Output, Stop, Input, Update>,
 ): ReadonlyArray<DurableAgUiEvent>
-export function projectDurableAgUi<Output = never, Stop = never>(
-  options?: DurableAgUiOptions<Output, Stop>,
+export function projectDurableAgUi<Output = never, Stop = never, Input = never, Update = never>(
+  options?: DurableAgUiOptions<Output, Stop, Input, Update>,
 ): (input: DurableAgUiInput) => ReadonlyArray<DurableAgUiEvent>
-export function projectDurableAgUi<Output = never, Stop = never>(
-  first?: DurableAgUiInput | DurableAgUiOptions<Output, Stop>,
-  options?: DurableAgUiOptions<Output, Stop>,
+export function projectDurableAgUi<Output = never, Stop = never, Input = never, Update = never>(
+  first?: DurableAgUiInput | DurableAgUiOptions<Output, Stop, Input, Update>,
+  options?: DurableAgUiOptions<Output, Stop, Input, Update>,
 ):
   | ReadonlyArray<DurableAgUiEvent>
   | ((input: DurableAgUiInput) => ReadonlyArray<DurableAgUiEvent>)
@@ -1164,16 +1267,16 @@ export function projectDurableAgUi<Output = never, Stop = never>(
   return isInput(first) ? projectOf(first, options) : (input: DurableAgUiInput) => projectOf(input, first)
 }
 
-export function toDurableAgUiEvents<E, R, Stop = never>(
+export function toDurableAgUiEvents<E, R, Stop = never, Input = never, Update = never>(
   records: Stream.Stream<CanonicalRecordEnvelope, E, R>,
-  options?: DurableAgUiStreamOptions<Stop>,
+  options?: DurableAgUiStreamOptions<Stop, Input, Update>,
 ): Stream.Stream<DurableAgUiEvent, E, R>
-export function toDurableAgUiEvents<Stop = never>(
-  options?: DurableAgUiStreamOptions<Stop>,
+export function toDurableAgUiEvents<Stop = never, Input = never, Update = never>(
+  options?: DurableAgUiStreamOptions<Stop, Input, Update>,
 ): <E, R>(records: Stream.Stream<CanonicalRecordEnvelope, E, R>) => Stream.Stream<DurableAgUiEvent, E, R>
-export function toDurableAgUiEvents<E, R, Stop = never>(
-  first?: Stream.Stream<CanonicalRecordEnvelope, E, R> | DurableAgUiStreamOptions<Stop>,
-  options?: DurableAgUiStreamOptions<Stop>,
+export function toDurableAgUiEvents<E, R, Stop = never, Input = never, Update = never>(
+  first?: Stream.Stream<CanonicalRecordEnvelope, E, R> | DurableAgUiStreamOptions<Stop, Input, Update>,
+  options?: DurableAgUiStreamOptions<Stop, Input, Update>,
 ):
   | Stream.Stream<DurableAgUiEvent, E, R>
   | ((records: Stream.Stream<CanonicalRecordEnvelope, E, R>) => Stream.Stream<DurableAgUiEvent, E, R>)
