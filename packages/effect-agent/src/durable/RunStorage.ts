@@ -6,6 +6,7 @@ import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
+import * as Struct from 'effect/Struct'
 
 import type { SubmissionId, ThreadId } from '../core/Identifiers'
 import { StorageOwner } from './internal/StorageOwner'
@@ -314,13 +315,32 @@ const committedSettlement = (result: SettlementPublicationResult): SubmissionSet
   )
 }
 
-const failureLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
+const HostStopLogFields = Schema.Struct({
+  code: Schema.optionalKey(Schema.String),
+  message: Schema.optionalKey(Schema.String),
+  _tag: Schema.optionalKey(Schema.String),
+})
+
+const hostStopLogFields = (payload: SubmissionSettledRecord): Record<string, string> => {
+  if (payload.outcome !== 'stopped') return {}
+  const decoded = Schema.decodeUnknownOption(HostStopLogFields)(payload.hostStop)
+  if (Option.isNone(decoded)) return {}
+  const code = decoded.value.code ?? Struct.get(decoded.value, '_tag')
+  return {
+    ...(code === undefined ? {} : { 'effect_agent.settlement.code': code }),
+    ...(decoded.value.message === undefined
+      ? {}
+      : { 'effect_agent.settlement.message': decoded.value.message }),
+  }
+}
+
+const settlementLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
   payload.outcome === 'failed'
     ? {
       'effect_agent.settlement.code': payload.result.errorTag,
       'effect_agent.settlement.message': payload.result.message,
     }
-    : {}
+    : hostStopLogFields(payload)
 
 const runIdLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
   payload.runId === undefined ? {} : { 'effect_agent.settlement.run_id': payload.runId }
@@ -342,7 +362,7 @@ const logSettlementCommit = (
         'effect_agent.settlement.outcome': payload.outcome,
         'effect_agent.settlement.thread_id': publication.append.threadId,
         ...runIdLogFields(payload),
-        ...failureLogFields(payload),
+        ...settlementLogFields(payload),
         ...traceIdLogFields(traceId),
       }),
     )

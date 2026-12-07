@@ -4924,6 +4924,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
     Schema.decodeEffect(SettlementFailureDiagnostic)({
       errorTag: errorTagOf(error).slice(0, 256) || 'UnknownError',
       message: errorMessageOf(error).slice(0, MAX_FAILURE_MESSAGE_LENGTH),
+      retryable: FailureDiagnostic.retryableOf(error),
       diagnostic: FailureDiagnostic.capture(cause),
       context: FailureDiagnostic.captureContext(context),
     }).pipe(
@@ -4938,6 +4939,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
           : SettlementFailureDiagnostic.make({
             errorTag: result.errorTag,
             message: result.message.slice(0, 1_024),
+            ...(result.retryable === undefined ? {} : { retryable: result.retryable }),
             ...(result.context === undefined ? {} : { context: result.context }),
           }),
         // A hard-rail policy failure keeps its typed limit durable (RUN-011):

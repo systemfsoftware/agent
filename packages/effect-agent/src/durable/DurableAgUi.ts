@@ -127,16 +127,16 @@ const asString = (value: Schema.Json | undefined): string | undefined =>
 const failureMessage = (json: { readonly [key: string]: Schema.Json }): string =>
   asString(json['message']) ?? 'The run failed.'
 
-const failureFields = (value: ProjectionOutput): { readonly code: string | undefined; readonly message: string } => {
+const failureRetryable = (json: { readonly [key: string]: Schema.Json }): boolean => json['retryable'] === true
+
+const failureFields = (
+  value: ProjectionOutput,
+): { readonly code: string | undefined; readonly message: string; readonly retryable: boolean } => {
   const json = jsonOf(value)
   return isJsonObject(json)
-    ? { code: asString(json['errorTag']), message: failureMessage(json) }
-    : { code: undefined, message: 'The run failed.' }
+    ? { code: asString(json['errorTag']), message: failureMessage(json), retryable: failureRetryable(json) }
+    : { code: undefined, message: 'The run failed.', retryable: false }
 }
-
-const RETRYABLE_FAILURE_TAGS: ReadonlySet<string> = new Set(['AiError', 'ModelProtocolError'])
-
-const retryableFailure = (code: string | undefined): boolean => code !== undefined && RETRYABLE_FAILURE_TAGS.has(code)
 
 const steeringEvent = (
   phase: 'queued' | 'applied' | 'not-joined',
@@ -760,7 +760,7 @@ const settleFailed = (projector: Projector, sequence: number, result: Projection
     type: 'RUN_ERROR',
     message: failure.message,
     ...codeField(failure.code),
-    rawEvent: { retryable: retryableFailure(failure.code) },
+    rawEvent: { retryable: failure.retryable },
   })
 }
 
@@ -884,7 +884,7 @@ const onRunFailed = (
     type: 'RUN_ERROR',
     message: fields.message,
     ...codeField(fields.code),
-    rawEvent: { retryable: retryableFailure(fields.code) },
+    rawEvent: { retryable: fields.retryable },
   })
   projector.terminatedRuns.add(runId)
   run.terminated = true

@@ -34,15 +34,7 @@ import {
   turnResponseBatch,
   turnResultsBatch,
 } from '@systemfsoftware/agent/run-journal'
-import { make as makeRunStorage, RunStorage, StorageOwner } from '@systemfsoftware/agent/run-storage'
-import {
-  SettlementPublication,
-  SettlementPublicationResult,
-  SettlementPublisher,
-} from '@systemfsoftware/agent/settlement-publisher'
-import { SubmissionLedger } from '@systemfsoftware/agent/submission-ledger'
 import { ThreadHistory } from '@systemfsoftware/agent/thread-history'
-import { AppendRequest, CommitBatch, ThreadStore } from '@systemfsoftware/agent/thread-store'
 import { Selection, Snapshot } from '@systemfsoftware/agent/tool-exposure'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Model from 'effect/ai/Model'
@@ -53,7 +45,6 @@ import * as Toolkit from 'effect/ai/Toolkit'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
-import * as Logger from 'effect/Logger'
 import * as Option from 'effect/Option'
 import * as Ref from 'effect/Ref'
 import * as Schema from 'effect/Schema'
@@ -1544,11 +1535,20 @@ describe('durable AG-UI settlement projection', () => {
       })
     }))
 
-  it.effect('Should mark a provider failure retryable and a policy failure not retryable', () =>
+  it.effect('Should take retryability from the failure diagnostic, not its tag', () =>
     Effect.sync(() => {
-      const provider = projectDurableAgUi({
+      const retryable = projectDurableAgUi({
         records: [
-          settlementAt(2, 'failed', { result: { errorTag: 'AiError', message: 'The model call failed.' } }),
+          settlementAt(2, 'failed', {
+            result: { errorTag: 'AiError', message: 'The model call failed.', retryable: true },
+          }),
+        ],
+      })
+      const quota = projectDurableAgUi({
+        records: [
+          settlementAt(2, 'failed', {
+            result: { errorTag: 'AiError', message: 'The provider quota is exhausted.', retryable: false },
+          }),
         ],
       })
       const policy = projectDurableAgUi({
@@ -1559,12 +1559,18 @@ describe('durable AG-UI settlement projection', () => {
         ],
       })
 
-      expect([terminalEvent(provider), terminalEvent(policy)]).toEqual([
+      expect([terminalEvent(retryable), terminalEvent(quota), terminalEvent(policy)]).toEqual([
         {
           type: 'RUN_ERROR',
           message: 'The model call failed.',
           code: 'AiError',
           rawEvent: { retryable: true },
+        },
+        {
+          type: 'RUN_ERROR',
+          message: 'The provider quota is exhausted.',
+          code: 'AiError',
+          rawEvent: { retryable: false },
         },
         {
           type: 'RUN_ERROR',
@@ -1695,123 +1701,4 @@ describe('durable AG-UI settlement projection', () => {
 
       expect([...streamed]).toEqual(projectDurableAgUi({ records }, { stop: stopExtension() }))
     }))
-})
-
-const unusedAdapter = () => Effect.die(new Error('The settlement log test must not reach this adapter operation'))
-const unusedAdapterStream = () => Stream.fromEffect(unusedAdapter())
-
-const ledgerStub = SubmissionLedger.of({
-  capabilities: unusedAdapter(),
-  admit: unusedAdapter,
-  markReady: unusedAdapter,
-  lookup: unusedAdapter,
-  resolveAdmission: unusedAdapter,
-  selectHead: unusedAdapter,
-  markInputApplied: unusedAdapter,
-  finalizeSettlement: unusedAdapter,
-  requestAbort: unusedAdapter,
-  readAbortIntent: unusedAdapter,
-  claimJoining: unusedAdapter,
-  markJoined: unusedAdapter,
-  revertJoining: unusedAdapter,
-  suspend: unusedAdapter,
-  recordApprovalDecision: unusedAdapter,
-  markUnknown: unusedAdapter,
-  recordUnknownResolution: unusedAdapter,
-  recordChildSettled: unusedAdapter,
-  reserveChildBudget: unusedAdapter,
-  attachChildToReservation: unusedAdapter,
-  beginChildBudgetRelease: unusedAdapter,
-  releaseChildBudget: unusedAdapter,
-  scanNonterminal: unusedAdapterStream(),
-  loadRecoverySnapshot: unusedAdapter,
-})
-
-const storeStub = ThreadStore.of({
-  materialize: unusedAdapter,
-  append: unusedAdapter,
-  readExecution: unusedAdapter,
-  read: unusedAdapterStream,
-  readPrompt: unusedAdapterStream,
-  observe: unusedAdapterStream,
-  export: unusedAdapter,
-  inspectTail: unusedAdapter,
-  readIdentity: unusedAdapter,
-})
-
-const ownerStub = StorageOwner.of({
-  identity: {},
-  withMutation: (effect) => effect,
-  withProgress: (_, effect) => effect,
-  isClosed: () => false,
-  hasOwner: () => false,
-  closeSubmission: () => undefined,
-  acquire: unusedAdapter,
-})
-
-it.effect('Should log one settlement line when the publication replays', () => {
-  const entries: Array<{ readonly message: unknown; readonly annotations: Record<string, unknown> }> = []
-  const logger = Logger.map(Logger.formatStructured, (entry) => {
-    entries.push({ message: entry.message, annotations: entry.annotations })
-  })
-
-  return Effect.gen(function*() {
-    const replayed = yield* Ref.make(false)
-    const result = SettlementPublicationResult.make({
-      record: RecordEnvelope.make({
-        recordId: decodeValue(RecordId, 'record-settlement-log'),
-        family: 'thread',
-        schemaVersion: 1,
-        createdAt: CREATED_AT,
-        deploymentId: DEPLOYMENT_ID,
-        payload: aguiSettlement('failed', {
-          result: { errorTag: 'AiError', message: 'The model call failed.' },
-        }),
-      }),
-      tailSequence: decodeValue(CanonicalSequence, 1),
-      replayed: false,
-    })
-    const publication = SettlementPublication.make({
-      submissionId: SUBMISSION_ID,
-      authority: { _tag: 'Owned' },
-      append: AppendRequest.make({
-        threadId: THREAD_ID,
-        expectedTailSequence: decodeValue(CanonicalSequence, 0),
-        batch: CommitBatch.make({
-          batchId: decodeValue(BatchId, 'batch-settlement-log'),
-          producerId: PRODUCER_ID,
-          records: [result.record],
-        }),
-      }),
-    })
-    const publisher = SettlementPublisher.of({
-      publish: () =>
-        Ref.getAndSet(replayed, true).pipe(
-          Effect.map((alreadyPublished) => SettlementPublicationResult.make({ ...result, replayed: alreadyPublished })),
-        ),
-    })
-    const layer = Layer.effect(RunStorage, makeRunStorage).pipe(
-      Layer.provide(Layer.succeed(SettlementPublisher, publisher)),
-      Layer.provide(Layer.succeed(SubmissionLedger, ledgerStub)),
-      Layer.provide(Layer.succeed(ThreadStore, storeStub)),
-      Layer.provide(Layer.succeed(StorageOwner, ownerStub)),
-    )
-
-    yield* Effect.gen(function*() {
-      const storage = yield* RunStorage
-
-      yield* storage.publishSettlement(publication)
-      yield* storage.publishSettlement(publication)
-    }).pipe(Effect.provide(layer))
-
-    expect(entries).toHaveLength(1)
-    expect(entries[0]!.message).toEqual('agent run settled')
-    expect(entries[0]!.annotations).toMatchObject({
-      'effect_agent.settlement.outcome': 'failed',
-      'effect_agent.settlement.code': 'AiError',
-      'effect_agent.settlement.message': 'The model call failed.',
-      'effect_agent.settlement.run_id': AGUI_RUN_ID,
-      'effect_agent.settlement.thread_id': THREAD_ID,
-    })
-  }).pipe(Effect.provide(Logger.layer([logger])))
 })

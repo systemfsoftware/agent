@@ -7,11 +7,39 @@ import { makeUsageBudget, UsageBudgetLimits } from '@systemfsoftware/agent/budge
 import { CodeExecutionResult, CodeExecutor, CodeSourceError } from '@systemfsoftware/agent/code-executor'
 import * as CodeMode from '@systemfsoftware/agent/code-mode'
 import { ToolExecutionClass } from '@systemfsoftware/agent/durable-step'
+import { retryableOf } from '@systemfsoftware/agent/failure-diagnostic'
 import { IdGenerator } from '@systemfsoftware/agent/id-generator'
-import { RunId, ThreadId, TurnId } from '@systemfsoftware/agent/identifiers'
+import {
+  AttemptId,
+  ReceiptId,
+  RunId,
+  SettlementId,
+  SubmissionId,
+  ThreadId,
+  TurnId,
+} from '@systemfsoftware/agent/identifiers'
+import {
+  BatchId,
+  CanonicalBatch,
+  CanonicalSequence,
+  DeploymentId,
+  ProducerId,
+  RecordEnvelope,
+  RecordId,
+  SubmissionSettled,
+  SubmissionSettledRecord,
+} from '@systemfsoftware/agent/records'
 import { type RunEvent } from '@systemfsoftware/agent/run-event'
 import { toRunBudgetHook } from '@systemfsoftware/agent/run-hooks'
+import { make as makeRunStorage, RunStorage, StorageOwner } from '@systemfsoftware/agent/run-storage'
 import { SandboxImplementation } from '@systemfsoftware/agent/sandbox'
+import {
+  SettlementPublication,
+  SettlementPublicationResult,
+  SettlementPublisher,
+} from '@systemfsoftware/agent/settlement-publisher'
+import { Claim, ClaimRequest, SubmissionLedger } from '@systemfsoftware/agent/submission-ledger'
+import { AppendRequest, CommitBatch, ThreadStore, ThreadTail } from '@systemfsoftware/agent/thread-store'
 import * as AiError from 'effect/ai/AiError'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Model from 'effect/ai/Model'
@@ -20,11 +48,13 @@ import type * as Response from 'effect/ai/Response'
 import * as Tool from 'effect/ai/Tool'
 import * as Toolkit from 'effect/ai/Toolkit'
 import * as Cause from 'effect/Cause'
+import * as DateTime from 'effect/DateTime'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as ErrorReporter from 'effect/ErrorReporter'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
+import * as Logger from 'effect/Logger'
 import * as Option from 'effect/Option'
 import * as Ref from 'effect/Ref'
 import * as Schema from 'effect/Schema'
@@ -849,3 +879,280 @@ it.effect('Should write generic usage and cache-token attributes on the model sp
     ),
   )
 })
+
+const decodeLogged = <A, I>(schema: Schema.Codec<A, I>, input: I): A =>
+  Option.getOrThrow(Schema.decodeOption(schema)(input))
+
+const LOG_THREAD_ID = decodeLogged(ThreadId, 'thread-settlement-log')
+const LOG_RUN_ID = decodeLogged(RunId, 'run-settlement-log')
+const LOG_SUBMISSION_ID = decodeLogged(SubmissionId, 'submission-settlement-log')
+const LOG_SETTLEMENT_ID = decodeLogged(SettlementId, 'settlement-settlement-log')
+const LOG_RECEIPT_ID = decodeLogged(ReceiptId, 'receipt-settlement-log')
+const LOG_DEPLOYMENT_ID = decodeLogged(DeploymentId, 'deployment-settlement-log')
+const LOG_CREATED_AT = DateTime.makeUnsafe(1_000)
+
+const logResultField = (result: Schema.Json | undefined) => result === undefined ? {} : { result }
+
+const logHostStopField = (hostStop: Schema.Json | undefined) => hostStop === undefined ? {} : { hostStop }
+
+const logSettlement = (
+  outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
+  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+): SubmissionSettledRecord =>
+  Option.getOrThrow(
+    Schema.decodeOption(SubmissionSettledRecord)(
+      SubmissionSettled.make({
+        submissionId: LOG_SUBMISSION_ID,
+        settlementId: LOG_SETTLEMENT_ID,
+        receiptId: LOG_RECEIPT_ID,
+        outcome,
+        runId: LOG_RUN_ID,
+        ...logResultField(options.result),
+        ...logHostStopField(options.hostStop),
+      }),
+    ),
+  )
+
+const logRecord = (payload: SubmissionSettledRecord): RecordEnvelope =>
+  RecordEnvelope.make({
+    recordId: decodeLogged(RecordId, 'record-settlement-log'),
+    family: 'thread',
+    schemaVersion: 1,
+    createdAt: LOG_CREATED_AT,
+    deploymentId: LOG_DEPLOYMENT_ID,
+    payload,
+  })
+
+const logBatchId = decodeLogged(BatchId, 'batch-settlement-log')
+const logProducerId = decodeLogged(ProducerId, 'producer-settlement-log')
+const logTail = decodeLogged(CanonicalSequence, 0)
+
+const logPublication = (record: RecordEnvelope): SettlementPublication =>
+  SettlementPublication.make({
+    submissionId: LOG_SUBMISSION_ID,
+    authority: { _tag: 'Owned' },
+    append: AppendRequest.make({
+      threadId: LOG_THREAD_ID,
+      expectedTailSequence: logTail,
+      batch: CommitBatch.make({ batchId: logBatchId, producerId: logProducerId, records: [record] }),
+    }),
+  })
+
+const logResult = (record: RecordEnvelope, replayed: boolean): SettlementPublicationResult =>
+  SettlementPublicationResult.make({
+    record,
+    tailSequence: decodeLogged(CanonicalSequence, 1),
+    replayed,
+  })
+
+const logUnused = () => Effect.die(new Error('The settlement log test must not reach this adapter operation'))
+const logUnusedStream = () => Stream.fromEffect(logUnused())
+
+const logClaim = Claim.make({
+  submissionId: LOG_SUBMISSION_ID,
+  attemptId: decodeLogged(AttemptId, 'attempt-settlement-log'),
+  inputPayload: {},
+})
+
+const logGeneration = {
+  claim: logClaim,
+  identity: {},
+  checkActive: Effect.void,
+  release: Effect.void,
+  use: <A, E, R>(effect: Effect.Effect<A, E, R>) => effect,
+}
+
+const logLedger = SubmissionLedger.of({
+  capabilities: logUnused(),
+  admit: logUnused,
+  markReady: logUnused,
+  lookup: logUnused,
+  resolveAdmission: logUnused,
+  selectHead: () => Effect.succeedSome(logClaim),
+  markInputApplied: logUnused,
+  finalizeSettlement: logUnused,
+  requestAbort: logUnused,
+  readAbortIntent: logUnused,
+  claimJoining: logUnused,
+  markJoined: logUnused,
+  revertJoining: logUnused,
+  suspend: logUnused,
+  recordApprovalDecision: logUnused,
+  markUnknown: logUnused,
+  recordUnknownResolution: logUnused,
+  recordChildSettled: logUnused,
+  reserveChildBudget: logUnused,
+  attachChildToReservation: logUnused,
+  beginChildBudgetRelease: logUnused,
+  releaseChildBudget: logUnused,
+  scanNonterminal: logUnusedStream(),
+  loadRecoverySnapshot: logUnused,
+})
+
+const logStore = ThreadStore.of({
+  materialize: () => Effect.void,
+  append: logUnused,
+  readExecution: logUnused,
+  read: logUnusedStream,
+  readPrompt: logUnusedStream,
+  observe: logUnusedStream,
+  export: logUnused,
+  inspectTail: () => Effect.succeed(ThreadTail.make({ threadId: LOG_THREAD_ID, tailSequence: logTail })),
+  readIdentity: logUnused,
+})
+
+const logOwner = StorageOwner.of({
+  identity: {},
+  withMutation: (effect) => effect,
+  withProgress: (_, effect) => effect,
+  isClosed: () => false,
+  hasOwner: () => false,
+  closeSubmission: () => undefined,
+  acquire: () => Effect.succeedSome(logGeneration),
+})
+
+const logRunStorageLayer = (publisher: SettlementPublisher['Service']) =>
+  Layer.effect(RunStorage, makeRunStorage).pipe(
+    Layer.provide(Layer.succeed(SettlementPublisher, publisher)),
+    Layer.provide(Layer.succeed(SubmissionLedger, logLedger)),
+    Layer.provide(Layer.succeed(ThreadStore, logStore)),
+    Layer.provide(Layer.succeed(StorageOwner, logOwner)),
+  )
+
+const captureSettlementLogs = () => {
+  const entries: Array<{ readonly message: unknown; readonly annotations: Readonly<Record<string, unknown>> }> = []
+  const logger = Logger.map(Logger.formatStructured, (entry) => {
+    entries.push({ message: entry.message, annotations: entry.annotations })
+  })
+  return { entries, layer: Logger.layer([logger]) }
+}
+
+it.effect('Should log one settlement line with the active trace id when the publication replays', () => {
+  const captured = captureSettlementLogs()
+  const spans: Array<Tracer.NativeSpan> = []
+
+  return Effect.gen(function*() {
+    const record = logRecord(
+      logSettlement('failed', {
+        result: { errorTag: 'AiError', message: 'The model call failed.', retryable: true },
+      }),
+    )
+    const replayed = yield* Ref.make(false)
+    const publisher = SettlementPublisher.of({
+      publish: () =>
+        Ref.getAndSet(replayed, true).pipe(
+          Effect.map((alreadyPublished) => logResult(record, alreadyPublished)),
+        ),
+    })
+
+    yield* Effect.gen(function*() {
+      const storage = yield* RunStorage
+      yield* Effect.withSpan('settle')(storage.publishSettlement(logPublication(record)))
+      yield* Effect.withSpan('settle')(storage.publishSettlement(logPublication(record)))
+    }).pipe(Effect.provide(logRunStorageLayer(publisher)))
+
+    const settleSpan = spans.find((span) => span.name === 'settle')
+    if (settleSpan === undefined) throw new Error('Expected a settle span')
+
+    expect(captured.entries).toHaveLength(1)
+    expect(captured.entries[0]).toEqual({
+      message: 'agent run settled',
+      annotations: {
+        'effect_agent.settlement.outcome': 'failed',
+        'effect_agent.settlement.code': 'AiError',
+        'effect_agent.settlement.message': 'The model call failed.',
+        'effect_agent.settlement.run_id': LOG_RUN_ID,
+        'effect_agent.settlement.thread_id': LOG_THREAD_ID,
+        'effect_agent.settlement.trace_id': settleSpan.traceId,
+      },
+    })
+  }).pipe(
+    Effect.provide(captured.layer),
+    Effect.provideService(
+      Tracer.Tracer,
+      Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+          spans.push(span)
+          return span
+        },
+      }),
+    ),
+  )
+})
+
+it.effect('Should log the stop code and message of a stopped settlement', () => {
+  const captured = captureSettlementLogs()
+  return Effect.gen(function*() {
+    const record = logRecord(
+      logSettlement('stopped', {
+        hostStop: { code: 'ToolStepStalled', message: 'The tool step stopped responding.' },
+      }),
+    )
+    const publisher = SettlementPublisher.of({
+      publish: () => Effect.succeed(logResult(record, false)),
+    })
+
+    yield* Effect.gen(function*() {
+      const storage = yield* RunStorage
+      yield* storage.publishSettlement(logPublication(record))
+    }).pipe(Effect.provide(logRunStorageLayer(publisher)))
+
+    expect(captured.entries).toHaveLength(1)
+    expect(captured.entries[0]).toMatchObject({
+      message: 'agent run settled',
+      annotations: {
+        'effect_agent.settlement.outcome': 'stopped',
+        'effect_agent.settlement.code': 'ToolStepStalled',
+        'effect_agent.settlement.message': 'The tool step stopped responding.',
+        'effect_agent.settlement.run_id': LOG_RUN_ID,
+        'effect_agent.settlement.thread_id': LOG_THREAD_ID,
+      },
+    })
+  }).pipe(Effect.provide(captured.layer))
+})
+
+it.effect('Should log a settlement committed through the claimed session', () => {
+  const captured = captureSettlementLogs()
+  return Effect.gen(function*() {
+    const record = logRecord(logSettlement('completed'))
+    const publisher = SettlementPublisher.of({
+      publish: () => Effect.succeed(logResult(record, false)),
+    })
+
+    yield* Effect.gen(function*() {
+      const storage = yield* RunStorage
+      const claimed = yield* storage.claim(ClaimRequest.make({ threadId: LOG_THREAD_ID }))
+      if (Option.isNone(claimed)) throw new Error('Expected a claimed session')
+      yield* claimed.value.publishSettlement(
+        CanonicalBatch.make({
+          batchId: logBatchId,
+          producerId: logProducerId,
+          records: [record],
+        }),
+      )
+    }).pipe(Effect.provide(logRunStorageLayer(publisher)))
+
+    expect(captured.entries).toHaveLength(1)
+    expect(captured.entries[0]).toMatchObject({
+      message: 'agent run settled',
+      annotations: {
+        'effect_agent.settlement.outcome': 'completed',
+        'effect_agent.settlement.thread_id': LOG_THREAD_ID,
+      },
+    })
+  }).pipe(Effect.provide(captured.layer))
+})
+
+it.effect('Should take retryability from each provider reason', () =>
+  Effect.sync(() => {
+    const provider = (reason: AiError.AiErrorReason) => AiError.make({ module: 'test', method: 'streamText', reason })
+
+    expect([
+      retryableOf(provider(new AiError.RateLimitError({}))),
+      retryableOf(provider(new AiError.QuotaExhaustedError({}))),
+      retryableOf(provider(new AiError.AuthenticationError({ kind: 'InvalidKey' }))),
+      retryableOf(provider(new AiError.ContentPolicyError({ description: 'blocked' }))),
+      retryableOf(new Error('plain')),
+    ]).toEqual([true, false, false, false, false])
+  }))
