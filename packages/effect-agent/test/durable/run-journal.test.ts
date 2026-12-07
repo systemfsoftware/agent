@@ -1,9 +1,10 @@
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
-import { describe, expect, layer } from '@effect/vitest'
+import { describe, expect, it, layer } from '@effect/vitest'
 import * as Agent from '@systemfsoftware/agent/agent'
 import * as AgentRuntime from '@systemfsoftware/agent/agent-runtime'
+import { type DurableAgUiEvent, projectDurableAgUi, toDurableAgUiEvents } from '@systemfsoftware/agent/agui'
 import { CLEARED_TOOL_RESULT, contextWindowId, contextWindowMessage } from '@systemfsoftware/agent/compaction'
-import { SubmissionId, ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
+import { ReceiptId, RunId, SettlementId, SubmissionId, ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
 import type { CanonicalBatch } from '@systemfsoftware/agent/records'
 import {
   BatchId,
@@ -15,6 +16,10 @@ import {
   ObservationOffset,
   ProducerId,
   RecordEnvelope,
+  RecordId,
+  RunStartedRecord,
+  SubmissionSettled,
+  SubmissionSettledRecord,
   ToolCallUnknown,
   ToolOperation,
 } from '@systemfsoftware/agent/records'
@@ -29,7 +34,15 @@ import {
   turnResponseBatch,
   turnResultsBatch,
 } from '@systemfsoftware/agent/run-journal'
+import { make as makeRunStorage, RunStorage, StorageOwner } from '@systemfsoftware/agent/run-storage'
+import {
+  SettlementPublication,
+  SettlementPublicationResult,
+  SettlementPublisher,
+} from '@systemfsoftware/agent/settlement-publisher'
+import { SubmissionLedger } from '@systemfsoftware/agent/submission-ledger'
 import { ThreadHistory } from '@systemfsoftware/agent/thread-history'
+import { AppendRequest, CommitBatch, ThreadStore } from '@systemfsoftware/agent/thread-store'
 import { Selection, Snapshot } from '@systemfsoftware/agent/tool-exposure'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Model from 'effect/ai/Model'
@@ -40,6 +53,8 @@ import * as Toolkit from 'effect/ai/Toolkit'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Logger from 'effect/Logger'
+import * as Option from 'effect/Option'
 import * as Ref from 'effect/Ref'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
@@ -1444,4 +1459,359 @@ layer(NodeCrypto.layer)('Tool exposure journal', (it) => {
         ).toEqual([])
       }),
   )
+})
+
+const decodeValue = <A, I>(schema: Schema.Codec<A, I>, input: I): A =>
+  Option.getOrThrow(Schema.decodeOption(schema)(input))
+
+const AGUI_RUN_ID = decodeValue(RunId, 'run-agui')
+const AGUI_SETTLEMENT_ID = decodeValue(SettlementId, 'settlement-agui')
+const AGUI_RECEIPT_ID = decodeValue(ReceiptId, 'receipt-agui')
+
+const resultField = (result: Schema.Json | undefined) => result === undefined ? {} : { result }
+
+const hostStopField = (hostStop: Schema.Json | undefined) => hostStop === undefined ? {} : { hostStop }
+
+const aguiSettlement = (
+  outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
+  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+): SubmissionSettledRecord =>
+  decodeValue(
+    SubmissionSettledRecord,
+    SubmissionSettled.make({
+      submissionId: SUBMISSION_ID,
+      settlementId: AGUI_SETTLEMENT_ID,
+      receiptId: AGUI_RECEIPT_ID,
+      outcome,
+      runId: AGUI_RUN_ID,
+      ...resultField(options.result),
+      ...hostStopField(options.hostStop),
+    }),
+  )
+
+const settlementAt = (
+  sequence: number,
+  outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
+  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+) =>
+  envelopeAt(
+    sequence,
+    RecordEnvelope.make({
+      recordId: decodeValue(RecordId, `record-agui-settlement-${sequence}`),
+      family: 'thread',
+      schemaVersion: 1,
+      createdAt: CREATED_AT,
+      deploymentId: DEPLOYMENT_ID,
+      payload: aguiSettlement(outcome, options),
+    }),
+  )
+
+const stopExtension = () => {
+  const RunStop = Schema.Struct({
+    _tag: Schema.Literals(['ToolStepStalled', 'CredentialRevoked', 'PlatformFault', 'SteerMissed']),
+  })
+  type RunStop = typeof RunStop.Type
+  const copy: Readonly<Record<RunStop['_tag'], string>> = {
+    ToolStepStalled: 'The tool step stopped responding.',
+    CredentialRevoked: 'The connection was revoked.',
+    PlatformFault: 'The platform hit a fault.',
+    SteerMissed: 'The message arrived after the turn moved on.',
+  }
+
+  return {
+    schema: RunStop,
+    project: (value: RunStop) => ({
+      code: value._tag,
+      message: copy[value._tag],
+      retryable: value._tag !== 'CredentialRevoked',
+    }),
+  }
+}
+
+const terminalEvent = (events: ReadonlyArray<DurableAgUiEvent>): DurableAgUiEvent['event'] | undefined =>
+  events.at(-1)?.event
+
+describe('durable AG-UI settlement projection', () => {
+  it.effect('Should project a completed settlement as a successful run finish', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi({ records: [settlementAt(2, 'completed')] })
+
+      expect(terminalEvent(events)).toMatchObject({
+        type: 'RUN_FINISHED',
+        threadId: THREAD_ID,
+        runId: AGUI_RUN_ID,
+        outcome: { type: 'success' },
+      })
+    }))
+
+  it.effect('Should mark a provider failure retryable and a policy failure not retryable', () =>
+    Effect.sync(() => {
+      const provider = projectDurableAgUi({
+        records: [
+          settlementAt(2, 'failed', { result: { errorTag: 'AiError', message: 'The model call failed.' } }),
+        ],
+      })
+      const policy = projectDurableAgUi({
+        records: [
+          settlementAt(2, 'failed', {
+            result: { errorTag: 'AgentPolicyError', message: 'The run hit its limit.' },
+          }),
+        ],
+      })
+
+      expect([terminalEvent(provider), terminalEvent(policy)]).toEqual([
+        {
+          type: 'RUN_ERROR',
+          message: 'The model call failed.',
+          code: 'AiError',
+          rawEvent: { retryable: true },
+        },
+        {
+          type: 'RUN_ERROR',
+          message: 'The run hit its limit.',
+          code: 'AgentPolicyError',
+          rawEvent: { retryable: false },
+        },
+      ])
+    }))
+
+  it.effect('Should keep an aborted settlement cancelled even with a stop extension', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        { records: [settlementAt(2, 'aborted')] },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toMatchObject({ type: 'RUN_FINISHED', outcome: { type: 'cancelled' } })
+    }))
+
+  it.effect('Should leave every non-stopped settlement unchanged by the stop extension', () =>
+    Effect.sync(() => {
+      const records = [
+        settlementAt(2, 'completed'),
+        settlementAt(2, 'failed', { result: { errorTag: 'AiError', message: 'The model call failed.' } }),
+        settlementAt(2, 'aborted'),
+      ]
+      const without = records.map((record) => projectDurableAgUi({ records: [record] }))
+      const withStop = records.map((record) => projectDurableAgUi({ records: [record] }, { stop: stopExtension() }))
+
+      expect(withStop).toEqual(without)
+    }))
+
+  it.effect('Should project a stopped settlement through the stop extension', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        {
+          records: [
+            settlementAt(2, 'stopped', { hostStop: { _tag: 'ToolStepStalled' } }),
+          ],
+        },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toEqual({
+        type: 'RUN_ERROR',
+        message: 'The tool step stopped responding.',
+        code: 'ToolStepStalled',
+        rawEvent: { retryable: true },
+      })
+    }))
+
+  it.effect('Should project a non-retryable stop cause', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        {
+          records: [
+            settlementAt(2, 'stopped', { hostStop: { _tag: 'CredentialRevoked' } }),
+          ],
+        },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toEqual({
+        type: 'RUN_ERROR',
+        message: 'The connection was revoked.',
+        code: 'CredentialRevoked',
+        rawEvent: { retryable: false },
+      })
+    }))
+
+  it.effect('Should fall back to cancelled when the host stop does not decode', () =>
+    Effect.sync(() => {
+      const withExtension = projectDurableAgUi(
+        { records: [settlementAt(2, 'stopped', { hostStop: 42 })] },
+        { stop: stopExtension() },
+      )
+      const withoutExtension = projectDurableAgUi({
+        records: [settlementAt(2, 'stopped', { hostStop: { _tag: 'PlatformFault' } })],
+      })
+
+      expect([terminalEvent(withExtension), terminalEvent(withoutExtension)]).toEqual([
+        expect.objectContaining({ type: 'RUN_FINISHED', outcome: { type: 'cancelled' } }),
+        expect.objectContaining({ type: 'RUN_FINISHED', outcome: { type: 'cancelled' } }),
+      ])
+    }))
+
+  it.effect('Should give a late join the same events the full log gives', () =>
+    Effect.sync(() => {
+      const records = [
+        envelopeAt(
+          1,
+          RecordEnvelope.make({
+            recordId: decodeValue(RecordId, 'record-agui-start'),
+            family: 'thread',
+            schemaVersion: 1,
+            createdAt: CREATED_AT,
+            deploymentId: DEPLOYMENT_ID,
+            payload: RunStartedRecord.make({
+              runId: AGUI_RUN_ID,
+              policyAccountingVersion: 1,
+              maxDurationMillis: 1_000,
+            }),
+          }),
+        ),
+        settlementAt(2, 'stopped', { hostStop: { _tag: 'PlatformFault' } }),
+      ]
+      const full = projectDurableAgUi({ records }, { stop: stopExtension() })
+      const joined = [0, 1, 2].map((from) =>
+        projectDurableAgUi(
+          { records, afterSequence: decodeValue(CanonicalSequence, from) },
+          { stop: stopExtension() },
+        )
+      )
+
+      expect(joined).toEqual([0, 1, 2].map((from) => full.filter((item) => item.sequence > from)))
+    }))
+
+  it.effect('Should stream the same events the batch projection gives', () =>
+    Effect.gen(function*() {
+      const records = [
+        settlementAt(2, 'stopped', { hostStop: { _tag: 'SteerMissed' } }),
+      ]
+      const streamed = yield* Stream.fromIterable(records).pipe(
+        toDurableAgUiEvents({ stop: stopExtension() }),
+        Stream.runCollect,
+      )
+
+      expect([...streamed]).toEqual(projectDurableAgUi({ records }, { stop: stopExtension() }))
+    }))
+})
+
+const unusedAdapter = () => Effect.die(new Error('The settlement log test must not reach this adapter operation'))
+const unusedAdapterStream = () => Stream.fromEffect(unusedAdapter())
+
+const ledgerStub = SubmissionLedger.of({
+  capabilities: unusedAdapter(),
+  admit: unusedAdapter,
+  markReady: unusedAdapter,
+  lookup: unusedAdapter,
+  resolveAdmission: unusedAdapter,
+  selectHead: unusedAdapter,
+  markInputApplied: unusedAdapter,
+  finalizeSettlement: unusedAdapter,
+  requestAbort: unusedAdapter,
+  readAbortIntent: unusedAdapter,
+  claimJoining: unusedAdapter,
+  markJoined: unusedAdapter,
+  revertJoining: unusedAdapter,
+  suspend: unusedAdapter,
+  recordApprovalDecision: unusedAdapter,
+  markUnknown: unusedAdapter,
+  recordUnknownResolution: unusedAdapter,
+  recordChildSettled: unusedAdapter,
+  reserveChildBudget: unusedAdapter,
+  attachChildToReservation: unusedAdapter,
+  beginChildBudgetRelease: unusedAdapter,
+  releaseChildBudget: unusedAdapter,
+  scanNonterminal: unusedAdapterStream(),
+  loadRecoverySnapshot: unusedAdapter,
+})
+
+const storeStub = ThreadStore.of({
+  materialize: unusedAdapter,
+  append: unusedAdapter,
+  readExecution: unusedAdapter,
+  read: unusedAdapterStream,
+  readPrompt: unusedAdapterStream,
+  observe: unusedAdapterStream,
+  export: unusedAdapter,
+  inspectTail: unusedAdapter,
+  readIdentity: unusedAdapter,
+})
+
+const ownerStub = StorageOwner.of({
+  identity: {},
+  withMutation: (effect) => effect,
+  withProgress: (_, effect) => effect,
+  isClosed: () => false,
+  hasOwner: () => false,
+  closeSubmission: () => undefined,
+  acquire: unusedAdapter,
+})
+
+it.effect('Should log one settlement line when the publication replays', () => {
+  const entries: Array<{ readonly message: unknown; readonly annotations: Record<string, unknown> }> = []
+  const logger = Logger.map(Logger.formatStructured, (entry) => {
+    entries.push({ message: entry.message, annotations: entry.annotations })
+  })
+
+  return Effect.gen(function*() {
+    const replayed = yield* Ref.make(false)
+    const result = SettlementPublicationResult.make({
+      record: RecordEnvelope.make({
+        recordId: decodeValue(RecordId, 'record-settlement-log'),
+        family: 'thread',
+        schemaVersion: 1,
+        createdAt: CREATED_AT,
+        deploymentId: DEPLOYMENT_ID,
+        payload: aguiSettlement('failed', {
+          result: { errorTag: 'AiError', message: 'The model call failed.' },
+        }),
+      }),
+      tailSequence: decodeValue(CanonicalSequence, 1),
+      replayed: false,
+    })
+    const publication = SettlementPublication.make({
+      submissionId: SUBMISSION_ID,
+      authority: { _tag: 'Owned' },
+      append: AppendRequest.make({
+        threadId: THREAD_ID,
+        expectedTailSequence: decodeValue(CanonicalSequence, 0),
+        batch: CommitBatch.make({
+          batchId: decodeValue(BatchId, 'batch-settlement-log'),
+          producerId: PRODUCER_ID,
+          records: [result.record],
+        }),
+      }),
+    })
+    const publisher = SettlementPublisher.of({
+      publish: () =>
+        Ref.getAndSet(replayed, true).pipe(
+          Effect.map((alreadyPublished) => SettlementPublicationResult.make({ ...result, replayed: alreadyPublished })),
+        ),
+    })
+    const layer = Layer.effect(RunStorage, makeRunStorage).pipe(
+      Layer.provide(Layer.succeed(SettlementPublisher, publisher)),
+      Layer.provide(Layer.succeed(SubmissionLedger, ledgerStub)),
+      Layer.provide(Layer.succeed(ThreadStore, storeStub)),
+      Layer.provide(Layer.succeed(StorageOwner, ownerStub)),
+    )
+
+    yield* Effect.gen(function*() {
+      const storage = yield* RunStorage
+
+      yield* storage.publishSettlement(publication)
+      yield* storage.publishSettlement(publication)
+    }).pipe(Effect.provide(layer))
+
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.message).toEqual('agent run settled')
+    expect(entries[0]!.annotations).toMatchObject({
+      'effect_agent.settlement.outcome': 'failed',
+      'effect_agent.settlement.code': 'AiError',
+      'effect_agent.settlement.message': 'The model call failed.',
+      'effect_agent.settlement.run_id': AGUI_RUN_ID,
+      'effect_agent.settlement.thread_id': THREAD_ID,
+    })
+  }).pipe(Effect.provide(Logger.layer([logger])))
 })

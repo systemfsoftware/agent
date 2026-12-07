@@ -1,4 +1,4 @@
-import { expect, layer } from '@effect/vitest'
+import { expect, it, layer } from '@effect/vitest'
 import * as Agent from '@systemfsoftware/agent/agent'
 import { ModelProtocolError } from '@systemfsoftware/agent/agent-error'
 import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
@@ -784,4 +784,68 @@ layer(testLayer)('RUN-001 Phase 1 AgentRuntime', (it) => {
       expect(Array.from(events).at(-1)).toMatchObject({ _tag: 'RunCompleted' })
       expect(refusalToolResults(requests[2])[1]).toMatchObject({ result: { ok: true } })
     }))
+})
+
+it.effect('Should write generic usage and cache-token attributes on the model span', () => {
+  const spans: Array<Tracer.NativeSpan> = []
+  const parts: ReadonlyArray<Response.StreamPartEncoded> = [
+    { type: 'text-start', id: 'answer' },
+    { type: 'text-delta', id: 'answer', delta: '"done"' },
+    { type: 'text-end', id: 'answer' },
+    {
+      type: 'finish',
+      reason: 'stop',
+      usage: {
+        inputTokens: { total: 10, cacheRead: 4, cacheWrite: 2 },
+        outputTokens: { total: 3 },
+      },
+    },
+  ]
+  const model = Model.make(
+    'scripted',
+    'model-telemetry',
+    Layer.effect(
+      LanguageModel.LanguageModel,
+      LanguageModel.make({
+        generateText: () => Effect.succeed([]),
+        streamText: () => Stream.fromIterable(parts),
+      }),
+    ),
+  )
+  const agent = Agent.withModel(
+    Agent.make('model-telemetry', {
+      input: Schema.String,
+      output: Schema.String,
+      instructions: 'Answer the question.',
+      toolkit: Toolkit.empty,
+    }),
+    model,
+  )
+
+  return Effect.gen(function*() {
+    yield* AgentRuntime.run(agent, 'go')
+
+    const chat = spans.find((span) => span.name === 'LanguageModel.streamText')
+
+    if (chat === undefined) throw new Error('Expected a model span')
+
+    expect(chat.attributes.get('gen_ai.usage.input_tokens')).toBe(10)
+    expect(chat.attributes.get('gen_ai.usage.output_tokens')).toBe(3)
+    expect(chat.attributes.get('gen_ai.usage.cache_read_input_tokens')).toBe(4)
+    expect(chat.attributes.get('gen_ai.usage.cache_write_input_tokens')).toBe(2)
+  }).pipe(
+    Effect.provide(testLayer),
+    Effect.provideService(
+      Tracer.Tracer,
+      Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options)
+
+          spans.push(span)
+
+          return span
+        },
+      }),
+    ),
+  )
 })

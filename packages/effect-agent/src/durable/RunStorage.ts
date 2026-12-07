@@ -2,13 +2,14 @@ import * as Cause from 'effect/Cause'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Match from 'effect/Match'
 import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 
 import type { SubmissionId, ThreadId } from '../core/Identifiers'
 import { StorageOwner } from './internal/StorageOwner'
-import type { CanonicalBatch, CanonicalSequence } from './Records'
+import type { CanonicalBatch, CanonicalSequence, SubmissionSettledRecord } from './Records'
 import {
   SettlementPublication,
   type SettlementPublicationFailure,
@@ -298,6 +299,56 @@ export const makeRunWriter = Effect.fnUntraced(function*(threadId: ThreadId) {
   )).writer
 })
 
+const traceIdOfCurrentSpan: Effect.Effect<string | undefined> = Effect.currentSpan.pipe(
+  Effect.catchNoSuchElement,
+  Effect.map((span) => Option.map(span, (value) => value.traceId)),
+  Effect.map(Option.getOrUndefined),
+)
+
+const committedSettlement = (result: SettlementPublicationResult): SubmissionSettledRecord | undefined => {
+  if (result.replayed) return undefined
+
+  return Match.value(result.record.payload).pipe(
+    Match.tag('SubmissionSettled', (settled) => settled),
+    Match.orElse(() => undefined),
+  )
+}
+
+const failureLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
+  payload.outcome === 'failed'
+    ? {
+      'effect_agent.settlement.code': payload.result.errorTag,
+      'effect_agent.settlement.message': payload.result.message,
+    }
+    : {}
+
+const runIdLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
+  payload.runId === undefined ? {} : { 'effect_agent.settlement.run_id': payload.runId }
+
+const traceIdLogFields = (traceId: string | undefined): Record<string, string> =>
+  traceId === undefined ? {} : { 'effect_agent.settlement.trace_id': traceId }
+
+const logSettlementCommit = (
+  publication: SettlementPublication,
+  result: SettlementPublicationResult,
+): Effect.Effect<void> => {
+  const payload = committedSettlement(result)
+  if (payload === undefined) return Effect.void
+
+  return Effect.gen(function*() {
+    const traceId = yield* traceIdOfCurrentSpan
+    yield* Effect.logInfo('agent run settled').pipe(
+      Effect.annotateLogs({
+        'effect_agent.settlement.outcome': payload.outcome,
+        'effect_agent.settlement.thread_id': publication.append.threadId,
+        ...runIdLogFields(payload),
+        ...failureLogFields(payload),
+        ...traceIdLogFields(traceId),
+      }),
+    )
+  })
+}
+
 /** The same scoped single-owner protocol is used by every adapter. */
 export const make = Effect.gen(function*() {
   const ledger = yield* SubmissionLedger
@@ -466,17 +517,16 @@ export const make = Effect.gen(function*() {
                   owned(
                     Effect.gen(function*() {
                       for (let retries = 0;; retries++) {
+                        const publication = SettlementPublication.make({
+                          submissionId: claimed.submissionId,
+                          authority: { _tag: 'Owned' },
+                          append: AppendRequest.make({
+                            ...captured,
+                            expectedTailSequence: (yield* writer.tail).sequence,
+                          }),
+                        })
                         const result = yield* publisher
-                          .publish(
-                            SettlementPublication.make({
-                              submissionId: claimed.submissionId,
-                              authority: { _tag: 'Owned' },
-                              append: AppendRequest.make({
-                                ...captured,
-                                expectedTailSequence: (yield* writer.tail).sequence,
-                              }),
-                            }),
-                          )
+                          .publish(publication)
                           .pipe(
                             Effect.catchTag('AppendConflict', (conflict) => {
                               if (
@@ -499,6 +549,7 @@ export const make = Effect.gen(function*() {
 
                         if (result === undefined) continue
                         adoptTail(result.tailSequence)
+                        yield* logSettlementCommit(publication, result)
 
                         return result
                       }
@@ -527,7 +578,13 @@ export const make = Effect.gen(function*() {
       })
     )
 
-  return RunStorage.of({ claim, publishSettlement: publisher.publish })
+  return RunStorage.of({
+    claim,
+    publishSettlement: (request) =>
+      publisher.publish(request).pipe(
+        Effect.tap((result) => logSettlementCommit(request, result)),
+      ),
+  })
 })
 
 export const layer = Layer.fresh(Layer.effect(RunStorage, make))
