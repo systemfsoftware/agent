@@ -333,6 +333,11 @@ const hostValueLogFields = (hostValue: unknown): Record<string, string> => {
   }
 }
 
+const hostCauseLogFields = (hostValue: unknown): Record<string, string> => {
+  const fields = hostValueLogFields(hostValue)
+  return 'effect_agent.settlement.code' in fields ? fields : {}
+}
+
 const hostStopLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>
   payload.outcome === 'stopped' ? hostValueLogFields(payload.hostStop) : {}
 
@@ -341,7 +346,7 @@ const failedLogFields = (
 ): Record<string, string> => ({
   'effect_agent.settlement.code': payload.result.errorTag,
   'effect_agent.settlement.message': payload.result.message,
-  ...(payload.hostFailure === undefined ? {} : hostValueLogFields(payload.hostFailure)),
+  ...hostCauseLogFields(payload.hostFailure),
 })
 
 const settlementLogFields = (payload: SubmissionSettledRecord): Record<string, string> =>

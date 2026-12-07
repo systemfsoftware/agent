@@ -1143,6 +1143,33 @@ it.effect('Should log the host cause of a failed settlement instead of the gener
   }).pipe(Effect.provide(captured.layer))
 })
 
+it.effect('Should keep the stop diagnostic when the host failure names no cause', () => {
+  const captured = captureSettlementLogs()
+  return Effect.gen(function*() {
+    const record = logRecord(
+      logSettlement('failed', {
+        result: { errorTag: 'AgentRunStopped', message: 'the run stopped', retryable: false },
+        hostFailure: { message: 'a detail with no code' },
+      }),
+    )
+    const publisher = SettlementPublisher.of({
+      publish: () => Effect.succeed(logResult(record, false)),
+    })
+
+    yield* Effect.gen(function*() {
+      const storage = yield* RunStorage
+      yield* storage.publishSettlement(logPublication(record))
+    }).pipe(Effect.provide(logRunStorageLayer(publisher)))
+
+    expect(captured.entries[0]).toMatchObject({
+      annotations: {
+        'effect_agent.settlement.code': 'AgentRunStopped',
+        'effect_agent.settlement.message': 'the run stopped',
+      },
+    })
+  }).pipe(Effect.provide(captured.layer))
+})
+
 it.effect('Should log a settlement committed through the claimed session', () => {
   const captured = captureSettlementLogs()
   return Effect.gen(function*() {

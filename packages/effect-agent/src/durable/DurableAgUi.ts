@@ -1026,6 +1026,7 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
     Match.tags({
       RunStarted: (value) => onRunStarted(projector, sequence, value.runId),
       UserInputRecorded: (value) => {
+        onUserInput(projector, sequence, value.kind, value.submissionId, value.runId)
         emit(
           projector,
           sequence,
@@ -1036,7 +1037,6 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
             runId: value.runId,
           }),
         )
-        onUserInput(projector, sequence, value.kind, value.submissionId, value.runId)
       },
       AgentUpdateEmitted: (value) =>
         emit(
