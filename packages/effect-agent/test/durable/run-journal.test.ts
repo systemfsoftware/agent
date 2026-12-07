@@ -7,6 +7,7 @@ import { CLEARED_TOOL_RESULT, contextWindowId, contextWindowMessage } from '@sys
 import { ReceiptId, RunId, SettlementId, SubmissionId, ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
 import type { CanonicalBatch } from '@systemfsoftware/agent/records'
 import {
+  AgentUpdateEmitted,
   BatchId,
   CanonicalRecordEnvelope,
   CanonicalSequence,
@@ -22,6 +23,7 @@ import {
   SubmissionSettledRecord,
   ToolCallUnknown,
   ToolOperation,
+  UserInputRecorded,
 } from '@systemfsoftware/agent/records'
 import {
   projectRunJournal,
@@ -1747,5 +1749,140 @@ describe('durable AG-UI settlement projection', () => {
       )
 
       expect([...streamed]).toEqual(projectDurableAgUi({ records }, { stop: stopExtension() }))
+    }))
+})
+
+const LATER_AT = DateTime.toUtc(DateTime.makeUnsafe(5_000))
+
+const hostRecordAt = (sequence: number, payload: RecordEnvelope['payload'], createdAt = CREATED_AT) =>
+  envelopeAt(
+    sequence,
+    RecordEnvelope.make({
+      recordId: decodeValue(RecordId, `record-agui-host-${sequence}`),
+      family: 'thread',
+      schemaVersion: 1,
+      createdAt,
+      deploymentId: DEPLOYMENT_ID,
+      payload,
+    }),
+  )
+
+const personInputAt = (sequence: number, kind: 'user' | 'steering' | 'follow-up', input: Schema.Json) =>
+  hostRecordAt(sequence, UserInputRecorded.make({ kind, input, submissionId: SUBMISSION_ID, runId: AGUI_RUN_ID }))
+
+const updateAt = (sequence: number, value: Schema.Json) =>
+  hostRecordAt(
+    sequence,
+    Schema.decodeSync(AgentUpdateEmitted)({
+      _tag: 'AgentUpdateEmitted',
+      update: {
+        schemaVersion: 1,
+        agentId: 'agent-journal',
+        threadId: THREAD_ID,
+        runId: AGUI_RUN_ID,
+        updateId: `update-${sequence}`,
+        sequence: 1,
+        value,
+      },
+      definitions: { agent: 'a'.repeat(64), model: 'b'.repeat(64), tools: 'c'.repeat(64) },
+    }),
+  )
+
+const personInputExtension = () => {
+  const Ask = Schema.Struct({ ask: Schema.String })
+  type Ask = typeof Ask.Type
+
+  return {
+    schema: Ask,
+    project: (input: Ask, context: { readonly recordId: string }) => [
+      { type: 'TEXT_MESSAGE_START' as const, messageId: context.recordId, role: 'user' as const },
+      { type: 'TEXT_MESSAGE_CONTENT' as const, messageId: context.recordId, delta: input.ask },
+      { type: 'TEXT_MESSAGE_END' as const, messageId: context.recordId },
+    ],
+  }
+}
+
+const updateExtension = () => {
+  const Step = Schema.Struct({ step: Schema.String })
+  type Step = typeof Step.Type
+
+  return {
+    schema: Step,
+    project: (update: Step, context: { readonly updateId: string }) => [
+      {
+        type: 'ACTIVITY_SNAPSHOT' as const,
+        messageId: context.updateId,
+        activityType: 'step',
+        content: { step: update.step },
+      },
+    ],
+  }
+}
+
+describe('durable AG-UI host records', () => {
+  it.effect('Should project a person input through the input extension at its record', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        { records: [personInputAt(1, 'user', { ask: 'Build me a tracker' })] },
+        { input: personInputExtension() },
+      )
+
+      expect(events.map(({ sequence, event }) => ({ sequence, event }))).toEqual([
+        { sequence: 1, event: { type: 'TEXT_MESSAGE_START', messageId: 'record-agui-host-1', role: 'user' } },
+        {
+          sequence: 1,
+          event: { type: 'TEXT_MESSAGE_CONTENT', messageId: 'record-agui-host-1', delta: 'Build me a tracker' },
+        },
+        { sequence: 1, event: { type: 'TEXT_MESSAGE_END', messageId: 'record-agui-host-1' } },
+      ])
+    }))
+
+  it.effect('Should project nothing for a person input the schema does not decode', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        { records: [personInputAt(1, 'user', 42)] },
+        { input: personInputExtension() },
+      )
+
+      expect(events).toEqual([])
+    }))
+
+  it.effect('Should project an agent update through the update extension', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        { records: [updateAt(3, { step: 'reading files' })] },
+        { update: updateExtension() },
+      )
+
+      expect(events.map(({ event }) => event)).toEqual([
+        { type: 'ACTIVITY_SNAPSHOT', messageId: 'update-3', activityType: 'step', content: { step: 'reading files' } },
+      ])
+    }))
+
+  it.effect('Should stamp canonical events with their record time only when timestamps are asked for', () =>
+    Effect.sync(() => {
+      const records = [
+        personInputAt(1, 'user', { ask: 'Build me a tracker' }),
+        hostRecordAt(2, aguiSettlement('completed'), LATER_AT),
+      ]
+      const stamped = projectDurableAgUi({ records }, { input: personInputExtension(), timestamps: true })
+      const plain = projectDurableAgUi({ records }, { input: personInputExtension() })
+
+      expect(stamped.map(({ sequence, event }) => [sequence, event.timestamp])).toEqual(
+        stamped.map(({ sequence }) => [sequence, sequence === 1 ? 1_000 : 5_000]),
+      )
+      expect(plain.every(({ event }) => event.timestamp === undefined)).toBe(true)
+    }))
+
+  it.effect('Should give the streamed projection the same host events as the folded one', () =>
+    Effect.gen(function*() {
+      const records = [
+        personInputAt(1, 'user', { ask: 'Build me a tracker' }),
+        updateAt(2, { step: 'reading files' }),
+      ]
+      const options = { input: personInputExtension(), update: updateExtension(), timestamps: true }
+      const streamed = yield* Stream.runCollect(toDurableAgUiEvents(Stream.fromIterable(records), options))
+
+      expect([...streamed]).toEqual(projectDurableAgUi({ records }, options))
     }))
 })
