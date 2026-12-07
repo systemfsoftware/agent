@@ -2012,6 +2012,21 @@ const agentTelemetryAttributes = (context: RunContext, turnId?: TurnId): Telemet
   ...(turnId === undefined ? {} : { 'effect_agent.turn.id': turnId }),
 })
 
+const modelUsageAttributes = (
+  response: ReadonlyArray<Response.AllParts<Record<string, Tool.Any>>>,
+): TelemetryAttributes | undefined => {
+  const finish = response.find((part) => part.type === 'finish')
+  if (finish === undefined) return undefined
+  const input = finish.usage.inputTokens
+  const output = finish.usage.outputTokens
+  return {
+    ...(input.total === undefined ? {} : { 'gen_ai.usage.input_tokens': input.total }),
+    ...(output.total === undefined ? {} : { 'gen_ai.usage.output_tokens': output.total }),
+    ...(input.cacheRead === undefined ? {} : { 'gen_ai.usage.cache_read_input_tokens': input.cacheRead }),
+    ...(input.cacheWrite === undefined ? {} : { 'gen_ai.usage.cache_write_input_tokens': input.cacheWrite }),
+  }
+}
+
 const modelSpanTransformer = (
   context: RunContext,
   turnId: TurnId | undefined,
@@ -2030,6 +2045,8 @@ const modelSpanTransformer = (
         provider: { name: provider },
       })
       writeTelemetryAttributes(options.span, agentTelemetryAttributes(context, turnId))
+      const usage = modelUsageAttributes(options.response)
+      if (usage !== undefined) writeTelemetryAttributes(options.span, usage)
       onFinish?.(options.span)
     }
   })

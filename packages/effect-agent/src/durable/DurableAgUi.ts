@@ -29,13 +29,26 @@ export interface DurableAgUiOutput<Output> {
   readonly project: (output: Output) => ReadonlyArray<AgUiSchema.Event>
 }
 
-export interface DurableAgUiOptions<Output = never> {
-  readonly includeSubagents?: boolean | undefined
-  readonly output?: DurableAgUiOutput<Output> | undefined
+export interface DurableAgUiStopProjection {
+  readonly code: string
+  readonly message: string
+  readonly retryable: boolean
 }
 
-export interface DurableAgUiStreamOptions {
+export interface DurableAgUiStop<Stop> {
+  readonly schema: Schema.Codec<Stop, Schema.Json>
+  readonly project: (stop: Stop) => DurableAgUiStopProjection
+}
+
+export interface DurableAgUiOptions<Output = never, Stop = never> {
   readonly includeSubagents?: boolean | undefined
+  readonly output?: DurableAgUiOutput<Output> | undefined
+  readonly stop?: DurableAgUiStop<Stop> | undefined
+}
+
+export interface DurableAgUiStreamOptions<Stop = never> {
+  readonly includeSubagents?: boolean | undefined
+  readonly stop?: DurableAgUiStop<Stop> | undefined
 }
 
 export interface DurableAgUiInput {
@@ -73,6 +86,7 @@ interface DraftIdentity {
 interface Projector {
   readonly includeSubagents: boolean
   readonly projectOutput: (output: ProjectionOutput) => ReadonlyArray<AgUiSchema.Event>
+  readonly projectStop: ((hostStop: Schema.Json) => DurableAgUiStopProjection | undefined) | undefined
   readonly items: Array<DurableAgUiEvent>
   readonly runs: Map<string, RunState>
   readonly committedTurnIds: Set<string>
@@ -113,11 +127,15 @@ const asString = (value: Schema.Json | undefined): string | undefined =>
 const failureMessage = (json: { readonly [key: string]: Schema.Json }): string =>
   asString(json['message']) ?? 'The run failed.'
 
-const failureFields = (value: ProjectionOutput): { readonly code: string | undefined; readonly message: string } => {
+const failureRetryable = (json: { readonly [key: string]: Schema.Json }): boolean => json['retryable'] === true
+
+const failureFields = (
+  value: ProjectionOutput,
+): { readonly code: string | undefined; readonly message: string; readonly retryable: boolean } => {
   const json = jsonOf(value)
   return isJsonObject(json)
-    ? { code: asString(json['errorTag']), message: failureMessage(json) }
-    : { code: undefined, message: 'The run failed.' }
+    ? { code: asString(json['errorTag']), message: failureMessage(json), retryable: failureRetryable(json) }
+    : { code: undefined, message: 'The run failed.', retryable: false }
 }
 
 const steeringEvent = (
@@ -441,21 +459,39 @@ const decodeOutput = <Output>(
   return Option.isSome(decoded) ? extension.project(decoded.value) : []
 }
 
-const extensionOf = <Output>(
-  options: DurableAgUiOptions<Output> | undefined,
+const extensionOf = <Output, Stop>(
+  options: DurableAgUiOptions<Output, Stop> | undefined,
 ): DurableAgUiOutput<Output> | undefined => options === undefined ? undefined : options.output
 
-const runOutputEvents = <Output>(
-  options: DurableAgUiOptions<Output> | undefined,
+const runOutputEvents = <Output, Stop>(
+  options: DurableAgUiOptions<Output, Stop> | undefined,
   output: ProjectionOutput,
 ): ReadonlyArray<AgUiSchema.Event> => {
   const extension = extensionOf(options)
   return extension === undefined ? [] : decodeOutput(extension, output)
 }
 
-const makeProjector = <Output>(options: DurableAgUiOptions<Output> | undefined): Projector => ({
-  includeSubagents: options?.includeSubagents === true,
+const stopProjection = <Stop>(
+  stop: DurableAgUiStop<Stop> | undefined,
+): Projector['projectStop'] =>
+  stop === undefined
+    ? undefined
+    : (hostStop) => {
+      const decoded = Schema.decodeOption(stop.schema)(hostStop)
+      return Option.isSome(decoded) ? stop.project(decoded.value) : undefined
+    }
+
+const includeSubagentsOf = <Output, Stop>(options: DurableAgUiOptions<Output, Stop> | undefined): boolean =>
+  options?.includeSubagents === true
+
+const projectStopOf = <Output, Stop>(
+  options: DurableAgUiOptions<Output, Stop> | undefined,
+): Projector['projectStop'] => options === undefined ? undefined : stopProjection(options.stop)
+
+const makeProjector = <Output, Stop>(options: DurableAgUiOptions<Output, Stop> | undefined): Projector => ({
+  includeSubagents: includeSubagentsOf(options),
   projectOutput: (output) => runOutputEvents(options, output),
+  projectStop: projectStopOf(options),
   items: [],
   runs: new Map(),
   committedTurnIds: new Set(),
@@ -724,15 +760,40 @@ const settleFailed = (projector: Projector, sequence: number, result: Projection
     type: 'RUN_ERROR',
     message: failure.message,
     ...codeField(failure.code),
+    rawEvent: { retryable: failure.retryable },
   })
 }
+
+const stopErrorEvent = (stop: DurableAgUiStopProjection): AgUiSchema.Event => ({
+  type: 'RUN_ERROR',
+  message: stop.message,
+  code: stop.code,
+  rawEvent: { retryable: stop.retryable },
+})
+
+const projectStopOfHostStop = (
+  projectStop: Projector['projectStop'],
+  hostStop: Schema.Json,
+): DurableAgUiStopProjection | undefined => projectStop === undefined ? undefined : projectStop(hostStop)
+
+const stopProjectionFor = (
+  projector: Projector,
+  hostStop: Schema.Json | undefined,
+): DurableAgUiStopProjection | undefined =>
+  hostStop === undefined ? undefined : projectStopOfHostStop(projector.projectStop, hostStop)
 
 const settleStopped = (
   projector: Projector,
   threadId: ThreadId,
   sequence: number,
   runId: RunId,
+  hostStop: Schema.Json | undefined,
 ): void => {
+  const stop = stopProjectionFor(projector, hostStop)
+  if (stop !== undefined) {
+    emit(projector, sequence, stopErrorEvent(stop))
+    return
+  }
   emit(projector, sequence, { type: 'RUN_FINISHED', threadId, runId, outcome: { type: 'cancelled' } })
 }
 
@@ -743,6 +804,7 @@ const settleRun = (
   runId: RunId,
   outcome: SettlementOutcome,
   result: ProjectionOutput,
+  hostStop: Schema.Json | undefined,
 ): void => {
   const run = runOf(projector, runId)
   markStarted(projector, sequence, runId, run)
@@ -751,7 +813,7 @@ const settleRun = (
   Match.value(outcome).pipe(
     Match.when('completed', () => settleCompleted(projector, threadId, sequence, runId, result)),
     Match.when('failed', () => settleFailed(projector, sequence, result)),
-    Match.orElse(() => settleStopped(projector, threadId, sequence, runId)),
+    Match.orElse(() => settleStopped(projector, threadId, sequence, runId, hostStop)),
   )
   projector.terminatedRuns.add(runId)
   run.terminated = true
@@ -764,9 +826,10 @@ const settleIfLive = (
   runId: RunId,
   outcome: SettlementOutcome,
   result: ProjectionOutput,
+  hostStop: Schema.Json | undefined,
 ): void => {
   if (projector.terminatedRuns.has(runId)) return
-  settleRun(projector, threadId, sequence, runId, outcome, result)
+  settleRun(projector, threadId, sequence, runId, outcome, result, hostStop)
 }
 
 const onSubmissionSettled = (
@@ -776,8 +839,9 @@ const onSubmissionSettled = (
   outcome: SettlementOutcome,
   runId: RunId | undefined,
   result: ProjectionOutput,
+  hostStop: Schema.Json | undefined,
 ): void => {
-  if (runId !== undefined) settleIfLive(projector, threadId, sequence, runId, outcome, result)
+  if (runId !== undefined) settleIfLive(projector, threadId, sequence, runId, outcome, result, hostStop)
 }
 
 const onRunCompleted = (
@@ -820,6 +884,7 @@ const onRunFailed = (
     type: 'RUN_ERROR',
     message: fields.message,
     ...codeField(fields.code),
+    rawEvent: { retryable: fields.retryable },
   })
   projector.terminatedRuns.add(runId)
   run.terminated = true
@@ -879,7 +944,15 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
       RunCompleted: (value) => onRunCompleted(projector, threadId, sequence, value.runId, value.output),
       RunFailed: (value) => onRunFailed(projector, sequence, value.runId, value.failure),
       SubmissionSettled: (value) =>
-        onSubmissionSettled(projector, threadId, sequence, value.outcome, value.runId, value.result),
+        onSubmissionSettled(
+          projector,
+          threadId,
+          sequence,
+          value.outcome,
+          value.runId,
+          value.result,
+          value.hostStop,
+        ),
     }),
     Match.orElse(() => undefined),
   )
@@ -1024,9 +1097,9 @@ const restrictFrom = (
   from: number | undefined,
 ): ReadonlyArray<DurableAgUiEvent> => from === undefined ? items : items.filter((item) => item.sequence > from)
 
-const projectOf = <Output>(
+const projectOf = <Output, Stop>(
   input: DurableAgUiInput,
-  options: DurableAgUiOptions<Output> | undefined,
+  options: DurableAgUiOptions<Output, Stop> | undefined,
 ): ReadonlyArray<DurableAgUiEvent> => {
   const projector = makeProjector(options)
   sortRecords(input.records).forEach((envelope) => processRecord(projector, envelope))
@@ -1036,13 +1109,13 @@ const projectOf = <Output>(
   return [...recordItems, ...projector.items.slice(textStart)]
 }
 
-const isInput = <Output>(
-  value: DurableAgUiInput | DurableAgUiOptions<Output> | undefined,
+const isInput = <Output, Stop>(
+  value: DurableAgUiInput | DurableAgUiOptions<Output, Stop> | undefined,
 ): value is DurableAgUiInput => value !== undefined && 'records' in value
 
-const streamOf = <E, R>(
+const streamOf = <E, R, Stop>(
   records: Stream.Stream<CanonicalRecordEnvelope, E, R>,
-  options: DurableAgUiStreamOptions | undefined,
+  options: DurableAgUiStreamOptions<Stop> | undefined,
 ): Stream.Stream<DurableAgUiEvent, E, R> =>
   records.pipe(
     Stream.mapAccumEffect(
@@ -1055,16 +1128,16 @@ const streamOf = <E, R>(
     ),
   )
 
-export function projectDurableAgUi<Output = never>(
+export function projectDurableAgUi<Output = never, Stop = never>(
   input: DurableAgUiInput,
-  options?: DurableAgUiOptions<Output>,
+  options?: DurableAgUiOptions<Output, Stop>,
 ): ReadonlyArray<DurableAgUiEvent>
-export function projectDurableAgUi<Output = never>(
-  options?: DurableAgUiOptions<Output>,
+export function projectDurableAgUi<Output = never, Stop = never>(
+  options?: DurableAgUiOptions<Output, Stop>,
 ): (input: DurableAgUiInput) => ReadonlyArray<DurableAgUiEvent>
-export function projectDurableAgUi<Output = never>(
-  first?: DurableAgUiInput | DurableAgUiOptions<Output>,
-  options?: DurableAgUiOptions<Output>,
+export function projectDurableAgUi<Output = never, Stop = never>(
+  first?: DurableAgUiInput | DurableAgUiOptions<Output, Stop>,
+  options?: DurableAgUiOptions<Output, Stop>,
 ):
   | ReadonlyArray<DurableAgUiEvent>
   | ((input: DurableAgUiInput) => ReadonlyArray<DurableAgUiEvent>)
@@ -1072,16 +1145,16 @@ export function projectDurableAgUi<Output = never>(
   return isInput(first) ? projectOf(first, options) : (input: DurableAgUiInput) => projectOf(input, first)
 }
 
-export function toDurableAgUiEvents<E, R>(
+export function toDurableAgUiEvents<E, R, Stop = never>(
   records: Stream.Stream<CanonicalRecordEnvelope, E, R>,
-  options?: DurableAgUiStreamOptions,
+  options?: DurableAgUiStreamOptions<Stop>,
 ): Stream.Stream<DurableAgUiEvent, E, R>
-export function toDurableAgUiEvents(
-  options?: DurableAgUiStreamOptions,
+export function toDurableAgUiEvents<Stop = never>(
+  options?: DurableAgUiStreamOptions<Stop>,
 ): <E, R>(records: Stream.Stream<CanonicalRecordEnvelope, E, R>) => Stream.Stream<DurableAgUiEvent, E, R>
-export function toDurableAgUiEvents<E, R>(
-  first?: Stream.Stream<CanonicalRecordEnvelope, E, R> | DurableAgUiStreamOptions,
-  options?: DurableAgUiStreamOptions,
+export function toDurableAgUiEvents<E, R, Stop = never>(
+  first?: Stream.Stream<CanonicalRecordEnvelope, E, R> | DurableAgUiStreamOptions<Stop>,
+  options?: DurableAgUiStreamOptions<Stop>,
 ):
   | Stream.Stream<DurableAgUiEvent, E, R>
   | ((records: Stream.Stream<CanonicalRecordEnvelope, E, R>) => Stream.Stream<DurableAgUiEvent, E, R>)

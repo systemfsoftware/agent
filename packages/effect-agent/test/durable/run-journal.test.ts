@@ -1,9 +1,10 @@
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
-import { describe, expect, layer } from '@effect/vitest'
+import { describe, expect, it, layer } from '@effect/vitest'
 import * as Agent from '@systemfsoftware/agent/agent'
 import * as AgentRuntime from '@systemfsoftware/agent/agent-runtime'
+import { type DurableAgUiEvent, projectDurableAgUi, toDurableAgUiEvents } from '@systemfsoftware/agent/agui'
 import { CLEARED_TOOL_RESULT, contextWindowId, contextWindowMessage } from '@systemfsoftware/agent/compaction'
-import { SubmissionId, ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
+import { ReceiptId, RunId, SettlementId, SubmissionId, ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
 import type { CanonicalBatch } from '@systemfsoftware/agent/records'
 import {
   BatchId,
@@ -15,6 +16,10 @@ import {
   ObservationOffset,
   ProducerId,
   RecordEnvelope,
+  RecordId,
+  RunStartedRecord,
+  SubmissionSettled,
+  SubmissionSettledRecord,
   ToolCallUnknown,
   ToolOperation,
 } from '@systemfsoftware/agent/records'
@@ -40,6 +45,7 @@ import * as Toolkit from 'effect/ai/Toolkit'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
 import * as Ref from 'effect/Ref'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
@@ -1444,4 +1450,255 @@ layer(NodeCrypto.layer)('Tool exposure journal', (it) => {
         ).toEqual([])
       }),
   )
+})
+
+const decodeValue = <A, I>(schema: Schema.Codec<A, I>, input: I): A =>
+  Option.getOrThrow(Schema.decodeOption(schema)(input))
+
+const AGUI_RUN_ID = decodeValue(RunId, 'run-agui')
+const AGUI_SETTLEMENT_ID = decodeValue(SettlementId, 'settlement-agui')
+const AGUI_RECEIPT_ID = decodeValue(ReceiptId, 'receipt-agui')
+
+const resultField = (result: Schema.Json | undefined) => result === undefined ? {} : { result }
+
+const hostStopField = (hostStop: Schema.Json | undefined) => hostStop === undefined ? {} : { hostStop }
+
+const aguiSettlement = (
+  outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
+  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+): SubmissionSettledRecord =>
+  decodeValue(
+    SubmissionSettledRecord,
+    SubmissionSettled.make({
+      submissionId: SUBMISSION_ID,
+      settlementId: AGUI_SETTLEMENT_ID,
+      receiptId: AGUI_RECEIPT_ID,
+      outcome,
+      runId: AGUI_RUN_ID,
+      ...resultField(options.result),
+      ...hostStopField(options.hostStop),
+    }),
+  )
+
+const settlementAt = (
+  sequence: number,
+  outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
+  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+) =>
+  envelopeAt(
+    sequence,
+    RecordEnvelope.make({
+      recordId: decodeValue(RecordId, `record-agui-settlement-${sequence}`),
+      family: 'thread',
+      schemaVersion: 1,
+      createdAt: CREATED_AT,
+      deploymentId: DEPLOYMENT_ID,
+      payload: aguiSettlement(outcome, options),
+    }),
+  )
+
+const stopExtension = () => {
+  const RunStop = Schema.Struct({
+    _tag: Schema.Literals(['ToolStepStalled', 'CredentialRevoked', 'PlatformFault', 'SteerMissed']),
+  })
+  type RunStop = typeof RunStop.Type
+  const copy: Readonly<Record<RunStop['_tag'], string>> = {
+    ToolStepStalled: 'The tool step stopped responding.',
+    CredentialRevoked: 'The connection was revoked.',
+    PlatformFault: 'The platform hit a fault.',
+    SteerMissed: 'The message arrived after the turn moved on.',
+  }
+
+  return {
+    schema: RunStop,
+    project: (value: RunStop) => ({
+      code: value._tag,
+      message: copy[value._tag],
+      retryable: value._tag !== 'CredentialRevoked',
+    }),
+  }
+}
+
+const terminalEvent = (events: ReadonlyArray<DurableAgUiEvent>): DurableAgUiEvent['event'] | undefined =>
+  events.at(-1)?.event
+
+describe('durable AG-UI settlement projection', () => {
+  it.effect('Should project a completed settlement as a successful run finish', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi({ records: [settlementAt(2, 'completed')] })
+
+      expect(terminalEvent(events)).toMatchObject({
+        type: 'RUN_FINISHED',
+        threadId: THREAD_ID,
+        runId: AGUI_RUN_ID,
+        outcome: { type: 'success' },
+      })
+    }))
+
+  it.effect('Should take retryability from the failure diagnostic, not its tag', () =>
+    Effect.sync(() => {
+      const retryable = projectDurableAgUi({
+        records: [
+          settlementAt(2, 'failed', {
+            result: { errorTag: 'AiError', message: 'The model call failed.', retryable: true },
+          }),
+        ],
+      })
+      const quota = projectDurableAgUi({
+        records: [
+          settlementAt(2, 'failed', {
+            result: { errorTag: 'AiError', message: 'The provider quota is exhausted.', retryable: false },
+          }),
+        ],
+      })
+      const policy = projectDurableAgUi({
+        records: [
+          settlementAt(2, 'failed', {
+            result: { errorTag: 'AgentPolicyError', message: 'The run hit its limit.' },
+          }),
+        ],
+      })
+
+      expect([terminalEvent(retryable), terminalEvent(quota), terminalEvent(policy)]).toEqual([
+        {
+          type: 'RUN_ERROR',
+          message: 'The model call failed.',
+          code: 'AiError',
+          rawEvent: { retryable: true },
+        },
+        {
+          type: 'RUN_ERROR',
+          message: 'The provider quota is exhausted.',
+          code: 'AiError',
+          rawEvent: { retryable: false },
+        },
+        {
+          type: 'RUN_ERROR',
+          message: 'The run hit its limit.',
+          code: 'AgentPolicyError',
+          rawEvent: { retryable: false },
+        },
+      ])
+    }))
+
+  it.effect('Should keep an aborted settlement cancelled even with a stop extension', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        { records: [settlementAt(2, 'aborted')] },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toMatchObject({ type: 'RUN_FINISHED', outcome: { type: 'cancelled' } })
+    }))
+
+  it.effect('Should leave every non-stopped settlement unchanged by the stop extension', () =>
+    Effect.sync(() => {
+      const records = [
+        settlementAt(2, 'completed'),
+        settlementAt(2, 'failed', { result: { errorTag: 'AiError', message: 'The model call failed.' } }),
+        settlementAt(2, 'aborted'),
+      ]
+      const without = records.map((record) => projectDurableAgUi({ records: [record] }))
+      const withStop = records.map((record) => projectDurableAgUi({ records: [record] }, { stop: stopExtension() }))
+
+      expect(withStop).toEqual(without)
+    }))
+
+  it.effect('Should project a stopped settlement through the stop extension', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        {
+          records: [
+            settlementAt(2, 'stopped', { hostStop: { _tag: 'ToolStepStalled' } }),
+          ],
+        },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toEqual({
+        type: 'RUN_ERROR',
+        message: 'The tool step stopped responding.',
+        code: 'ToolStepStalled',
+        rawEvent: { retryable: true },
+      })
+    }))
+
+  it.effect('Should project a non-retryable stop cause', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        {
+          records: [
+            settlementAt(2, 'stopped', { hostStop: { _tag: 'CredentialRevoked' } }),
+          ],
+        },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toEqual({
+        type: 'RUN_ERROR',
+        message: 'The connection was revoked.',
+        code: 'CredentialRevoked',
+        rawEvent: { retryable: false },
+      })
+    }))
+
+  it.effect('Should fall back to cancelled when the host stop does not decode', () =>
+    Effect.sync(() => {
+      const withExtension = projectDurableAgUi(
+        { records: [settlementAt(2, 'stopped', { hostStop: 42 })] },
+        { stop: stopExtension() },
+      )
+      const withoutExtension = projectDurableAgUi({
+        records: [settlementAt(2, 'stopped', { hostStop: { _tag: 'PlatformFault' } })],
+      })
+
+      expect([terminalEvent(withExtension), terminalEvent(withoutExtension)]).toEqual([
+        expect.objectContaining({ type: 'RUN_FINISHED', outcome: { type: 'cancelled' } }),
+        expect.objectContaining({ type: 'RUN_FINISHED', outcome: { type: 'cancelled' } }),
+      ])
+    }))
+
+  it.effect('Should give a late join the same events the full log gives', () =>
+    Effect.sync(() => {
+      const records = [
+        envelopeAt(
+          1,
+          RecordEnvelope.make({
+            recordId: decodeValue(RecordId, 'record-agui-start'),
+            family: 'thread',
+            schemaVersion: 1,
+            createdAt: CREATED_AT,
+            deploymentId: DEPLOYMENT_ID,
+            payload: RunStartedRecord.make({
+              runId: AGUI_RUN_ID,
+              policyAccountingVersion: 1,
+              maxDurationMillis: 1_000,
+            }),
+          }),
+        ),
+        settlementAt(2, 'stopped', { hostStop: { _tag: 'PlatformFault' } }),
+      ]
+      const full = projectDurableAgUi({ records }, { stop: stopExtension() })
+      const joined = [0, 1, 2].map((from) =>
+        projectDurableAgUi(
+          { records, afterSequence: decodeValue(CanonicalSequence, from) },
+          { stop: stopExtension() },
+        )
+      )
+
+      expect(joined).toEqual([0, 1, 2].map((from) => full.filter((item) => item.sequence > from)))
+    }))
+
+  it.effect('Should stream the same events the batch projection gives', () =>
+    Effect.gen(function*() {
+      const records = [
+        settlementAt(2, 'stopped', { hostStop: { _tag: 'SteerMissed' } }),
+      ]
+      const streamed = yield* Stream.fromIterable(records).pipe(
+        toDurableAgUiEvents({ stop: stopExtension() }),
+        Stream.runCollect,
+      )
+
+      expect([...streamed]).toEqual(projectDurableAgUi({ records }, { stop: stopExtension() }))
+    }))
 })
