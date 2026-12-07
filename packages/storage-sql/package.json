@@ -1,6 +1,6 @@
 {
   "name": "@systemfsoftware/agent-storage-sql",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "description": "Shared SQL persistence implementations for Effect Agent storage adapters.",
   "license": "MIT",
   "repository": {

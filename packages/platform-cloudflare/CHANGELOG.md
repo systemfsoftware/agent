@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-cloudflare
 
+## 0.5.4
+
+Updated dependency @systemfsoftware/agent to 0.9.0
+
 ## 0.5.3
 
 Updated dependency @systemfsoftware/agent to 0.8.1
