@@ -7,6 +7,7 @@ import { CLEARED_TOOL_RESULT, contextWindowId, contextWindowMessage } from '@sys
 import { ReceiptId, RunId, SettlementId, SubmissionId, ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
 import type { CanonicalBatch } from '@systemfsoftware/agent/records'
 import {
+  AbortRequested,
   AgentUpdateEmitted,
   BatchId,
   CanonicalRecordEnvelope,
@@ -1884,5 +1885,62 @@ describe('durable AG-UI host records', () => {
       const streamed = yield* Stream.runCollect(toDurableAgUiEvents(Stream.fromIterable(records), options))
 
       expect([...streamed]).toEqual(projectDurableAgUi({ records }, options))
+    }))
+})
+
+const abortAt = (sequence: number) =>
+  hostRecordAt(
+    sequence,
+    Schema.decodeSync(AbortRequested)({
+      _tag: 'AbortRequested',
+      submissionId: 'submission-journal',
+      author: 'person',
+      reason: 'stop',
+    }),
+  )
+
+const factsOf = (events: ReadonlyArray<DurableAgUiEvent>) =>
+  events.flatMap(({ event }) => event.type === 'CUSTOM' ? [{ name: event.name, value: event.value }] : [])
+
+describe('durable AG-UI run facts', () => {
+  it.effect('Should project an abort request and a settlement as facts only when asked', () =>
+    Effect.sync(() => {
+      const records = [abortAt(1), settlementAt(2, 'aborted')]
+
+      expect(factsOf(projectDurableAgUi({ records }, { facts: true }))).toEqual([
+        {
+          name: 'effect_agent.abort_requested',
+          value: { submissionId: 'submission-journal', reason: 'stop' },
+        },
+        {
+          name: 'effect_agent.submission_settled',
+          value: { submissionId: 'submission-journal', outcome: 'aborted', runId: 'run-agui' },
+        },
+      ])
+      const withFacts = projectDurableAgUi({ records }, { facts: true }).map(({ event }) => event.type)
+      expect(withFacts.lastIndexOf('CUSTOM')).toBeLessThan(
+        withFacts.findIndex((type) => type === 'RUN_FINISHED' || type === 'RUN_ERROR'),
+      )
+      expect(projectDurableAgUi({ records })).toEqual(
+        projectDurableAgUi({ records }, { facts: true }).filter(({ event }) => event.type !== 'CUSTOM'),
+      )
+    }))
+})
+
+layer(NodeCrypto.layer)('durable AG-UI model response facts', (it) => {
+  it.effect('Should name each committed model response turn before its content', () =>
+    Effect.gen(function*() {
+      const records = envelopesOf([
+        yield* turnCanonicalBatch(turnInput(finalTurnAppended, 1, RUN_ID)),
+      ])
+      const events = projectDurableAgUi({ records }, { facts: true })
+      const factAt = events.findIndex(({ event }) => event.type === 'CUSTOM')
+      const firstText = events.findIndex(({ event }) => event.type === 'TEXT_MESSAGE_START')
+
+      expect(events[factAt]?.event).toMatchObject({
+        name: 'effect_agent.model_response',
+        value: { runId: RUN_ID, turn: 1, turnId: turnIdForRun(RUN_ID, 1), usage: [] },
+      })
+      expect(factAt).toBeLessThan(firstText)
     }))
 })
