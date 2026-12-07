@@ -1149,10 +1149,10 @@ it.effect('Should take retryability from each provider reason', () =>
     const provider = (reason: AiError.AiErrorReason) => AiError.make({ module: 'test', method: 'streamText', reason })
 
     expect([
-      retryableOf(provider(new AiError.RateLimitError({}))),
-      retryableOf(provider(new AiError.QuotaExhaustedError({}))),
-      retryableOf(provider(new AiError.AuthenticationError({ kind: 'InvalidKey' }))),
-      retryableOf(provider(new AiError.ContentPolicyError({ description: 'blocked' }))),
+      retryableOf(provider(AiError.RateLimitError.make({}))),
+      retryableOf(provider(AiError.QuotaExhaustedError.make({}))),
+      retryableOf(provider(AiError.AuthenticationError.make({ kind: 'InvalidKey' }))),
+      retryableOf(provider(AiError.ContentPolicyError.make({ description: 'blocked' }))),
       retryableOf(new Error('plain')),
     ]).toEqual([true, false, false, false, false])
   }))
