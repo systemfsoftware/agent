@@ -1463,9 +1463,17 @@ const resultField = (result: Schema.Json | undefined) => result === undefined ? 
 
 const hostStopField = (hostStop: Schema.Json | undefined) => hostStop === undefined ? {} : { hostStop }
 
+const hostFailureField = (hostFailure: Schema.Json | undefined) => hostFailure === undefined ? {} : { hostFailure }
+
+interface SettlementOptions {
+  readonly result?: Schema.Json
+  readonly hostStop?: Schema.Json
+  readonly hostFailure?: Schema.Json
+}
+
 const aguiSettlement = (
   outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
-  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+  options: SettlementOptions = {},
 ): SubmissionSettledRecord =>
   decodeValue(
     SubmissionSettledRecord,
@@ -1477,13 +1485,14 @@ const aguiSettlement = (
       runId: AGUI_RUN_ID,
       ...resultField(options.result),
       ...hostStopField(options.hostStop),
+      ...hostFailureField(options.hostFailure),
     }),
   )
 
 const settlementAt = (
   sequence: number,
   outcome: 'completed' | 'failed' | 'aborted' | 'stopped',
-  options: { readonly result?: Schema.Json; readonly hostStop?: Schema.Json } = {},
+  options: SettlementOptions = {},
 ) =>
   envelopeAt(
     sequence,
@@ -1639,6 +1648,44 @@ describe('durable AG-UI settlement projection', () => {
         message: 'The connection was revoked.',
         code: 'CredentialRevoked',
         rawEvent: { retryable: false },
+      })
+    }))
+
+  it.effect('Should project the host failure of a failed settlement through the stop extension', () =>
+    Effect.sync(() => {
+      const events = projectDurableAgUi(
+        {
+          records: [
+            settlementAt(2, 'failed', {
+              result: { errorTag: 'AgentRunStopped', message: 'the run stopped: ToolStepStalled' },
+              hostFailure: { _tag: 'ToolStepStalled' },
+            }),
+          ],
+        },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toEqual({
+        type: 'RUN_ERROR',
+        message: 'The tool step stopped responding.',
+        code: 'ToolStepStalled',
+        rawEvent: { retryable: true },
+      })
+    }))
+
+  it.effect('Should keep the failure diagnostic when the host failure does not decode', () =>
+    Effect.sync(() => {
+      const result = { errorTag: 'AiError', message: 'The model call failed.', retryable: true }
+      const events = projectDurableAgUi(
+        { records: [settlementAt(2, 'failed', { result, hostFailure: { code: 'ProviderNoAnswer' } })] },
+        { stop: stopExtension() },
+      )
+
+      expect(terminalEvent(events)).toEqual({
+        type: 'RUN_ERROR',
+        message: 'The model call failed.',
+        code: 'AiError',
+        rawEvent: { retryable: true },
       })
     }))
 

@@ -35,6 +35,10 @@ export interface DurableAgUiStopProjection {
   readonly retryable: boolean
 }
 
+/**
+ * Projects a host's own terminal value to `RUN_ERROR`: a stopped settlement's `hostStop`, and a failed settlement's
+ * `hostFailure`. A value the schema does not decode keeps the library's own projection.
+ */
 export interface DurableAgUiStop<Stop> {
   readonly schema: Schema.Codec<Stop, Schema.Json>
   readonly project: (stop: Stop) => DurableAgUiStopProjection
@@ -737,33 +741,6 @@ const resultField = (
 
 const codeField = (code: string | undefined): { readonly code?: string } => code === undefined ? {} : { code }
 
-const settleCompleted = (
-  projector: Projector,
-  threadId: ThreadId,
-  sequence: number,
-  runId: RunId,
-  result: ProjectionOutput,
-): void => {
-  if (result !== undefined) emit(projector, sequence, ...projector.projectOutput(result))
-  emit(projector, sequence, {
-    type: 'RUN_FINISHED',
-    threadId,
-    runId,
-    ...resultField(result),
-    outcome: { type: 'success' },
-  })
-}
-
-const settleFailed = (projector: Projector, sequence: number, result: ProjectionOutput): void => {
-  const failure = failureFields(result)
-  emit(projector, sequence, {
-    type: 'RUN_ERROR',
-    message: failure.message,
-    ...codeField(failure.code),
-    rawEvent: { retryable: failure.retryable },
-  })
-}
-
 const stopErrorEvent = (stop: DurableAgUiStopProjection): AgUiSchema.Event => ({
   type: 'RUN_ERROR',
   message: stop.message,
@@ -782,6 +759,43 @@ const stopProjectionFor = (
 ): DurableAgUiStopProjection | undefined =>
   hostStop === undefined ? undefined : projectStopOfHostStop(projector.projectStop, hostStop)
 
+const settleCompleted = (
+  projector: Projector,
+  threadId: ThreadId,
+  sequence: number,
+  runId: RunId,
+  result: ProjectionOutput,
+): void => {
+  if (result !== undefined) emit(projector, sequence, ...projector.projectOutput(result))
+  emit(projector, sequence, {
+    type: 'RUN_FINISHED',
+    threadId,
+    runId,
+    ...resultField(result),
+    outcome: { type: 'success' },
+  })
+}
+
+const settleFailed = (
+  projector: Projector,
+  sequence: number,
+  result: ProjectionOutput,
+  hostFailure: Schema.Json | undefined,
+): void => {
+  const stop = stopProjectionFor(projector, hostFailure)
+  if (stop !== undefined) {
+    emit(projector, sequence, stopErrorEvent(stop))
+    return
+  }
+  const failure = failureFields(result)
+  emit(projector, sequence, {
+    type: 'RUN_ERROR',
+    message: failure.message,
+    ...codeField(failure.code),
+    rawEvent: { retryable: failure.retryable },
+  })
+}
+
 const settleStopped = (
   projector: Projector,
   threadId: ThreadId,
@@ -797,6 +811,11 @@ const settleStopped = (
   emit(projector, sequence, { type: 'RUN_FINISHED', threadId, runId, outcome: { type: 'cancelled' } })
 }
 
+interface HostValues {
+  readonly hostStop: Schema.Json | undefined
+  readonly hostFailure: Schema.Json | undefined
+}
+
 const settleRun = (
   projector: Projector,
   threadId: ThreadId,
@@ -804,7 +823,7 @@ const settleRun = (
   runId: RunId,
   outcome: SettlementOutcome,
   result: ProjectionOutput,
-  hostStop: Schema.Json | undefined,
+  host: HostValues,
 ): void => {
   const run = runOf(projector, runId)
   markStarted(projector, sequence, runId, run)
@@ -812,8 +831,8 @@ const settleRun = (
   drainUnappliedSteering(projector, run, sequence, runId)
   Match.value(outcome).pipe(
     Match.when('completed', () => settleCompleted(projector, threadId, sequence, runId, result)),
-    Match.when('failed', () => settleFailed(projector, sequence, result)),
-    Match.orElse(() => settleStopped(projector, threadId, sequence, runId, hostStop)),
+    Match.when('failed', () => settleFailed(projector, sequence, result, host.hostFailure)),
+    Match.orElse(() => settleStopped(projector, threadId, sequence, runId, host.hostStop)),
   )
   projector.terminatedRuns.add(runId)
   run.terminated = true
@@ -826,10 +845,10 @@ const settleIfLive = (
   runId: RunId,
   outcome: SettlementOutcome,
   result: ProjectionOutput,
-  hostStop: Schema.Json | undefined,
+  host: HostValues,
 ): void => {
   if (projector.terminatedRuns.has(runId)) return
-  settleRun(projector, threadId, sequence, runId, outcome, result, hostStop)
+  settleRun(projector, threadId, sequence, runId, outcome, result, host)
 }
 
 const onSubmissionSettled = (
@@ -839,9 +858,9 @@ const onSubmissionSettled = (
   outcome: SettlementOutcome,
   runId: RunId | undefined,
   result: ProjectionOutput,
-  hostStop: Schema.Json | undefined,
+  host: HostValues,
 ): void => {
-  if (runId !== undefined) settleIfLive(projector, threadId, sequence, runId, outcome, result, hostStop)
+  if (runId !== undefined) settleIfLive(projector, threadId, sequence, runId, outcome, result, host)
 }
 
 const onRunCompleted = (
@@ -951,7 +970,7 @@ const processRecord = (projector: Projector, envelope: CanonicalRecordEnvelope):
           value.outcome,
           value.runId,
           value.result,
-          value.hostStop,
+          { hostStop: value.hostStop, hostFailure: value.hostFailure },
         ),
     }),
     Match.orElse(() => undefined),
