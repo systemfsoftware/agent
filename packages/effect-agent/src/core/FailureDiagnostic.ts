@@ -1,3 +1,4 @@
+import * as AiError from 'effect/ai/AiError'
 import * as EffectCause from 'effect/Cause'
 import * as Exit from 'effect/Exit'
 import * as Predicate from 'effect/Predicate'
@@ -370,11 +371,14 @@ export const Cause = Schema.Cause(Value, Value).pipe(
 export const Failure = Schema.Struct({
   errorTag: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
   message: Text,
+  retryable: Schema.optionalKey(Schema.Boolean),
   diagnostic: Schema.optionalKey(Diagnostic),
   context: Schema.optionalKey(Context),
 }).pipe(strictSchema)
 
 export type Failure = typeof Failure.Type
+
+export const retryableOf = (error: unknown): boolean => AiError.isAiError(error) ? error.isRetryable : false
 
 /**
  * Attach an original cause for trusted in-process inspection without enumerable JSON.
