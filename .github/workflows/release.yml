@@ -18,7 +18,7 @@ permissions:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    uses: systemfsoftware/pnpm-release-management/.github/workflows/release.yml@abe10f41717a22515791721d85c7a88015ab9761
+    uses: systemfsoftware/pnpm-release-management/.github/workflows/release.yml@4d280003c831171c11054e7aa15a77e99ed2e05c
     with:
       # The release PR changes only version surfaces, so its own tree is proved by the merge-queue draft's full CI.
       # `release-checks.yml` reuses main's verdict for the base commit and lints the squash message instead of
