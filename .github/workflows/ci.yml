@@ -59,7 +59,7 @@ jobs:
   changeset:
     name: change intent
     if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
-    uses: systemfsoftware/pnpm-release-management/.github/workflows/changeset-check.yml@abe10f41717a22515791721d85c7a88015ab9761
+    uses: systemfsoftware/pnpm-release-management/.github/workflows/changeset-check.yml@4d280003c831171c11054e7aa15a77e99ed2e05c
     permissions:
       contents: read
       pull-requests: read
