@@ -161,6 +161,10 @@ export const validateJoinedSettlement = Effect.fnUntraced(function*(
     outcome: host.outcome,
     runId: runIdForSubmission(host.submissionId),
     ...(host.outcome === 'failed' ? { result: host.result } : {}),
+    ...(host.outcome === 'stopped' ? { hostStop: host.hostStop } : {}),
+    ...(host.outcome === 'failed' && host.hostFailure !== undefined
+      ? { hostFailure: host.hostFailure }
+      : {}),
   })
 
   if (!Schema.toEquivalence(SubmissionSettled)(settlement, expected)) {
