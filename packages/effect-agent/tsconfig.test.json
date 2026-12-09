@@ -8,7 +8,8 @@
     "outDir": "node_modules/.cache/tsc/test"
   },
   "include": [
-    "test"
+    "test",
+    "tests"
   ],
   "references": [
     {

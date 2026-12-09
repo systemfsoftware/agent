@@ -566,6 +566,7 @@ interface RunContext {
   readonly childUsage: Map<RunId, Effect.Effect<RunUsageReport>>
   readonly liveChildren: Set<RunId>
   consecutiveToolFailures: number
+  consecutiveMissingCompletions: number
   consecutiveBoundaryRefusals: number
   inputTokens: number
   outputTokens: number
@@ -7000,11 +7001,20 @@ const makeTurn = <
             )
           }
           if (agent.definition.completion !== undefined && trace.toolCalls.size === 0) {
-            return failExecution(
-              ModelProtocolError.make({
-                message: `Model stopped without required completion Tool ${agent.definition.completion.tool}`,
-              }),
-            )
+            const missing = policy.missingCompletion
+            context.consecutiveMissingCompletions += 1
+            if (missing === undefined || context.consecutiveMissingCompletions > missing.limit) {
+              return failExecution(
+                ModelProtocolError.make({
+                  message: missing === undefined
+                    ? `Model stopped without required completion Tool ${agent.definition.completion.tool}`
+                    : `Model stopped without required completion Tool ${agent.definition.completion.tool} on ${context.consecutiveMissingCompletions} Turns in a row`,
+                }),
+              )
+            }
+            context.pendingFollowUps.unshift(Prompt.make([{ role: 'user', content: missing.reminder }]))
+          } else if (trace.toolCalls.size > 0) {
+            context.consecutiveMissingCompletions = 0
           }
 
           const stagedResponse = Effect.gen(function*() {
@@ -8855,6 +8865,7 @@ function executeWithCompletion<
             ),
             liveChildren: new Set(),
             consecutiveToolFailures: resumeUsage?.consecutiveToolFailures ?? 0,
+            consecutiveMissingCompletions: 0,
             consecutiveBoundaryRefusals: resumeUsage?.consecutiveBoundaryRefusals ?? 0,
             inputTokens: resumeUsage?.inputTokens ?? 0,
             outputTokens: resumeUsage?.outputTokens ?? 0,

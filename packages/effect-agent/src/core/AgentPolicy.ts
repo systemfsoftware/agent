@@ -69,6 +69,18 @@ const FinitePositiveDuration = Schema.Duration.pipe(
  */
 const OnExhaustion = Schema.Literals(['final-answer', 'fail'])
 
+/**
+ * What a Run does when a model Turn declares no Tool Call while the Definition requires a
+ * completion Tool. Absent, the Run fails at once. Present, the Turn commits like any other
+ * (its text stays in history), `reminder` is appended as the next input, and the Run
+ * continues; after `limit` reminders, the next plain-text Turn fails the Run. A Turn with any Tool
+ * Call resets the count. Neither the reminder nor the count is otherwise shown to the model.
+ */
+export class MissingCompletionPolicy extends Schema.Class<MissingCompletionPolicy>('MissingCompletionPolicy')({
+  reminder: Schema.NonEmptyString,
+  limit: PositiveInt,
+}) {}
+
 const AgentPolicyFields = Schema.Struct({
   /** Null in declarations/JSON disables this ceiling; resolved policies use Infinity. */
   maxTurns: CountLimit,
@@ -100,6 +112,8 @@ const AgentPolicyFields = Schema.Struct({
    */
   modelRetries: Schema.optionalKey(NonNegativeInt),
   compaction: CompactionPolicy,
+  /** Reminder and bound for Turns that skip the required completion Tool; absent fails at once. */
+  missingCompletion: Schema.optionalKey(MissingCompletionPolicy),
 }).check(
   Schema.makeFilter((policy) =>
     policy.tokenBudget !== undefined && policy.completionReserveTokens > policy.tokenBudget

@@ -978,12 +978,21 @@ importers:
       '@effect/ai-openai':
         specifier: 'catalog:'
         version: 4.1.5(effect@4.1.5)
+      '@effect/ai-openai-compat':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)
       '@effect/platform-node':
         specifier: 4.1.5
         version: 4.1.5(effect@4.1.5)(redis@6.3.1)
       '@effect/vitest':
         specifier: 4.1.5
         version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      '@systemfsoftware/effect-gherkin-spec':
+        specifier: 'catalog:'
+        version: 8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      '@systemfsoftware/vitest':
+        specifier: 'catalog:'
+        version: 4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
         specifier: 4.1.5
         version: 4.1.5
@@ -13102,6 +13111,13 @@ snapshots:
       '@cloudflare/workers-types': 5.20261026.1
       '@effect/sql-pg': 4.1.5(effect@4.1.5)
 
+  '@systemfsoftware/effect-gherkin-spec@8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+    dependencies:
+      '@systemfsoftware/effect-spec-runtime': 1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      '@systemfsoftware/vitest': 4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      effect: 4.1.5
+      vitest: 5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+
   '@systemfsoftware/effect-gherkin-spec@8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
       '@systemfsoftware/effect-spec-runtime': 1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
@@ -13136,6 +13152,13 @@ snapshots:
   '@systemfsoftware/effect-sim-kernel@2.1.1(effect@4.1.5)':
     dependencies:
       effect: 4.1.5
+
+  '@systemfsoftware/effect-spec-runtime@1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+    dependencies:
+      '@systemfsoftware/effect-sim-kernel': 2.1.1(effect@4.1.5)
+      '@systemfsoftware/vitest': 4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      effect: 4.1.5
+      vitest: 5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
 
   '@systemfsoftware/effect-spec-runtime@1.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
@@ -13235,6 +13258,16 @@ snapshots:
       effect: 4.1.5
       oxc-parser: 0.159.0
       typescript: 7.0.2
+
+  '@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+    dependencies:
+      '@effect/platform-node': 4.1.5(effect@4.1.5)(redis@6.3.1)
+      effect: 4.1.5
+      vitest: 5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - bufferutil
+      - redis
+      - utf-8-validate
 
   '@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.1.2(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
