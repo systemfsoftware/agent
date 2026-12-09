@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.10.1
+
+A Submission that joined a host Run now carries the host settlement's `hostStop` or `hostFailure`, so its canonical settlement keeps the host's own stop or failure instead of dropping the cause.
+
 ## 0.10.0
 
 `DurableAgUiOptions` and `DurableAgUiStreamOptions` take `facts: true`, which adds three AG-UI `CUSTOM` events so a host can read a whole thread from the projection alone:
