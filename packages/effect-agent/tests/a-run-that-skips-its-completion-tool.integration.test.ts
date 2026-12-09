@@ -1,0 +1,256 @@
+import * as OpenAiClient from '@effect/ai-openai-compat/OpenAiClient'
+import * as OpenAiLanguageModel from '@effect/ai-openai-compat/OpenAiLanguageModel'
+import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
+import * as Agent from '@systemfsoftware/agent/agent'
+import { MissingCompletionPolicy } from '@systemfsoftware/agent/agent-policy'
+import * as AgentRuntime from '@systemfsoftware/agent/agent-runtime'
+import { IdGenerator } from '@systemfsoftware/agent/id-generator'
+import { RunId, ThreadId, TurnId } from '@systemfsoftware/agent/identifiers'
+import { RunContextPreparationPassthrough } from '@systemfsoftware/agent/run-options'
+import { ThreadHistory } from '@systemfsoftware/agent/thread-history'
+import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
+import * as Model from 'effect/ai/Model'
+import * as Tool from 'effect/ai/Tool'
+import * as Toolkit from 'effect/ai/Toolkit'
+import * as Cause from 'effect/Cause'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as FetchHttpClient from 'effect/http/FetchHttpClient'
+import * as HttpServer from 'effect/http/HttpServer'
+import * as HttpServerRequest from 'effect/http/HttpServerRequest'
+import * as HttpServerResponse from 'effect/http/HttpServerResponse'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import type { ChatRequest, Chunk, Content, Delta } from './__fixtures__/stand-in-provider.schema'
+import { ChatRequestText, ChunkText } from './__fixtures__/stand-in-provider.schema'
+
+let threadSequence = 0
+
+const tools = Toolkit.make(
+  Tool.make('search', {
+    parameters: Schema.Struct({ query: Schema.String }),
+    success: Schema.String,
+  }),
+  Tool.make('complete', {
+    parameters: Schema.Struct({ answer: Schema.String }),
+    success: Schema.String,
+  }),
+)
+
+const handlers = tools.toLayer({
+  search: ({ query }) => Effect.succeed(query),
+  complete: ({ answer }) => Effect.succeed(answer),
+})
+
+const reminder = 'Plain text ends nothing here. Call a Tool to continue, or complete to finish.'
+
+const remindOnce = MissingCompletionPolicy.make({ reminder, limit: 1 })
+
+const definition = (missingCompletion: MissingCompletionPolicy | undefined) =>
+  Agent.make('missing-completion', {
+    input: Schema.String,
+    output: Schema.String,
+    instructions: 'Finish by calling complete.',
+    toolkit: tools,
+    completion: { tool: 'complete', project: ({ result }) => result },
+    policy: {
+      maxTurns: 8,
+      maxToolCalls: 8,
+      maxDuration: '30 seconds',
+      toolConcurrency: 1,
+      ...(missingCompletion === undefined ? {} : { missingCompletion }),
+    },
+  })
+
+type Reply = ReadonlyArray<typeof Chunk.Type>
+
+const chunk = (id: string, delta: typeof Delta.Type): typeof Chunk.Type => ({
+  id,
+  object: 'chat.completion.chunk',
+  created: 0,
+  model: 'stand-in',
+  choices: [{ index: 0, delta, finish_reason: null }],
+})
+
+const finished = (id: string, reason: 'stop' | 'tool_calls'): typeof Chunk.Type => ({
+  id,
+  object: 'chat.completion.chunk',
+  created: 0,
+  model: 'stand-in',
+  choices: [{ index: 0, delta: {}, finish_reason: reason }],
+  usage: { prompt_tokens: 10, completion_tokens: 5 },
+})
+
+const prose = (id: string, text: string): Reply => [
+  chunk(id, { role: 'assistant', content: text }),
+  finished(id, 'stop'),
+]
+
+const toolTurn = (id: string, name: string, args: string): Reply => [
+  chunk(id, {
+    role: 'assistant',
+    tool_calls: [{ index: 0, id: `${id}-call`, type: 'function', function: { name, arguments: args } }],
+  }),
+  finished(id, 'tool_calls'),
+]
+
+const complete = toolTurn('final', 'complete', '{"answer":"done"}')
+
+const textOf = (content: typeof Content.Type | undefined): ReadonlyArray<string> =>
+  content === undefined || content === null
+    ? []
+    : typeof content === 'string'
+    ? [content]
+    : content.flatMap((part) => (part.text === undefined ? [] : [part.text]))
+
+const seenBy = (request: typeof ChatRequest.Type) => ({
+  narration: request.messages.flatMap((message) => (message.role === 'assistant' ? textOf(message.content) : [])),
+  lastUserText: request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : [])).at(-1)
+    ?? '',
+})
+
+const encodeChunk = Schema.encodeEffect(ChunkText)
+const decodeRequest = Schema.decodeEffect(ChatRequestText)
+
+const standInPeer = Effect.fnUntraced(function*(replies: ReadonlyArray<Reply>) {
+  const received: Array<typeof ChatRequest.Type> = []
+  yield* HttpServer.serveEffect(
+    Effect.gen(function*() {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      const asked = yield* Effect.flatMap(request.text, decodeRequest)
+      received.push(asked)
+      const reply = replies[Math.min(received.length, replies.length) - 1] ?? []
+      const events = yield* Effect.forEach(reply, (each) => encodeChunk(each))
+      return HttpServerResponse.text(`${events.map((data) => `data: ${data}\n\n`).join('')}data: [DONE]\n\n`, {
+        contentType: 'text/event-stream',
+      })
+    }).pipe(Effect.orDie),
+  )
+  return received
+})
+
+const walked = Effect.fnUntraced(
+  function*(missingCompletion: MissingCompletionPolicy | undefined, replies: ReadonlyArray<Reply>) {
+    const received = yield* standInPeer(replies)
+    const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
+    const model = Model.make(
+      'openai-compat',
+      'stand-in',
+      OpenAiLanguageModel.layer({ model: 'stand-in' }).pipe(
+        Layer.provide(OpenAiClient.layer({ apiUrl: `${origin.replace('0.0.0.0', '127.0.0.1')}/v1` })),
+        Layer.provide(FetchHttpClient.layer),
+      ),
+    )
+    const exit = yield* AgentRuntime.run(Agent.withModel(definition(missingCompletion), model), 'go').pipe(
+      Effect.provide([handlers, RunContextPreparationPassthrough, ThreadHistory.layer]),
+      Effect.exit,
+    )
+    return {
+      output: Exit.isSuccess(exit) ? Option.some(exit.value.output) : Option.none(),
+      failure: Exit.isFailure(exit)
+        ? Option.map(Cause.findErrorOption(exit.cause), (error) => error.message)
+        : Option.none(),
+      calls: received.map(seenBy),
+    }
+  },
+  Effect.scoped,
+  Effect.provide(NodeHttpServer.layerTest),
+  Effect.orDie,
+)
+
+const identifiers = Layer.succeed(IdGenerator, {
+  nextThreadId: Effect.sync(() => ThreadId.make(`missing-completion-thread-${++threadSequence}`)),
+  nextRunId: Effect.succeed(RunId.make('missing-completion-run')),
+  nextTurnId: Effect.succeed(TurnId.make('missing-completion-turn')),
+})
+
+const Feature = makeFeature({ it })
+
+Feature('A Run whose model answers in plain text while a completion Tool is required')
+  .live('each scenario drives the OpenAI-compatible client against a local stand-in provider')
+  .withLayer(identifiers)
+  .body(({ scenario }) => {
+    scenario(
+      'With no reminder policy, the first plain-text Turn fails the Run',
+      Gherkin.Do.pipe(
+        Given('an agent that declares no reminder policy')('policy', () => Effect.undefined),
+        When('the provider narrates instead of calling a Tool')('run', ({ policy }) =>
+          walked(policy, [prose('narration', 'I will save it now.'), complete])),
+        Then('the provider was asked once and the Run fails, naming the completion Tool')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.none(),
+            failure: Option.some('Model stopped without required completion Tool complete'),
+            calls: [{ narration: [], lastUserText: '"go"' }],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'With a reminder policy, the narration stays in history and the reminder lets the Run complete',
+      Gherkin.Do.pipe(
+        Given('an agent that reminds the model once')('policy', () => Effect.succeed(remindOnce)),
+        When('the provider narrates once, then calls the completion Tool')('run', ({ policy }) =>
+          walked(policy, [prose('narration', 'I will save it now.'), complete])),
+        Then('the second request carried the narration and then the reminder, and the Run completes')((
+          scope,
+          expect,
+        ) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [
+              { narration: [], lastUserText: '"go"' },
+              { narration: ['I will save it now.'], lastUserText: reminder },
+            ],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'More plain-text Turns in a row than the limit fail the Run',
+      Gherkin.Do.pipe(
+        Given('an agent that reminds the model once')('policy', () => Effect.succeed(remindOnce)),
+        When('the provider narrates twice in a row')('run', ({ policy }) =>
+          walked(policy, [prose('first', 'Thinking.'), prose('second', 'Still thinking.'), complete])),
+        Then('the Run fails after the second narration, counting the Turns in a row')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.none(),
+            failure: Option.some('Model stopped without required completion Tool complete on 2 Turns in a row'),
+            calls: [
+              { narration: [], lastUserText: '"go"' },
+              { narration: ['Thinking.'], lastUserText: reminder },
+            ],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A Tool Call between two plain-text Turns resets the count',
+      Gherkin.Do.pipe(
+        Given('an agent that reminds the model once')('policy', () => Effect.succeed(remindOnce)),
+        When('the provider narrates, searches, narrates again, then completes')('run', ({ policy }) =>
+          walked(policy, [
+            prose('first', 'Thinking.'),
+            toolTurn('look', 'search', '{"query":"kit"}'),
+            prose('second', 'Now I know.'),
+            complete,
+          ])),
+        Then('the Run completes after four requests')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [
+              { narration: [], lastUserText: '"go"' },
+              { narration: ['Thinking.'], lastUserText: reminder },
+              { narration: ['Thinking.'], lastUserText: reminder },
+              { narration: ['Thinking.', 'Now I know.'], lastUserText: reminder },
+            ],
+          })
+        ),
+      ),
+    )
+  })
