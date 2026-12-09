@@ -64,6 +64,21 @@ const definition = (missingCompletion: MissingCompletionPolicy | undefined) =>
     },
   })
 
+const completionLessDefinition = (missingCompletion: MissingCompletionPolicy) =>
+  Agent.make('missing-completion', {
+    input: Schema.String,
+    output: Schema.String,
+    instructions: 'Answer plainly.',
+    toolkit: tools,
+    policy: {
+      maxTurns: 8,
+      maxToolCalls: 8,
+      maxDuration: '30 seconds',
+      toolConcurrency: 1,
+      missingCompletion,
+    },
+  })
+
 type Reply = ReadonlyArray<typeof Chunk.Type>
 
 const chunk = (id: string, delta: typeof Delta.Type): typeof Chunk.Type => ({
@@ -138,6 +153,7 @@ interface WalkOptions {
   readonly resume?: { readonly history: Prompt.Prompt; readonly committedTurns: number }
   readonly followUp?: string
   readonly inspectReminder?: boolean
+  readonly completionRequired?: boolean
 }
 
 const walked = Effect.fnUntraced(
@@ -159,7 +175,10 @@ const walked = Effect.fnUntraced(
     let followUpDrained = false
     const followUp = walkOptions?.followUp
     const resume = walkOptions?.resume
-    const exit = yield* AgentRuntime.run(Agent.withModel(definition(missingCompletion), model), 'go', {
+    const selected = walkOptions?.completionRequired === false
+      ? completionLessDefinition(missingCompletion ?? remindOnce)
+      : definition(missingCompletion)
+    const exit = yield* AgentRuntime.runUnknown(Agent.withModel(selected, model), 'go', {
       ...(resume === undefined ? {} : {
         history: resume.history,
         resumeUsage: {
@@ -193,7 +212,10 @@ const walked = Effect.fnUntraced(
     return {
       output: Exit.isSuccess(exit) ? Option.some(exit.value.output) : Option.none(),
       failure: Exit.isFailure(exit)
-        ? Option.map(Cause.findErrorOption(exit.cause), (error) => error.message)
+        ? Option.map(
+          Cause.findErrorOption(exit.cause),
+          (error) => error instanceof Error ? error.message : Cause.pretty(Cause.fail(error)),
+        )
         : Option.none(),
       calls: received.map((request) => seenBy(request, walkOptions?.inspectReminder === true)),
     }
@@ -404,6 +426,34 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
             output: Option.some('done'),
             failure: Option.none(),
             calls: [{ narration: ['Thinking.'], lastUserText: 'new follow-up' }],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A completion-less agent does not restore a missing-completion reminder',
+      Gherkin.Do.pipe(
+        Given('a completion-less definition resumed after plain text')(
+          'run',
+          () =>
+            walked(remindOnce, [prose('final', '"done"')], {
+              completionRequired: false,
+              inspectReminder: true,
+              resume: {
+                committedTurns: 1,
+                history: Prompt.make([
+                  { role: 'user', content: 'go' },
+                  { role: 'assistant', content: 'Thinking.' },
+                ]),
+              },
+            }),
+        ),
+        Then('the response completes without a policy reminder')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [{ narration: ['Thinking.'], lastUserText: '"go"', reminders: 0 }],
           })
         ),
       ),

@@ -8855,7 +8855,7 @@ function executeWithCompletion<
             : restoredMissingCompletion(
               options.history ?? Prompt.empty,
               resumeUsage.committedTurns,
-              agent.definition.policy.missingCompletion,
+              agent.definition.completion === undefined ? undefined : agent.definition.policy.missingCompletion,
             )
 
           const context: RunContext = {
