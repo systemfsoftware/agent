@@ -2,12 +2,11 @@
 title: "fix(agent): a joined settlement carries the host's stop and failure"
 status: active
 date: 2026-12-09
-issue: YOU-2326
 ---
 
 # A joined settlement carries the host's stop and failure
 
-One-unit bounded-defect plan (EXEC-19): cause proven by a code read, one package, no contract change.
+One-unit bounded-defect plan: cause proven by a code read, one package, no contract change.
 
 ## Evidence
 
@@ -16,7 +15,7 @@ One-unit bounded-defect plan (EXEC-19): cause proven by a code read, one package
 `settleRun` (same file, ~3734 and ~3750) already copies `hostStop` for a `stopped` outcome and
 `hostFailure` for a `failed` outcome. Consumers (`DurableAgUi.ts` `settleStopped`, ~875) read
 `hostStop` to emit `RUN_ERROR` with the stop's code; a joined record without it renders as a
-person's cancellation ("Stopped."). Found by younna-ai YOU-2325 (#6479), filed as YOU-2326.
+person's cancellation ("Stopped.").
 
 ## Package and surface
 
