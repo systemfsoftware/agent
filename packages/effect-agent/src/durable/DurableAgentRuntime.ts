@@ -3643,6 +3643,10 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
         outcome,
         runId: runIdForSubmission(hostSubmissionId),
         ...(hostSettlement.outcome === 'failed' ? { result: hostSettlement.result } : {}),
+        ...(hostSettlement.outcome === 'stopped' ? { hostStop: hostSettlement.hostStop } : {}),
+        ...(hostSettlement.outcome === 'failed' && hostSettlement.hostFailure !== undefined
+          ? { hostFailure: hostSettlement.hostFailure }
+          : {}),
       }),
     ).pipe(Effect.orDie)
 
