@@ -10,6 +10,7 @@ import { RunContextPreparationPassthrough } from '@systemfsoftware/agent/run-opt
 import { ThreadHistory } from '@systemfsoftware/agent/thread-history'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import * as Model from 'effect/ai/Model'
+import * as Prompt from 'effect/ai/Prompt'
 import * as Tool from 'effect/ai/Tool'
 import * as Toolkit from 'effect/ai/Toolkit'
 import * as Cause from 'effect/Cause'
@@ -131,8 +132,17 @@ const standInPeer = Effect.fnUntraced(function*(replies: ReadonlyArray<Reply>) {
   return received
 })
 
+interface WalkOptions {
+  readonly resume?: { readonly history: Prompt.Prompt; readonly committedTurns: number }
+  readonly followUp?: string
+}
+
 const walked = Effect.fnUntraced(
-  function*(missingCompletion: MissingCompletionPolicy | undefined, replies: ReadonlyArray<Reply>) {
+  function*(
+    missingCompletion: MissingCompletionPolicy | undefined,
+    replies: ReadonlyArray<Reply>,
+    walkOptions?: WalkOptions,
+  ) {
     const received = yield* standInPeer(replies)
     const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
     const model = Model.make(
@@ -143,7 +153,37 @@ const walked = Effect.fnUntraced(
         Layer.provide(FetchHttpClient.layer),
       ),
     )
-    const exit = yield* AgentRuntime.run(Agent.withModel(definition(missingCompletion), model), 'go').pipe(
+    let followUpDrained = false
+    const followUp = walkOptions?.followUp
+    const resume = walkOptions?.resume
+    const exit = yield* AgentRuntime.run(Agent.withModel(definition(missingCompletion), model), 'go', {
+      ...(resume === undefined ? {} : {
+        history: resume.history,
+        resumeUsage: {
+          modelCalls: resume.committedTurns,
+          committedTurns: resume.committedTurns,
+          toolCalls: 0,
+          inputTokens: 10 * resume.committedTurns,
+          outputTokens: 5 * resume.committedTurns,
+          lastInputTokens: 10,
+          lastOutputTokens: 5,
+          costMicrousd: 0,
+          programmaticToolCalls: 0,
+          consecutiveToolFailures: 0,
+          finalizationUsed: false,
+        },
+      }),
+      ...(followUp === undefined ? {} : {
+        input: {
+          drain: () =>
+            Effect.sync(() => {
+              if (followUpDrained) return []
+              followUpDrained = true
+              return [{ kind: 'follow-up' as const, input: followUp }]
+            }),
+        },
+      }),
+    }).pipe(
       Effect.provide([handlers, RunContextPreparationPassthrough, ThreadHistory.layer]),
       Effect.exit,
     )
@@ -255,6 +295,58 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
               { narration: ['Thinking.'], lastUserText: reminder },
               { narration: ['Thinking.'], lastUserText: reminder },
               { narration: ['Thinking.', 'Now I know.'], lastUserText: reminder },
+            ],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A resumed Run keeps the spent reminder budget and pending reminder',
+      Gherkin.Do.pipe(
+        Given('a Run that has already used its only reminder')(
+          'run',
+          () =>
+            walked(remindOnce, [prose('resumed', 'Still thinking.'), complete], {
+              resume: {
+                committedTurns: 1,
+                history: Prompt.make([
+                  { role: 'user', content: 'go' },
+                  { role: 'assistant', content: 'Thinking.' },
+                ]),
+              },
+            }),
+        ),
+        Then('the restored reminder is sent and the next plain-text Turn fails')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.none(),
+            failure: Option.some('Model stopped without required completion Tool complete on 2 Turns in a row'),
+            calls: [{ narration: ['Thinking.'], lastUserText: reminder }],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A follow-up already queued when the model narrates stays ahead of the reminder',
+      Gherkin.Do.pipe(
+        Given('an agent with two reminders and an already queued follow-up')(
+          'run',
+          () =>
+            walked(MissingCompletionPolicy.make({ reminder, limit: 2 }), [
+              prose('first', 'Thinking.'),
+              prose('second', 'Still thinking.'),
+              complete,
+            ], { followUp: 'already queued' }),
+        ),
+        Then('the follow-up is the next input and the reminder follows it')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [
+              { narration: [], lastUserText: '"go"' },
+              { narration: ['Thinking.'], lastUserText: 'already queued' },
+              { narration: ['Thinking.', 'Still thinking.'], lastUserText: reminder },
             ],
           })
         ),

@@ -60,7 +60,7 @@ import {
   ContextOverflowError,
   ModelProtocolError,
 } from '../../core/AgentError'
-import { AgentPolicy } from '../../core/AgentPolicy'
+import { AgentPolicy, type MissingCompletionPolicy } from '../../core/AgentPolicy'
 import { Emitter, Update, UpdateError } from '../../core/AgentUpdates'
 import * as FailureDiagnostic from '../../core/FailureDiagnostic'
 import {
@@ -3182,6 +3182,35 @@ const takeFollowUps = (
   }
 
   return context.pendingFollowUps.splice(0, context.pendingFollowUps.length)
+}
+
+const declaresToolCall = (message: Prompt.Message): boolean =>
+  message.role === 'assistant' && typeof message.content !== 'string' &&
+  message.content.some((part) => part.type === 'tool-call')
+
+const restoredMissingCompletion = (
+  history: Prompt.Prompt,
+  committedTurns: number,
+  missing: MissingCompletionPolicy | undefined,
+): { readonly count: number; readonly followUps: ReadonlyArray<Prompt.RawInput> } => {
+  if (missing === undefined) return { count: 0, followUps: [] }
+
+  let responses = 0
+  for (let index = history.content.length - 1; index >= 0; index -= 1) {
+    const message = history.content[index]
+    if (message?.role !== 'assistant') continue
+    if (declaresToolCall(message)) break
+    responses += 1
+  }
+
+  const count = Math.min(responses, committedTurns)
+  const latest = history.content.at(-1)
+  return {
+    count,
+    followUps: count > 0 && latest?.role === 'assistant' && !declaresToolCall(latest)
+      ? [Prompt.make([{ role: 'user', content: missing.reminder }])]
+      : [],
+  }
 }
 
 const appendInputs = <HookError, HookRequirements>(
@@ -7012,7 +7041,7 @@ const makeTurn = <
                 }),
               )
             }
-            context.pendingFollowUps.unshift(Prompt.make([{ role: 'user', content: missing.reminder }]))
+            context.pendingFollowUps.push(Prompt.make([{ role: 'user', content: missing.reminder }]))
           } else if (trace.toolCalls.size > 0) {
             context.consecutiveMissingCompletions = 0
           }
@@ -8821,6 +8850,14 @@ function executeWithCompletion<
                 Effect.mapError(() => UpdateError.make({ reason: 'validation' })),
               )
 
+          const restoredMissing = resumeUsage === undefined
+            ? { count: 0, followUps: [] as ReadonlyArray<Prompt.RawInput> }
+            : restoredMissingCompletion(
+              options.history ?? Prompt.empty,
+              resumeUsage.committedTurns,
+              agent.definition.policy.missingCompletion,
+            )
+
           const context: RunContext = {
             publish,
             progressFailure: yield* Deferred.make<never, ModelProtocolError | AgentPolicyError>(),
@@ -8840,7 +8877,7 @@ function executeWithCompletion<
             runId,
             toolFailureObserver: yield* CurrentToolFailureObserver,
             input: undefined,
-            pendingFollowUps: [],
+            pendingFollowUps: [...restoredMissing.followUps],
             startedAtMillis,
             durationDeadlineMillis,
             durationFailure,
@@ -8865,7 +8902,7 @@ function executeWithCompletion<
             ),
             liveChildren: new Set(),
             consecutiveToolFailures: resumeUsage?.consecutiveToolFailures ?? 0,
-            consecutiveMissingCompletions: 0,
+            consecutiveMissingCompletions: restoredMissing.count,
             consecutiveBoundaryRefusals: resumeUsage?.consecutiveBoundaryRefusals ?? 0,
             inputTokens: resumeUsage?.inputTokens ?? 0,
             outputTokens: resumeUsage?.outputTokens ?? 0,
@@ -9126,7 +9163,10 @@ function executeWithCompletion<
                 }
               } else {
                 const steering = yield* drainInputs(context, options)
-                const initialPrompt = yield* appendDrainedInputs(context, prompt, steering, options)
+                const restored = resumed === undefined && resumeUsage !== undefined && steering.inputs.length === 0
+                  ? { inputs: takeFollowUps(context, options.commandDrainPolicy ?? 'one'), inputIds: [] }
+                  : steering
+                const initialPrompt = yield* appendDrainedInputs(context, prompt, restored, options)
 
                 pending = {
                   prompt: initialPrompt,
