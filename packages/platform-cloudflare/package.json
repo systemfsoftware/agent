@@ -134,7 +134,7 @@
     "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
   },
   "dependencies": {
-    "@cloudflare/codemode": "0.5.6",
+    "@cloudflare/codemode": "0.5.7",
     "@effect/platform-browser": "catalog:",
     "@effect/sql-sqlite-do": "catalog:",
     "@systemfsoftware/agent": "workspace:*",
