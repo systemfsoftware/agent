@@ -106,8 +106,9 @@ const textOf = (content: typeof Content.Type | undefined): ReadonlyArray<string>
 
 const seenBy = (request: typeof ChatRequest.Type) => ({
   narration: request.messages.flatMap((message) => (message.role === 'assistant' ? textOf(message.content) : [])),
-  lastUserText: request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : [])).at(-1)
-    ?? '',
+  lastUserText:
+    request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : [])).at(-1) ??
+      '',
 })
 
 const encodeChunk = Schema.encodeEffect(ChunkText)
@@ -175,8 +176,10 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
       'With no reminder policy, the first plain-text Turn fails the Run',
       Gherkin.Do.pipe(
         Given('an agent that declares no reminder policy')('policy', () => Effect.undefined),
-        When('the provider narrates instead of calling a Tool')('run', ({ policy }) =>
-          walked(policy, [prose('narration', 'I will save it now.'), complete])),
+        When('the provider narrates instead of calling a Tool')(
+          'run',
+          ({ policy }) => walked(policy, [prose('narration', 'I will save it now.'), complete]),
+        ),
         Then('the provider was asked once and the Run fails, naming the completion Tool')((scope, expect) =>
           expect(scope.run).toEqual({
             output: Option.none(),
@@ -191,8 +194,10 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
       'With a reminder policy, the narration stays in history and the reminder lets the Run complete',
       Gherkin.Do.pipe(
         Given('an agent that reminds the model once')('policy', () => Effect.succeed(remindOnce)),
-        When('the provider narrates once, then calls the completion Tool')('run', ({ policy }) =>
-          walked(policy, [prose('narration', 'I will save it now.'), complete])),
+        When('the provider narrates once, then calls the completion Tool')(
+          'run',
+          ({ policy }) => walked(policy, [prose('narration', 'I will save it now.'), complete]),
+        ),
         Then('the second request carried the narration and then the reminder, and the Run completes')((
           scope,
           expect,
@@ -213,8 +218,10 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
       'More plain-text Turns in a row than the limit fail the Run',
       Gherkin.Do.pipe(
         Given('an agent that reminds the model once')('policy', () => Effect.succeed(remindOnce)),
-        When('the provider narrates twice in a row')('run', ({ policy }) =>
-          walked(policy, [prose('first', 'Thinking.'), prose('second', 'Still thinking.'), complete])),
+        When('the provider narrates twice in a row')(
+          'run',
+          ({ policy }) => walked(policy, [prose('first', 'Thinking.'), prose('second', 'Still thinking.'), complete]),
+        ),
         Then('the Run fails after the second narration, counting the Turns in a row')((scope, expect) =>
           expect(scope.run).toEqual({
             output: Option.none(),
