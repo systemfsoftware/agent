@@ -8,11 +8,13 @@ import { SqliteStorageFailpoint } from '@systemfsoftware/agent-storage-sqlite/sq
 import { submissionLedgerLayer } from '@systemfsoftware/agent-storage-sqlite/sqlite-submission-ledger'
 import { storageConfigLayer, threadStoreLayer } from '@systemfsoftware/agent-storage-sqlite/sqlite-thread-store'
 import * as Agent from '@systemfsoftware/agent/agent'
+import { AgentRunHalted, AgentRunStopped } from '@systemfsoftware/agent/agent-error'
 import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
 import {
   DurableAgentRuntime,
   DurableRuntimeConfig,
   type DurableSubmitOptions,
+  RunHostControl,
 } from '@systemfsoftware/agent/durable-agent-runtime'
 import {
   DurableRuntimeFailpointError,
@@ -1019,4 +1021,138 @@ layer(testLayer)('DUR P5 joining/joined queued input (plan §2.5)', (it) => {
         expect(gapPrompt === undefined ? 0 : promptOccurrences(gapPrompt, 'gap question')).toBe(1)
       }),
   )
+})
+
+layer(baseLayer)('joined settlements inherit the host cause', (it) => {
+  it.effect('settles a joined input stopped with the host stop it inherited', () =>
+    Effect.gen(function*() {
+      const entered = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const turns = yield* Ref.make(0)
+      const scripted = yield* makeScriptedModel((call) =>
+        call === 0
+          ? Deferred.succeed(entered, undefined).pipe(
+            Effect.andThen(Deferred.await(release)),
+            Effect.as(finalParts('{"answer":"host answer"}')),
+          )
+          : finalParts('{"answer":"joined answer"}')
+      )
+      const agent = Agent.withModel(joinDefinition, scripted.model)
+      const thread = 'thread-join-host-stop'
+      const hostStop = { code: 'ToolStepStalled', message: 'The tool step stopped responding.' }
+
+      const beforeTurn = () =>
+        Ref.getAndUpdate(turns, (count) => count + 1).pipe(
+          Effect.flatMap((turn) =>
+            turn === 0
+              ? Effect.void
+              : Effect.fail(
+                AgentRunHalted.make({ value: hostStop, message: 'The host stopped the run' }),
+              )
+          ),
+        )
+
+      yield* Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const host = yield* runtime.submit(
+          agent,
+          { question: 'host question' },
+          submitOptions(thread, 'host-stop-host'),
+        )
+
+        const worker = yield* Effect.forkChild(runtime.processThread(agent, host.threadId))
+
+        yield* Deferred.await(entered)
+        const joined = yield* runtime.submit(
+          agent,
+          { question: 'queued question' },
+          submitOptions(thread, 'host-stop-joined'),
+        )
+
+        yield* Deferred.succeed(release, undefined)
+        const settlements = yield* Fiber.join(worker)
+
+        expect(settlements.map((settlement) => settlement.outcome)).toEqual(['stopped'])
+        const hostSettlement = yield* runtime.awaitSettlementRecord(host)
+        const joinedSettlement = yield* runtime.awaitSettlementRecord(joined)
+
+        expect(hostSettlement.outcome).toBe('stopped')
+        expect(joinedSettlement.outcome).toBe('stopped')
+        expect(joinedSettlement.hostStop).toEqual(hostSettlement.hostStop)
+        expect(joinedSettlement.hostStop).toEqual(hostStop)
+      }).pipe(
+        Effect.provide(
+          DurableAgentRuntime.layer.pipe(
+            Layer.provide(runStorageLayer),
+            Layer.provide(Layer.succeed(RunHostControl, { beforeTurn })),
+          ),
+        ),
+      )
+    }))
+
+  it.effect('settles a joined input failed with the host failure it inherited', () =>
+    Effect.gen(function*() {
+      const entered = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const turns = yield* Ref.make(0)
+      const scripted = yield* makeScriptedModel((call) =>
+        call === 0
+          ? Deferred.succeed(entered, undefined).pipe(
+            Effect.andThen(Deferred.await(release)),
+            Effect.as(finalParts('{"answer":"host answer"}')),
+          )
+          : finalParts('{"answer":"joined answer"}')
+      )
+      const agent = Agent.withModel(joinDefinition, scripted.model)
+      const thread = 'thread-join-host-failure'
+      const hostFailure = { code: 'quota' }
+
+      const beforeTurn = () =>
+        Ref.getAndUpdate(turns, (count) => count + 1).pipe(
+          Effect.flatMap((turn) =>
+            turn === 0
+              ? Effect.void
+              : Effect.fail(
+                AgentRunStopped.make({ value: hostFailure, message: 'quota spent' }),
+              )
+          ),
+        )
+
+      yield* Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const host = yield* runtime.submit(
+          agent,
+          { question: 'host question' },
+          submitOptions(thread, 'host-failure-host'),
+        )
+
+        const worker = yield* Effect.forkChild(runtime.processThread(agent, host.threadId))
+
+        yield* Deferred.await(entered)
+        const joined = yield* runtime.submit(
+          agent,
+          { question: 'queued question' },
+          submitOptions(thread, 'host-failure-joined'),
+        )
+
+        yield* Deferred.succeed(release, undefined)
+        const settlements = yield* Fiber.join(worker)
+
+        expect(settlements.map((settlement) => settlement.outcome)).toEqual(['failed'])
+        const hostSettlement = yield* runtime.awaitSettlementRecord(host)
+        const joinedSettlement = yield* runtime.awaitSettlementRecord(joined)
+
+        expect(hostSettlement.outcome).toBe('failed')
+        expect(hostSettlement.hostFailure).toEqual(hostFailure)
+        expect(joinedSettlement.outcome).toBe('failed')
+        expect(joinedSettlement.hostFailure).toEqual(hostFailure)
+      }).pipe(
+        Effect.provide(
+          DurableAgentRuntime.layer.pipe(
+            Layer.provide(runStorageLayer),
+            Layer.provide(Layer.succeed(RunHostControl, { beforeTurn })),
+          ),
+        ),
+      )
+    }))
 })
