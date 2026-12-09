@@ -10,6 +10,7 @@ import { RunContextPreparationPassthrough } from '@systemfsoftware/agent/run-opt
 import { ThreadHistory } from '@systemfsoftware/agent/thread-history'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import * as Model from 'effect/ai/Model'
+import * as Prompt from 'effect/ai/Prompt'
 import * as Tool from 'effect/ai/Tool'
 import * as Toolkit from 'effect/ai/Toolkit'
 import * as Cause from 'effect/Cause'
@@ -63,6 +64,21 @@ const definition = (missingCompletion: MissingCompletionPolicy | undefined) =>
     },
   })
 
+const completionLessDefinition = (missingCompletion: MissingCompletionPolicy) =>
+  Agent.make('missing-completion', {
+    input: Schema.String,
+    output: Schema.String,
+    instructions: 'Answer plainly.',
+    toolkit: tools,
+    policy: {
+      maxTurns: 8,
+      maxToolCalls: 8,
+      maxDuration: '30 seconds',
+      toolConcurrency: 1,
+      missingCompletion,
+    },
+  })
+
 type Reply = ReadonlyArray<typeof Chunk.Type>
 
 const chunk = (id: string, delta: typeof Delta.Type): typeof Chunk.Type => ({
@@ -104,12 +120,14 @@ const textOf = (content: typeof Content.Type | undefined): ReadonlyArray<string>
     ? [content]
     : content.flatMap((part) => (part.text === undefined ? [] : [part.text]))
 
-const seenBy = (request: typeof ChatRequest.Type) => ({
-  narration: request.messages.flatMap((message) => (message.role === 'assistant' ? textOf(message.content) : [])),
-  lastUserText:
-    request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : [])).at(-1) ??
-      '',
-})
+const seenBy = (request: typeof ChatRequest.Type, inspectReminder = false) => {
+  const users = request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : []))
+  return {
+    narration: request.messages.flatMap((message) => (message.role === 'assistant' ? textOf(message.content) : [])),
+    lastUserText: users.at(-1) ?? '',
+    ...(inspectReminder ? { reminders: users.filter((text) => text === reminder).length } : {}),
+  }
+}
 
 const encodeChunk = Schema.encodeEffect(ChunkText)
 const decodeRequest = Schema.decodeEffect(ChatRequestText)
@@ -131,8 +149,19 @@ const standInPeer = Effect.fnUntraced(function*(replies: ReadonlyArray<Reply>) {
   return received
 })
 
+interface WalkOptions {
+  readonly resume?: { readonly history: Prompt.Prompt; readonly committedTurns: number }
+  readonly followUp?: string
+  readonly inspectReminder?: boolean
+  readonly completionRequired?: boolean
+}
+
 const walked = Effect.fnUntraced(
-  function*(missingCompletion: MissingCompletionPolicy | undefined, replies: ReadonlyArray<Reply>) {
+  function*(
+    missingCompletion: MissingCompletionPolicy | undefined,
+    replies: ReadonlyArray<Reply>,
+    walkOptions?: WalkOptions,
+  ) {
     const received = yield* standInPeer(replies)
     const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
     const model = Model.make(
@@ -143,16 +172,52 @@ const walked = Effect.fnUntraced(
         Layer.provide(FetchHttpClient.layer),
       ),
     )
-    const exit = yield* AgentRuntime.run(Agent.withModel(definition(missingCompletion), model), 'go').pipe(
+    let followUpDrained = false
+    const followUp = walkOptions?.followUp
+    const resume = walkOptions?.resume
+    const selected = walkOptions?.completionRequired === false
+      ? completionLessDefinition(missingCompletion ?? remindOnce)
+      : definition(missingCompletion)
+    const exit = yield* AgentRuntime.runUnknown(Agent.withModel(selected, model), 'go', {
+      ...(resume === undefined ? {} : {
+        history: resume.history,
+        resumeUsage: {
+          modelCalls: resume.committedTurns,
+          committedTurns: resume.committedTurns,
+          toolCalls: 0,
+          inputTokens: 10 * resume.committedTurns,
+          outputTokens: 5 * resume.committedTurns,
+          lastInputTokens: 10,
+          lastOutputTokens: 5,
+          costMicrousd: 0,
+          programmaticToolCalls: 0,
+          consecutiveToolFailures: 0,
+          finalizationUsed: false,
+        },
+      }),
+      ...(followUp === undefined ? {} : {
+        input: {
+          drain: () =>
+            Effect.sync(() => {
+              if (followUpDrained) return []
+              followUpDrained = true
+              return [{ kind: 'follow-up' as const, input: followUp }]
+            }),
+        },
+      }),
+    }).pipe(
       Effect.provide([handlers, RunContextPreparationPassthrough, ThreadHistory.layer]),
       Effect.exit,
     )
     return {
       output: Exit.isSuccess(exit) ? Option.some(exit.value.output) : Option.none(),
       failure: Exit.isFailure(exit)
-        ? Option.map(Cause.findErrorOption(exit.cause), (error) => error.message)
+        ? Option.map(
+          Cause.findErrorOption(exit.cause),
+          (error) => error instanceof Error ? error.message : Cause.pretty(Cause.fail(error)),
+        )
         : Option.none(),
-      calls: received.map(seenBy),
+      calls: received.map((request) => seenBy(request, walkOptions?.inspectReminder === true)),
     }
   },
   Effect.scoped,
@@ -256,6 +321,139 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
               { narration: ['Thinking.'], lastUserText: reminder },
               { narration: ['Thinking.', 'Now I know.'], lastUserText: reminder },
             ],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A resumed Run keeps the spent reminder budget and pending reminder',
+      Gherkin.Do.pipe(
+        Given('a Run that has already used its only reminder')(
+          'run',
+          () =>
+            walked(remindOnce, [prose('resumed', 'Still thinking.'), complete], {
+              resume: {
+                committedTurns: 1,
+                history: Prompt.make([
+                  { role: 'user', content: 'go' },
+                  { role: 'assistant', content: 'Thinking.' },
+                ]),
+              },
+            }),
+        ),
+        Then('the restored reminder is sent and the next plain-text Turn fails')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.none(),
+            failure: Option.some('Model stopped without required completion Tool complete on 2 Turns in a row'),
+            calls: [{ narration: ['Thinking.'], lastUserText: reminder }],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A follow-up already queued when the model narrates stays ahead of the reminder',
+      Gherkin.Do.pipe(
+        Given('an agent with two reminders and an already queued follow-up')(
+          'run',
+          () =>
+            walked(MissingCompletionPolicy.make({ reminder, limit: 2 }), [
+              prose('first', 'Thinking.'),
+              prose('second', 'Still thinking.'),
+              complete,
+            ], { followUp: 'already queued' }),
+        ),
+        Then('the follow-up is the next input and the reminder follows it')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [
+              { narration: [], lastUserText: '"go"' },
+              { narration: ['Thinking.'], lastUserText: 'already queued' },
+              { narration: ['Thinking.', 'Still thinking.'], lastUserText: reminder },
+            ],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A resumed Run does not repeat a reminder already committed after the latest response',
+      Gherkin.Do.pipe(
+        Given('a resumed response already followed by its reminder')('run', () =>
+          walked(remindOnce, [complete], {
+            inspectReminder: true,
+            resume: {
+              committedTurns: 1,
+              history: Prompt.make([
+                { role: 'user', content: 'go' },
+                { role: 'assistant', content: 'Thinking.' },
+                { role: 'user', content: reminder },
+              ]),
+            },
+          })),
+        Then('the committed reminder is the input and the completion Tool finishes')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [{ narration: ['Thinking.'], lastUserText: '"go"', reminders: 1 }],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A resumed Run without a restored reminder still drains its queued follow-up',
+      Gherkin.Do.pipe(
+        Given('a resumed response with later input and no pending reminder')(
+          'run',
+          () =>
+            walked(remindOnce, [complete], {
+              followUp: 'new follow-up',
+              resume: {
+                committedTurns: 1,
+                history: Prompt.make([
+                  { role: 'user', content: 'go' },
+                  { role: 'assistant', content: 'Thinking.' },
+                  { role: 'user', content: 'later input' },
+                ]),
+              },
+            }),
+        ),
+        Then('the queued follow-up reaches the first resumed request')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [{ narration: ['Thinking.'], lastUserText: 'new follow-up' }],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A completion-less agent does not restore a missing-completion reminder',
+      Gherkin.Do.pipe(
+        Given('a completion-less definition resumed after plain text')(
+          'run',
+          () =>
+            walked(remindOnce, [prose('final', '"done"')], {
+              completionRequired: false,
+              inspectReminder: true,
+              resume: {
+                committedTurns: 1,
+                history: Prompt.make([
+                  { role: 'user', content: 'go' },
+                  { role: 'assistant', content: 'Thinking.' },
+                ]),
+              },
+            }),
+        ),
+        Then('the response completes without a policy reminder')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [{ narration: ['Thinking.'], lastUserText: '"go"', reminders: 0 }],
           })
         ),
       ),
