@@ -105,12 +105,14 @@ const textOf = (content: typeof Content.Type | undefined): ReadonlyArray<string>
     ? [content]
     : content.flatMap((part) => (part.text === undefined ? [] : [part.text]))
 
-const seenBy = (request: typeof ChatRequest.Type) => ({
-  narration: request.messages.flatMap((message) => (message.role === 'assistant' ? textOf(message.content) : [])),
-  lastUserText:
-    request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : [])).at(-1) ??
-      '',
-})
+const seenBy = (request: typeof ChatRequest.Type, inspectReminder = false) => {
+  const users = request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : []))
+  return {
+    narration: request.messages.flatMap((message) => (message.role === 'assistant' ? textOf(message.content) : [])),
+    lastUserText: users.at(-1) ?? '',
+    ...(inspectReminder ? { reminders: users.filter((text) => text === reminder).length } : {}),
+  }
+}
 
 const encodeChunk = Schema.encodeEffect(ChunkText)
 const decodeRequest = Schema.decodeEffect(ChatRequestText)
@@ -135,6 +137,7 @@ const standInPeer = Effect.fnUntraced(function*(replies: ReadonlyArray<Reply>) {
 interface WalkOptions {
   readonly resume?: { readonly history: Prompt.Prompt; readonly committedTurns: number }
   readonly followUp?: string
+  readonly inspectReminder?: boolean
 }
 
 const walked = Effect.fnUntraced(
@@ -192,7 +195,7 @@ const walked = Effect.fnUntraced(
       failure: Exit.isFailure(exit)
         ? Option.map(Cause.findErrorOption(exit.cause), (error) => error.message)
         : Option.none(),
-      calls: received.map(seenBy),
+      calls: received.map((request) => seenBy(request, walkOptions?.inspectReminder === true)),
     }
   },
   Effect.scoped,
@@ -348,6 +351,59 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
               { narration: ['Thinking.'], lastUserText: 'already queued' },
               { narration: ['Thinking.', 'Still thinking.'], lastUserText: reminder },
             ],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A resumed Run does not repeat a reminder already committed after the latest response',
+      Gherkin.Do.pipe(
+        Given('a resumed response already followed by its reminder')('run', () =>
+          walked(remindOnce, [complete], {
+            inspectReminder: true,
+            resume: {
+              committedTurns: 1,
+              history: Prompt.make([
+                { role: 'user', content: 'go' },
+                { role: 'assistant', content: 'Thinking.' },
+                { role: 'user', content: reminder },
+              ]),
+            },
+          })),
+        Then('the committed reminder is the input and the completion Tool finishes')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [{ narration: ['Thinking.'], lastUserText: '"go"', reminders: 1 }],
+          })
+        ),
+      ),
+    )
+
+    scenario(
+      'A resumed Run without a restored reminder still drains its queued follow-up',
+      Gherkin.Do.pipe(
+        Given('a resumed response with later input and no pending reminder')(
+          'run',
+          () =>
+            walked(remindOnce, [complete], {
+              followUp: 'new follow-up',
+              resume: {
+                committedTurns: 1,
+                history: Prompt.make([
+                  { role: 'user', content: 'go' },
+                  { role: 'assistant', content: 'Thinking.' },
+                  { role: 'user', content: 'later input' },
+                ]),
+              },
+            }),
+        ),
+        Then('the queued follow-up reaches the first resumed request')((scope, expect) =>
+          expect(scope.run).toEqual({
+            output: Option.some('done'),
+            failure: Option.none(),
+            calls: [{ narration: ['Thinking.'], lastUserText: 'new follow-up' }],
           })
         ),
       ),
