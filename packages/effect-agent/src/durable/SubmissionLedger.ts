@@ -145,6 +145,14 @@ export const RunModelSelection = Schema.Struct({
 
 export type RunModelSelection = typeof RunModelSelection.Type
 
+/** Finite per-Run accepted-update limits; `RunOptions.updates` carries the same shape. */
+export const RunUpdateLimits = Schema.Struct({
+  maxCount: Schema.optionalKey(RunSettingCount),
+  maxBytes: Schema.optionalKey(RunSettingCount),
+})
+
+export type RunUpdateLimits = typeof RunUpdateLimits.Type
+
 export const RunSettings = Schema.Struct({
   model: Schema.optionalKey(RunModelSelection),
   completion: Schema.optionalKey(RunCompletionMode),
@@ -152,6 +160,7 @@ export const RunSettings = Schema.Struct({
   toolSelection: Schema.optionalKey(Selection),
   turnAllowance: Schema.optionalKey(RunSettingCount),
   toolCallAllowance: Schema.optionalKey(RunSettingCount),
+  updates: Schema.optionalKey(RunUpdateLimits),
 })
 
 export type RunSettings = typeof RunSettings.Type
