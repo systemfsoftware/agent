@@ -1,6 +1,6 @@
 {
   "name": "@systemfsoftware/agent-platform-bun",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Bun platform adapters for Effect Agent: an isolated microVM CodeExecutor for generated JavaScript.",
   "license": "MIT",
   "repository": {

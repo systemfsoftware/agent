@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.12.0
+
+Forward `RunSettings.updates` to the durable run's accepted-update store and engine emitter, so a submission can bound or widen the per-Run accepted-update limits instead of always keeping the defaults.
+
 ## 0.11.0
 
 Add `missingCompletion` to `AgentPolicy`. When an agent requires a completion Tool and the model answers a Turn in plain text, the Run no longer has to fail. With `MissingCompletionPolicy.make({ reminder, limit })`, the Turn's text stays in history, `reminder` follows any follow-up already queued for the Run, and the Run continues. The reminder and consecutive plain-text count survive resume. After `limit` reminders, the next plain-text Turn fails the Run, and a Turn with any Tool Call resets the count. Some providers ignore a forced `tool_choice`, so this is the only way such a Run can recover. Without the field, behaviour is unchanged.
