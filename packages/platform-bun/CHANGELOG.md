@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-bun
 
+## 0.1.7
+
+Updated dependency @systemfsoftware/agent to 0.12.0
+
 ## 0.1.6
 
 Updated dependency @systemfsoftware/agent to 0.11.0
