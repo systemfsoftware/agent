@@ -8011,6 +8011,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
         ...(runSettings?.contextTokenLimit === undefined
           ? {}
           : { contextTokenLimit: runSettings.contextTokenLimit }),
+        ...(runSettings?.updates === undefined ? {} : { updates: runSettings.updates }),
         ...(pending === undefined
           ? {}
           : {
@@ -8160,6 +8161,12 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
                     submission,
                     runId,
                     definitions: submission.agentDigests,
+                    ...(submission.runSettings?.updates?.maxCount === undefined
+                      ? {}
+                      : { maxCount: submission.runSettings.updates.maxCount }),
+                    ...(submission.runSettings?.updates?.maxBytes === undefined
+                      ? {}
+                      : { maxBytes: submission.runSettings.updates.maxBytes }),
                   })
                   .pipe(Effect.provideService(CurrentRunWriter, ctx))
               ),

@@ -70,6 +70,7 @@
     "@arethetypeswrong/cli": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@systemfsoftware/effect-gherkin-spec": "catalog:",
     "effect": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

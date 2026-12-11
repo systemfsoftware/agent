@@ -1273,6 +1273,9 @@ importers:
       '@effect/vitest':
         specifier: 4.1.5
         version: 4.1.5(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+      '@systemfsoftware/effect-gherkin-spec':
+        specifier: 'catalog:'
+        version: 8.4.3(@systemfsoftware/vitest@4.4.0(effect@4.1.5)(redis@6.3.1)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1))))(effect@4.1.5)(vitest@5.0.3(@types/node@26.1.2)(vite@8.3.8(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       effect:
         specifier: 4.1.5
         version: 4.1.5

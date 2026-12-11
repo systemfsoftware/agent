@@ -9,7 +9,8 @@
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.test.tsbuildinfo"
   },
   "include": [
-    "test/**/*.ts"
+    "test/**/*.ts",
+    "tests/**/*.ts"
   ],
   "references": [
     {
