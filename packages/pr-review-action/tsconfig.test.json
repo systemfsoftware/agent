@@ -5,9 +5,10 @@
     "types": [
       "node"
     ],
-    "composite": true,
+    "composite": false,
     "noEmit": false,
-    "emitDeclarationOnly": true,
+    "declaration": false,
+    "emitDeclarationOnly": false,
     "outDir": "node_modules/.cache/tsc/test"
   },
   "include": [

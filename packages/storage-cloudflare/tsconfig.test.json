@@ -5,9 +5,10 @@
       "@cloudflare/workers-types",
       "@cloudflare/vitest-plugin/types"
     ],
-    "composite": true,
+    "composite": false,
     "noEmit": false,
-    "emitDeclarationOnly": true,
+    "declaration": false,
+    "emitDeclarationOnly": false,
     "outDir": "node_modules/.cache/tsc/test",
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.test.tsbuildinfo",
     "rootDir": "../.."
