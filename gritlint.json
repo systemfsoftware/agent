@@ -4,7 +4,6 @@
     "tooling/pr-review-eval/fixtures/public-effect-agent-v2.json"
   ],
   "packs": {
-    "build-output-imports": {},
     "cell-architecture": {},
     "npm-provenance": {
       "repositoryUrl": "`\"git+https://github.com/systemfsoftware/agent.git\"`"

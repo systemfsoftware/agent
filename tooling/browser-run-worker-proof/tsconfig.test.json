@@ -1,13 +1,15 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "rootDir": ".",
     "types": [
       "node",
       "@cloudflare/workers-types"
     ],
-    "composite": true,
+    "composite": false,
     "noEmit": false,
-    "emitDeclarationOnly": true,
+    "declaration": false,
+    "emitDeclarationOnly": false,
     "outDir": "node_modules/.cache/tsc/test",
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.test.tsbuildinfo"
   },
