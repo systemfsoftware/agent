@@ -25,6 +25,8 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      SANDBOX_DELEGATED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +36,17 @@ jobs:
         with:
           node-version: 26
           save-store: "true"
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877
+        with:
+          extra_nix_config: |
+            extra-substituters = https://nix.systemfsoftware.com
+            extra-trusted-public-keys = nix-cache-1:wXA8I4DayNW9q6enUyQA/P/nT38pGSTLt374t3gsn7M=
+      - name: Provide the locked dprint wrapper
+        env:
+          SANDBOX_DELEGATED: "1"
+        run: |
+          out=$(nix build --option sandbox false --no-link --print-out-paths .#dprint)
+          echo "$out/bin" >> "$GITHUB_PATH"
       - run: pnpm format:check
       - run: pnpm lint
 

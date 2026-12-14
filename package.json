@@ -34,7 +34,6 @@
     "@types/node": "catalog:",
     "@systemfsoftware/agent": "workspace:*",
     "@systemfsoftware/agent-storage-sql": "workspace:*",
-    "dprint": "catalog:",
     "effect": "catalog:",
     "esbuild": "catalog:",
     "oxlint": "~1.94.0",
