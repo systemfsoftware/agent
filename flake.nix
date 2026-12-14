@@ -7,13 +7,13 @@
   };
 
   inputs = {
-    core.url = "github:systemfsoftware/systemfsoftware/15b4d2ab1e2af0a154fad2b9af7bd1f6449b3606";
+    core.url = "github:systemfsoftware/systemfsoftware/28c192fc592cf72cc9d4297fcd5e6540a50d52f9";
     nixpkgs.follows = "core/nixpkgs";
     pnpm-release-management.url = "github:systemfsoftware/pnpm-release-management/3da32f4fa6f01af0a9a0cdab5cc8eb5d134b2de3";
     gritlint.url = "github:systemfsoftware/gritlint/699ab681c48c9e001fb3ee3527ad277080430ee2";
   };
 
-  outputs = { self, nixpkgs, pnpm-release-management, gritlint, ... }:
+  outputs = { self, core, nixpkgs, pnpm-release-management, gritlint, ... }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];
@@ -26,9 +26,16 @@
           pname = "agent";
           pnpm = pkgs.pnpm_12;
         };
+
+      dprintOf = pkgs:
+        core.lib.mkDprint {
+          inherit pkgs;
+          config = ./dprint.json;
+        };
     in
     {
       packages = forEachSystem (pkgs: (workspaceOf pkgs) // {
+        dprint = dprintOf pkgs;
         gritlint = gritlint.packages.${pkgs.stdenv.hostPlatform.system}.gritlint;
       });
 
@@ -46,6 +53,7 @@
           packages = [
             pkgs.nodejs_26
             pkgs.pnpm_12
+            (dprintOf pkgs)
           ];
         };
       });
