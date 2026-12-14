@@ -10,7 +10,7 @@
     core.url = "github:systemfsoftware/systemfsoftware/28c192fc592cf72cc9d4297fcd5e6540a50d52f9";
     nixpkgs.follows = "core/nixpkgs";
     pnpm-release-management.url = "github:systemfsoftware/pnpm-release-management/3da32f4fa6f01af0a9a0cdab5cc8eb5d134b2de3";
-    gritlint.url = "github:systemfsoftware/gritlint/886e7c1646ba2edf93403b4591d2e3adceebf91c";
+    gritlint.url = "github:systemfsoftware/gritlint/699ab681c48c9e001fb3ee3527ad277080430ee2";
   };
 
   outputs = { self, core, nixpkgs, pnpm-release-management, gritlint, ... }:
