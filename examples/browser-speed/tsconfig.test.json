@@ -1,6 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "rootDir": ".",
+    "composite": false,
+    "declaration": false,
+    "emitDeclarationOnly": false,
     "lib": [
       "ES2023"
     ],
