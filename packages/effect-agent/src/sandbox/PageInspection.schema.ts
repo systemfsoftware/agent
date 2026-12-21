@@ -31,10 +31,9 @@ const BoundedText = Schema.String.check(Schema.isMaxLength(DIAGNOSTIC_MAX_LENGTH
 const BoundedUrl = Schema.String.check(Schema.isMaxLength(8 * 1024))
 const HeaderName = Schema.String.check(Schema.isPattern(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}$/))
 const HttpMethod = Schema.NonEmptyString.check(Schema.isMaxLength(32))
-/** An absolute HTTPS URL whose authority carries no credentials. */
 const PageInspectionTargetUrl = Schema.String.check(
   Schema.isMaxLength(8 * 1024),
-  Schema.isPattern(/^https:\/\/[^/?#@\s:]+(?::\d{1,5})?(?:[/?#]\S*)?$/),
+  Schema.isPattern(/^https?:\/\/[^/?#@\s:]+(?::\d{1,5})?(?:[/?#]\S*)?$/),
 )
 const ErrorStatus = Schema.Int.check(Schema.isBetween({ minimum: 400, maximum: 599 }))
 const AllowedOrigin = Schema.NonEmptyString.check(Schema.isMaxLength(2_048))
