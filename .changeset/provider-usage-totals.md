@@ -2,4 +2,4 @@
 "@systemfsoftware/agent": patch
 ---
 
-Cap provider usage parts that exceed their reported totals before decoding, so a completed model response with contradictory usage does not fail the Run.
+Cap provider usage components that exceed their reported totals and rebuild negative remainders from those totals, so a completed model response with contradictory usage does not fail the Run.

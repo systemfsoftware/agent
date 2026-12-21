@@ -907,8 +907,43 @@ it.effect('Should accept provider usage whose reasoning exceeds the completion t
   return Effect.gen(function*() {
     const result = yield* AgentRuntime.run(agent, 'go')
 
-    expect(result.turns).toBe(1)
+    expect({ turns: result.turns, usage: result.usage }).toMatchObject({
+      turns: 1,
+      usage: { inputTokens: 10, outputTokens: 3 },
+    })
   }).pipe(Effect.provide(testLayer))
+})
+
+it('Should normalize provider usage only when a component exceeds its total', () => {
+  const normalized = [
+    EngineRuntime.usageWithinTotals({
+      inputTokens: { total: 10, cacheRead: 4, cacheWrite: 2 },
+      outputTokens: { total: 3, reasoning: 5, text: -2 },
+    }),
+    EngineRuntime.usageWithinTotals({
+      inputTokens: { total: 10, cacheRead: 8, cacheWrite: 6, uncached: 4 },
+      outputTokens: { total: 3, reasoning: 5, text: 2 },
+    }),
+    EngineRuntime.usageWithinTotals({
+      inputTokens: { total: 10, cacheRead: 2, cacheWrite: 1, uncached: -4 },
+      outputTokens: { total: 10, reasoning: 2, text: -5 },
+    }),
+  ]
+
+  expect(normalized).toEqual([
+    {
+      inputTokens: { total: 10, cacheRead: 4, cacheWrite: 2 },
+      outputTokens: { total: 3, reasoning: 3, text: 0 },
+    },
+    {
+      inputTokens: { total: 10, cacheRead: 8, cacheWrite: 2, uncached: 0 },
+      outputTokens: { total: 3, reasoning: 3, text: 0 },
+    },
+    {
+      inputTokens: { total: 10, cacheRead: 2, cacheWrite: 1, uncached: -4 },
+      outputTokens: { total: 10, reasoning: 2, text: -5 },
+    },
+  ])
 })
 
 const decodeLogged = <A, I>(schema: Schema.Codec<A, I>, input: I): A =>

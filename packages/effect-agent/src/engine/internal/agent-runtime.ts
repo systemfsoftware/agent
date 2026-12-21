@@ -3546,18 +3546,27 @@ const invalidProviderUsage = () =>
 const decodeUsageTotal = Schema.decodeEffect(Schema.Natural)
 const decodeProviderUsage = Schema.decodeEffect(ProviderUsage)
 
-const countOf = (value: number | undefined): number => value ?? 0
+const isCount = (value: number | undefined): value is number =>
+  value !== undefined && Number.isSafeInteger(value) && value >= 0
+const isWhole = (value: number | undefined): value is number => value !== undefined && Number.isSafeInteger(value)
+
+const countOf = (value: number | undefined): number => isCount(value) ? value : 0
 
 const cappedAt = (total: number | undefined, part: number | undefined): number | undefined =>
-  total !== undefined && part !== undefined && part > total ? total : part
+  isCount(total) && isCount(part) && part > total ? total : part
 
-const restOf = (
+const remainderOf = (
   total: number | undefined,
   parts: number,
   rest: number | undefined,
-): number | undefined => total !== undefined && rest !== undefined && rest < 0 ? total - parts : rest
+  capped: boolean,
+): number | undefined => {
+  if (!capped || !isCount(total) || !isWhole(rest)) return rest
+  const remaining = total - parts
+  return rest < 0 || rest > remaining ? remaining : rest
+}
 
-const usageWithinTotals = (usage: Response.Usage): Response.Usage => {
+export const usageWithinTotals = (usage: Response.Usage): Response.Usage => {
   const input = usage.inputTokens
   const output = usage.outputTokens
   const cacheRead = cappedAt(input.total, input.cacheRead)
@@ -3565,9 +3574,11 @@ const usageWithinTotals = (usage: Response.Usage): Response.Usage => {
     input.total === undefined ? undefined : input.total - countOf(cacheRead),
     input.cacheWrite,
   )
+  const inputCapped = cacheRead !== input.cacheRead || cacheWrite !== input.cacheWrite
   const reasoning = cappedAt(output.total, output.reasoning)
-  const uncached = restOf(input.total, countOf(cacheRead) + countOf(cacheWrite), input.uncached)
-  const text = restOf(output.total, countOf(reasoning), output.text)
+  const outputCapped = reasoning !== output.reasoning
+  const uncached = remainderOf(input.total, countOf(cacheRead) + countOf(cacheWrite), input.uncached, inputCapped)
+  const text = remainderOf(output.total, countOf(reasoning), output.text, outputCapped)
   return Response.Usage.make({
     inputTokens: {
       ...input,
