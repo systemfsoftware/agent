@@ -880,6 +880,37 @@ it.effect('Should write generic usage and cache-token attributes on the model sp
   )
 })
 
+it.effect('Should accept provider usage whose reasoning exceeds the completion total', () => {
+  const model = modelFromParts([
+    { type: 'text-start', id: 'answer' },
+    { type: 'text-delta', id: 'answer', delta: '"done"' },
+    { type: 'text-end', id: 'answer' },
+    {
+      type: 'finish',
+      reason: 'stop',
+      usage: {
+        inputTokens: { total: 10, cacheRead: 4, cacheWrite: 2 },
+        outputTokens: { total: 3, reasoning: 5, text: -2 },
+      },
+    },
+  ])
+  const agent = Agent.withModel(
+    Agent.make('model-usage-totals', {
+      input: Schema.String,
+      output: Schema.String,
+      instructions: 'Answer the question.',
+      toolkit: Toolkit.empty,
+    }),
+    model,
+  )
+
+  return Effect.gen(function*() {
+    const result = yield* AgentRuntime.run(agent, 'go')
+
+    expect(result.turns).toBe(1)
+  }).pipe(Effect.provide(testLayer))
+})
+
 const decodeLogged = <A, I>(schema: Schema.Codec<A, I>, input: I): A =>
   Option.getOrThrow(Schema.decodeOption(schema)(input))
 
