@@ -45,10 +45,10 @@ to `ad4b70a557b6e561e8471eae2fd3b57373bfdb3b`, before #380, and provides no live
 for this newer source. Workspace-source verification does not establish beta64 publication; the
 release coordinator owns that receipt. No paid profile runs solely because a runtime merge lands.
 
-Run `vp run context-continuity-eval --help` for configuration. One bounded live attempt:
+Run `pnpm run context-continuity-eval --help` for configuration. One bounded live attempt:
 
 ```sh
-EFFECT_AGENT_LIVE=1 vp run context-continuity-eval --require-clean --model gpt-6.1-sol \
+EFFECT_AGENT_LIVE=1 pnpm run context-continuity-eval --require-clean --model gpt-6.1-sol \
   --effort medium --service-tier ultrafast --profile pressure-restart-sqlite-v1 \
   --max-cost-usd 10 --output-dir /tmp/context-eval-1
 ```
@@ -65,14 +65,14 @@ is no paid PR trigger or profile matrix. Cloudflare and production-capacity runs
 automatic jobs. Published versions skip evaluation/publication; registry errors fail closed.
 
 For a Cloudflare host, build from a clean candidate with
-`vp run -F @yielded/agent-example-context-continuity-eval build`. The bundle embeds its commit and
+`pnpm --filter @systemfsoftware/agent-example-context-continuity-eval build`. The bundle embeds its commit and
 clean/dirty state. `wrangler.jsonc` is a deployment template for a separately selected account and
 evaluation Worker. Configure `OPENAI_API_KEY` and `CONTEXT_EVAL_TOKEN` as secrets. Deployment is an
 explicit operation; the build and runner never deploy. The live runner requires an already deployed
 HTTPS endpoint, the same exact clean source, model, seed 17, low effort, and $10 cap:
 
 ```sh
-EFFECT_AGENT_LIVE=1 vp run context-continuity-eval --require-clean --model gpt-6-astra \
+EFFECT_AGENT_LIVE=1 pnpm run context-continuity-eval --require-clean --model gpt-6-astra \
   --profile pressure-cloudflare-v1 --cloudflare-url https://YOUR-EVAL-WORKER.workers.dev \
   --output-dir /tmp/context-eval-cf-1
 ```
@@ -114,7 +114,7 @@ for isolated deployment preparation; its 12-window run alone does not close this
 Prepare a full-capacity workload without inference:
 
 ```sh
-vp run context-continuity-eval --validate --profile production-capacity-v1 \
+pnpm run context-continuity-eval --validate --profile production-capacity-v1 \
   --production-context-tokens 200000
 ```
 
@@ -135,7 +135,7 @@ retries or model fallbacks; server-side conversation state and automatic truncat
 
 ## Manual deployed performance evaluation
 
-`vp run perf:cloudflare` deploys a separate disposable Worker and SQLite Durable Object namespace
+`pnpm run perf:cloudflare` deploys a separate disposable Worker and SQLite Durable Object namespace
 and runs real OpenAI inference through the public Thread HTTP/DO path. The dedicated
 `Manual Cloudflare performance` workflow accepts exact candidate and optional reference SHAs.
 It has only `workflow_dispatch`: PR, push, nightly, and release continuity jobs never select it.
@@ -147,10 +147,10 @@ Workers/DO deployment and deletion permissions.
 Install each checkout with its own lockfile, then run from the candidate checkout:
 
 ```sh
-vp run perf:cloudflare --dry-run --output-dir .context-continuity-eval/perf-plan
+pnpm run perf:cloudflare --dry-run --output-dir .context-continuity-eval/perf-plan
 
 # Export the same four Cloudflare/provider settings listed above.
-EFFECT_AGENT_LIVE=1 vp run perf:cloudflare --model gpt-6-astra --samples 1 \
+EFFECT_AGENT_LIVE=1 pnpm run perf:cloudflare --model gpt-6-astra --samples 1 \
   --reference-root ../reference --output-dir .context-continuity-eval/perf-candidate
 ```
 
@@ -159,7 +159,7 @@ source, with public imports resolved against each clean checkout's own installed
 Both are minified Workers bundles with the same compatibility date, model settings and limits.
 The source commit, fixture/lockfile/bundle digests, deployed version ID and configuration are
 retained. A changed checkout or a mismatched deployed identity fails validation. For an isolated
-bundle check, use `vp run perf:cloudflare:build --source-root . --output-dir <new-directory>`.
+bundle check, use `pnpm run perf:cloudflare:build --source-root . --output-dir <new-directory>`.
 
 Each sample makes three sequential orders on one thread. The model selects independent price
 and stock tools, consumes both results in subsequent inference, and produces a schema-validated
@@ -211,7 +211,7 @@ The workflow retries recorded cleanup in an `always()` step. A failed cleanup fa
 leaves its exact resource names in `resources.json`; retry using the same account credentials:
 
 ```sh
-vp run perf:cloudflare --cleanup --output-dir .context-continuity-eval/perf-candidate
+pnpm run perf:cloudflare --cleanup --output-dir .context-continuity-eval/perf-candidate
 ```
 
 Hard runner termination can prevent finalizers and the workflow retry; retain the artifact and run
@@ -222,7 +222,7 @@ Worker names, rather than using artifact-supplied executable/configuration conte
 
 ## Scripted Cloudflare CPU comparison
 
-`vp run perf:cloudflare:cpu` measures replay and compaction without model inference. One
+`pnpm run perf:cloudflare:cpu` measures replay and compaction without model inference. One
 Alchemy stack creates separate disposable baseline, candidate, and identical-code control
 stages. Each uses a prebuilt production bundle and its own SQLite Durable Object namespace.
 The control uploads the baseline bundle unchanged. This is a distinct workload from the
@@ -231,13 +231,13 @@ live-model command above and is never selected by CI automatically.
 Build both clean checkouts using their installed lockfiles, then compare:
 
 ```sh
-vp run perf:cloudflare:cpu:build --source-root ../baseline --output-dir /tmp/cpu-baseline
-vp run perf:cloudflare:cpu:build --source-root ../candidate --output-dir /tmp/cpu-candidate
-vp run perf:cloudflare:cpu --baseline-dir /tmp/cpu-baseline --candidate-dir /tmp/cpu-candidate \
+pnpm run perf:cloudflare:cpu:build --source-root ../baseline --output-dir /tmp/cpu-baseline
+pnpm run perf:cloudflare:cpu:build --source-root ../candidate --output-dir /tmp/cpu-candidate
+pnpm run perf:cloudflare:cpu --baseline-dir /tmp/cpu-baseline --candidate-dir /tmp/cpu-candidate \
   --output-dir /tmp/cpu-comparison --dry-run
 
 # Requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN with Workers/DO and log-query access.
-vp run perf:cloudflare:cpu --baseline-dir /tmp/cpu-baseline --candidate-dir /tmp/cpu-candidate \
+pnpm run perf:cloudflare:cpu --baseline-dir /tmp/cpu-baseline --candidate-dir /tmp/cpu-candidate \
   --output-dir /tmp/cpu-comparison
 ```
 
@@ -288,7 +288,7 @@ absence before deleting private state. A hard process kill or failed cleanup can
 state and its recovery pointer in `resources.json`; keep them together on the original machine:
 
 ```sh
-vp run perf:cloudflare:cpu --cleanup --output-dir /tmp/cpu-comparison
+pnpm run perf:cloudflare:cpu --cleanup --output-dir /tmp/cpu-comparison
 ```
 
 Close the run only when `cleanup.json` records verified completion. Never upload the private

@@ -1,51 +1,51 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { Schema } from "effect";
-import { build } from "esbuild";
-import { convertV4MiniflareOptions, Miniflare } from "miniflare";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { Schema } from 'effect'
+import { build } from 'esbuild'
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import { afterAll, beforeAll, expect, it } from 'vitest'
 
-import { Trip, TripApp } from "../src/domain.ts";
+import { Trip, TripApp } from '../src/domain'
 
-let runtime: Miniflare;
-let directory: string;
-let script: string;
+let runtime: Miniflare
+let directory: string
+let script: string
 
 const start = () =>
   new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
       script,
-      modulesRoot: "/",
-      compatibilityDate: "2026-07-01",
-      compatibilityFlags: ["nodejs_compat"],
-      durableObjects: { FIXTURES: { className: "ServiceFixture", useSQLite: true } },
+      modulesRoot: '/',
+      compatibilityDate: '2026-07-01',
+      compatibilityFlags: ['nodejs_compat'],
+      durableObjects: { FIXTURES: { className: 'ServiceFixture', useSQLite: true } },
       resourcePersistencePath: directory,
-      r2Buckets: ["APP_BUILDS"],
+      r2Buckets: ['APP_BUILDS'],
     }),
-  );
+  )
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), "trip-app-service-"));
+  directory = await mkdtemp(join(tmpdir(), 'trip-app-service-'))
 
   const bundle = await build({
     stdin: {
       resolveDir: import.meta.dirname,
-      loader: "ts",
+      loader: 'ts',
       contents: `
 import { DurableObject } from "cloudflare:workers";
 import { SqliteClient } from "@effect/sql-sqlite-do";
-import { ThreadObjectIdentity } from "@yielded/agent-platform-cloudflare/cloudflare-bindings";
+import { ThreadObjectIdentity } from "@systemfsoftware/agent-platform-cloudflare/cloudflare-bindings";
 import { Cause, Effect, Layer } from "effect";
-import { WorkerEnvironment } from "effect-cf";
-import { PlannerError } from "../src/domain.ts";
-import { TripRepository, TripRepositoryLive } from "../src/server/trips.ts";
-import { AppRepository, AppRepositoryLive } from "../src/trip-app/repository.ts";
-import { AppSourceStore } from "../src/trip-app/source.ts";
-import { AppBuildBucketLive } from "../src/trip-app/bindings.ts";
-import { createTripApp, editTripApp, retryTripAppBuild } from "../src/trip-app/service.ts";
+import { WorkerEnvironment } from "@systemfsoftware/effect-cf";
+import { PlannerError } from "../src/domain";
+import { TripRepository, TripRepositoryLive } from "../src/server/trips";
+import { AppRepository, AppRepositoryLive } from "../src/trip-app/repository";
+import { AppSourceStore } from "../src/trip-app/source";
+import { AppBuildBucketLive } from "../src/trip-app/bindings";
+import { createTripApp, editTripApp, retryTripAppBuild } from "../src/trip-app/service";
 const conversation = "account-00000000-0000-0000-0000-000000000001--lisbon-conversation";
 const draft = { title:"Lisbon with friends", destination:"Lisbon", summary:"Three friends exploring Lisbon", startDate:null, endDate:null, travelers:3, days:[{title:"Arrival",activities:["Walk by the river"]}], notes:["Coming for work"], places:[] };
 export class ServiceFixture extends DurableObject {
@@ -110,31 +110,31 @@ export default {async fetch(request,env){
     },
     bundle: true,
     write: false,
-    format: "esm",
-    target: "es2022",
-    platform: "browser",
-    conditions: ["workerd", "worker", "browser"],
-    external: ["cloudflare:*", "node:*"],
+    format: 'esm',
+    target: 'es2022',
+    platform: 'browser',
+    conditions: ['workerd', 'worker', 'browser'],
+    external: ['cloudflare:*', 'node:*'],
     banner: {
       js: 'import { createRequire } from "node:module"; const require = createRequire("/fixture.mjs");',
     },
-    logLevel: "silent",
-  });
+    logLevel: 'silent',
+  })
 
-  const output = bundle.outputFiles[0];
+  const output = bundle.outputFiles[0]
 
-  if (!output) throw new Error("Missing service fixture");
-  script = output.text;
-  runtime = start();
-});
+  if (!output) throw new Error('Missing service fixture')
+  script = output.text
+  runtime = start()
+})
 afterAll(async () => {
-  await runtime?.dispose();
-  if (directory) await rm(directory, { recursive: true, force: true });
-});
+  await runtime?.dispose()
+  if (directory) await rm(directory, { recursive: true, force: true })
+})
 
 const Snapshot = Schema.Struct({
   exit: Schema.Struct({
-    tag: Schema.Literals(["Success", "Failure"]),
+    tag: Schema.Literals(['Success', 'Failure']),
     error: Schema.optionalKey(Schema.String),
     value: Schema.optionalKey(Schema.Unknown),
   }),
@@ -153,56 +153,56 @@ const Snapshot = Schema.Struct({
       status: Schema.String,
     }),
   ),
-});
+})
 
 const call = async (name: string, kind: string, input: Record<string, unknown> = {}) => {
   const response = await runtime.dispatchFetch(`http://service/${name}`, {
-    method: "POST",
+    method: 'POST',
     body: JSON.stringify({ kind, ...input }),
-  });
+  })
 
-  if (!response.ok) throw new Error(await response.text());
+  if (!response.ok) throw new Error(await response.text())
 
-  return Schema.decodeUnknownSync(Snapshot)(await response.json());
-};
+  return Schema.decodeUnknownSync(Snapshot)(await response.json())
+}
 
-it("retries saved source after enqueue failures and reconciles acknowledgement loss without another fork", async () => {
-  const failed = await call("enqueue", "create", { enqueue: "before" });
+it('retries saved source after enqueue failures and reconciles acknowledgement loss without another fork', async () => {
+  const failed = await call('enqueue', 'create', { enqueue: 'before' })
 
-  expect(failed.exit.tag).toBe("Failure");
-  expect(failed.exit.error).not.toContain("PRIVATE_WORKFLOW_CREDENTIAL");
-  expect(failed.app?.status).toBe("building");
-  const retried = await call("enqueue", "create");
+  expect(failed.exit.tag).toBe('Failure')
+  expect(failed.exit.error).not.toContain('PRIVATE_WORKFLOW_CREDENTIAL')
+  expect(failed.app?.status).toBe('building')
+  const retried = await call('enqueue', 'create')
 
-  expect(retried.exit.tag).toBe("Success");
-  expect(retried.forks).toBe(1);
-  expect(retried.workflows).toHaveLength(1);
-  const lost = await call("lost-ack", "create", { enqueue: "after" });
+  expect(retried.exit.tag).toBe('Success')
+  expect(retried.forks).toBe(1)
+  expect(retried.workflows).toHaveLength(1)
+  const lost = await call('lost-ack', 'create', { enqueue: 'after' })
 
-  expect(lost.exit.tag).toBe("Success");
-  const again = await call("lost-ack", "retry");
+  expect(lost.exit.tag).toBe('Success')
+  const again = await call('lost-ack', 'retry')
 
-  expect(again.workflows).toHaveLength(1);
-  expect(again.forks).toBe(1);
-});
+  expect(again.workflows).toHaveLength(1)
+  expect(again.forks).toBe(1)
+})
 
-it("rejects another conversation and stale edits before changing source or scheduling a build", async () => {
-  const denied = await call("scope", "create", {
-    conversation: "account-00000000-0000-0000-0000-000000000001--different-conversation",
-  });
+it('rejects another conversation and stale edits before changing source or scheduling a build', async () => {
+  const denied = await call('scope', 'create', {
+    conversation: 'account-00000000-0000-0000-0000-000000000001--different-conversation',
+  })
 
-  expect(denied.exit.tag).toBe("Failure");
-  expect(denied.app).toBeNull();
-  expect(denied.forks).toBe(0);
-  const created = await call("scope", "create");
+  expect(denied.exit.tag).toBe('Failure')
+  expect(denied.app).toBeNull()
+  expect(denied.forks).toBe(0)
+  const created = await call('scope', 'create')
 
-  const stale = await call("scope", "edit", {
-    commitId: "f".repeat(40),
-    files: [{ path: "extra.txt", content: "changed" }],
-  });
+  const stale = await call('scope', 'edit', {
+    commitId: 'f'.repeat(40),
+    files: [{ path: 'extra.txt', content: 'changed' }],
+  })
 
-  expect(stale.exit.tag).toBe("Failure");
-  expect(stale.commits).toBe(0);
-  expect(stale.creates).toBe(created.creates);
-  expect(stale.trip).toEqual(created.trip);
-});
+  expect(stale.exit.tag).toBe('Failure')
+  expect(stale.commits).toBe(0)
+  expect(stale.creates).toBe(created.creates)
+  expect(stale.trip).toEqual(created.trip)
+})

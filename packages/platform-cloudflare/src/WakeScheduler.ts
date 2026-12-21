@@ -1,19 +1,15 @@
-import { CurrentNativeSource } from "@yielded/agent-storage-cloudflare/port-routing";
-import { type ThreadId } from "@yielded/agent/identifiers";
-import { makeWakeSubscriptionHub, WakeScheduler } from "@yielded/agent/wake-scheduler";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as PubSub from "effect/PubSub";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+import { CurrentNativeSource } from '@systemfsoftware/agent-storage-cloudflare/port-routing'
+import { type ThreadId } from '@systemfsoftware/agent/identifiers'
+import { makeWakeSubscriptionHub, WakeScheduler } from '@systemfsoftware/agent/wake-scheduler'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as PubSub from 'effect/PubSub'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 
-import { DurableAlarmService } from "./Alarm.ts";
-import {
-  callThreadObject,
-  ThreadObjectPlacement,
-  ThreadObjectNamespace,
-} from "./CloudflareBindings.ts";
-import { safeCauseMessage } from "./internal/boundary.ts";
+import { DurableAlarmService } from './Alarm'
+import { callThreadObject, ThreadObjectNamespace, ThreadObjectPlacement } from './CloudflareBindings'
+import { safeCauseMessage } from './internal/boundary'
 
 /**
  * Bounded in-memory wake buffer for same-incarnation workers. Wake
@@ -21,10 +17,10 @@ import { safeCauseMessage } from "./internal/boundary.ts";
  * a full buffer slides out the oldest hint and an eviction simply loses the buffer — the
  * poll interval and the persisted alarm keep liveness (persistence §14).
  */
-const WAKE_BUFFER_CAPACITY = 1_024;
+const WAKE_BUFFER_CAPACITY = 1_024
 
 /** A remote wake stub call failed; always swallowed and logged (hints are droppable). */
-class RemoteWakeDropped extends Schema.TaggedError<RemoteWakeDropped>()("RemoteWakeDropped", {
+class RemoteWakeDropped extends Schema.TaggedError<RemoteWakeDropped>()('RemoteWakeDropped', {
   threadId: Schema.String,
   message: Schema.String,
   cause: Schema.optionalKey(Schema.Defect()),
@@ -48,33 +44,32 @@ export const cloudflareWakeSchedulerLayer: Layer.Layer<
   never,
   DurableAlarmService | ThreadObjectPlacement | ThreadObjectNamespace
 > = Layer.effect(WakeScheduler)(
-  Effect.gen(function* () {
-    const alarm = yield* DurableAlarmService;
-    const placement = yield* ThreadObjectPlacement;
-    const namespace = yield* ThreadObjectNamespace;
-    const hints = yield* PubSub.sliding<ThreadId>(WAKE_BUFFER_CAPACITY);
-    const progress = yield* makeWakeSubscriptionHub;
-    const settlements = yield* makeWakeSubscriptionHub;
+  Effect.gen(function*() {
+    const alarm = yield* DurableAlarmService
+    const placement = yield* ThreadObjectPlacement
+    const namespace = yield* ThreadObjectNamespace
+    const hints = yield* PubSub.sliding<ThreadId>(WAKE_BUFFER_CAPACITY)
+    const progress = yield* makeWakeSubscriptionHub
+    const settlements = yield* makeWakeSubscriptionHub
 
-    yield* Effect.addFinalizer(() => PubSub.shutdown(hints));
+    yield* Effect.addFinalizer(() => PubSub.shutdown(hints))
 
     const scheduleLocal = alarm.scheduleNow.pipe(
-      Effect.catch((error) =>
-        Effect.logWarning("CloudflareWakeScheduler: local alarm wake failed", error),
-      ),
-    );
+      Effect.catch((error) => Effect.logWarning('CloudflareWakeScheduler: local alarm wake failed', error)),
+    )
 
-    const notifyLocal = Effect.fnUntraced(function* (threadId: ThreadId, kind?: "progress") {
-      yield* kind === "progress"
+    const notifyLocal = Effect.fnUntraced(function*(threadId: ThreadId, kind?: 'progress') {
+      yield* kind === 'progress'
         ? progress.notify(threadId)
-        : settlements.notify(threadId).pipe(Effect.andThen(progress.notify(threadId)));
+        : settlements.notify(threadId).pipe(Effect.andThen(progress.notify(threadId)))
 
       // Progress waiters still observe every hint. The single-Thread maintenance loop
       // already awaits the running native fiber; its source commits enroll auxiliary work.
-      if (kind !== "progress" || placement.threadId === undefined || !(yield* CurrentNativeSource))
-        yield* PubSub.publish(hints, threadId);
-      yield* scheduleLocal;
-    });
+      if (kind !== 'progress' || placement.threadId === undefined || !(yield* CurrentNativeSource)) {
+        yield* PubSub.publish(hints, threadId)
+      }
+      yield* scheduleLocal
+    })
 
     const notifyRemote = (threadId: ThreadId) =>
       callThreadObject(
@@ -83,27 +78,25 @@ export const cloudflareWakeSchedulerLayer: Layer.Layer<
         (cause) =>
           RemoteWakeDropped.make({
             threadId,
-            message: safeCauseMessage(cause, "The remote wake failed without a diagnostic"),
+            message: safeCauseMessage(cause, 'The remote wake failed without a diagnostic'),
             cause,
           }),
       ).pipe(
         Effect.provideService(ThreadObjectNamespace, namespace),
         Effect.catch((error) =>
-          Effect.logWarning(`CloudflareWakeScheduler: remote wake of ${threadId} dropped`, error),
+          Effect.logWarning(`CloudflareWakeScheduler: remote wake of ${threadId} dropped`, error)
         ),
         Effect.asVoid,
-      );
+      )
 
     return WakeScheduler.of({
       withProcessing: (threadId, body) =>
         placement.ownsThread(threadId)
           ? alarm.withHintsDeferred(body).pipe(Effect.ensuring(scheduleLocal))
           : body,
-      notify: (threadId, kind) =>
-        placement.ownsThread(threadId) ? notifyLocal(threadId, kind) : notifyRemote(threadId),
-      subscribe: (threadId, kind) =>
-        (kind === "settlement" ? settlements : progress).subscribe(threadId),
+      notify: (threadId, kind) => placement.ownsThread(threadId) ? notifyLocal(threadId, kind) : notifyRemote(threadId),
+      subscribe: (threadId, kind) => (kind === 'settlement' ? settlements : progress).subscribe(threadId),
       wakes: Stream.fromPubSub(hints),
-    });
+    })
   }),
-);
+)

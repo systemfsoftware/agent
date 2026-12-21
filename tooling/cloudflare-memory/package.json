@@ -1,20 +1,20 @@
 {
-  "name": "@yielded/agent-example-cloudflare-memory",
+  "name": "@systemfsoftware/agent-example-cloudflare-memory",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "effect-tsgo tsrs --noEmit -p tsconfig.json",
-    "measure": "node src/measure-main.ts",
-    "measure:heap": "node src/heap-main.ts"
+    "measure": "esbuild src/measure-main.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=.scripts/measure-main.mjs && node .scripts/measure-main.mjs",
+    "measure:heap": "esbuild src/heap-main.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=.scripts/heap-main.mjs && node .scripts/heap-main.mjs",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@yielded/agent": "workspace:*",
-    "@yielded/agent-platform-cloudflare": "workspace:*",
-    "@yielded/agent-storage-cloudflare": "workspace:*",
+    "@systemfsoftware/agent": "workspace:*",
+    "@systemfsoftware/agent-platform-cloudflare": "workspace:*",
+    "@systemfsoftware/agent-storage-cloudflare": "workspace:*",
     "effect": "catalog:",
-    "effect-cf": "catalog:"
+    "@systemfsoftware/effect-cf": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
@@ -23,7 +23,6 @@
     "miniflare": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:",
     "wrangler": "catalog:"
   }
 }

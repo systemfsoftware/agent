@@ -1,23 +1,23 @@
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
-import { doMessageDeliveryStoreLayer } from "@yielded/agent-storage-cloudflare/do-message-delivery-store";
-import { DoStorageFailpoint } from "@yielded/agent-storage-cloudflare/do-storage-failpoint";
-import { ledgerLayer } from "@yielded/agent-storage-cloudflare/do-submission-ledger";
+import * as SqliteClient from '@effect/sql-sqlite-do/SqliteClient'
+import { doMessageDeliveryStoreLayer } from '@systemfsoftware/agent-storage-cloudflare/do-message-delivery-store'
+import { DoStorageFailpoint } from '@systemfsoftware/agent-storage-cloudflare/do-storage-failpoint'
+import { ledgerLayer } from '@systemfsoftware/agent-storage-cloudflare/do-submission-ledger'
 import {
-  storageConfigLayer,
   layer as doThreadStoreLayer,
-} from "@yielded/agent-storage-cloudflare/do-thread-store";
-import { handleEncodedPortRequest } from "@yielded/agent-storage-cloudflare/port-routing";
-import { DurableRuntimeFailpoint } from "@yielded/agent/durable-failpoint";
-import { WakeScheduler } from "@yielded/agent/wake-scheduler";
-import { DurableObject } from "cloudflare:workers";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
+  storageConfigLayer,
+} from '@systemfsoftware/agent-storage-cloudflare/do-thread-store'
+import { handleEncodedPortRequest } from '@systemfsoftware/agent-storage-cloudflare/port-routing'
+import { DurableRuntimeFailpoint } from '@systemfsoftware/agent/durable-failpoint'
+import { WakeScheduler } from '@systemfsoftware/agent/wake-scheduler'
+import { DurableObject } from 'cloudflare:workers'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 
 /**
  * SQLite-backed Durable Object shell hosting the WP1/WP2 adapter suites. Tests use
  * `runInDurableObject` to run the adapter Layers directly against `ctx.storage`; the class
  * itself holds NO state — important state never lives in in-memory Durable Object fields,
- * and the real Thread Object class factory is WP3's `@yielded/agent-platform-cloudflare`
+ * and the real Thread Object class factory is WP3's `@systemfsoftware/agent-platform-cloudflare`
  * concern.
  *
  * `portCall` is the WP2 cross-Object endpoint (plan §1.3, D-P6-3): Schema-encoded port
@@ -44,7 +44,7 @@ export class ThreadStorageObject extends DurableObject {
           doThreadStoreLayer({ storage: this.ctx.storage, observationPollInterval: 1 }),
         ]),
       ),
-    );
+    )
   }
 }
 
@@ -53,6 +53,6 @@ export class ScheduleStorageObject extends DurableObject {}
 
 export default {
   fetch(): Response {
-    return new Response("effect-agent storage-cloudflare test worker");
+    return new Response('effect-agent storage-cloudflare test worker')
   },
-};
+}

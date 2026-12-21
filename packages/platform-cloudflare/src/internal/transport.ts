@@ -1,13 +1,10 @@
-import {
-  ThreadPortTransport,
-  portTransportFailure,
-} from "@yielded/agent-storage-cloudflare/port-routing";
-import type { ThreadId } from "@yielded/agent/identifiers";
-import { RpcTracing } from "effect-cf";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
+import { portTransportFailure, ThreadPortTransport } from '@systemfsoftware/agent-storage-cloudflare/port-routing'
+import type { ThreadId } from '@systemfsoftware/agent/identifiers'
+import { RpcTracing } from '@systemfsoftware/effect-cf'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
 
-import { callThreadObject, ThreadObjectNamespace } from "../CloudflareBindings.ts";
+import { callThreadObject, ThreadObjectNamespace } from '../CloudflareBindings'
 
 /**
  * `ThreadPortTransport` over native Durable Object JS RPC (decision D-P6-3): one
@@ -29,29 +26,28 @@ export const threadPortTransportLayer: Layer.Layer<
   never,
   ThreadObjectNamespace
 > = Layer.effect(ThreadPortTransport)(
-  Effect.gen(function* () {
-    const namespace = yield* ThreadObjectNamespace;
-    const { rpcTracing } = namespace;
+  Effect.gen(function*() {
+    const namespace = yield* ThreadObjectNamespace
+    const { rpcTracing } = namespace
 
     return ThreadPortTransport.of({
       call: Effect.fnUntraced(
-        function* (threadId: ThreadId, request: unknown) {
-          const traceArgs =
-            rpcTracing === undefined ? [] : yield* RpcTracing.withRpcTraceContext([]);
+        function*(threadId: ThreadId, request: unknown) {
+          const traceArgs = rpcTracing === undefined ? [] : yield* RpcTracing.withRpcTraceContext([])
 
           return yield* callThreadObject(
             threadId,
             (target) => target.portCall(request, ...traceArgs),
             (cause) => portTransportFailure(threadId, cause),
-          ).pipe(Effect.provideService(ThreadObjectNamespace, namespace));
+          ).pipe(Effect.provideService(ThreadObjectNamespace, namespace))
         },
         (effect, threadId) =>
           rpcTracing === undefined
-            ? Effect.withSpan(effect, "CloudflarePortTransport.call", {
-                attributes: { threadId },
-              })
-            : RpcTracing.withRpcClientSpan(effect, rpcTracing, "portCall"),
+            ? Effect.withSpan(effect, 'CloudflarePortTransport.call', {
+              attributes: { threadId },
+            })
+            : RpcTracing.withRpcClientSpan(effect, rpcTracing, 'portCall'),
       ),
-    });
+    })
   }),
-);
+)

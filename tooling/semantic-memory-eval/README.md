@@ -3,8 +3,8 @@
 This leaf workspace runs a frozen, synthetic retrieval benchmark through the public semantic-memory APIs. It uses a local Transformers.js feature-extraction pipeline and never calls an LLM answerer or judge.
 
 ```sh
-vp run semantic-memory-eval --output /tmp/kom18-evaluation.json --git-revision <sha>
-vp run semantic-memory-eval --offline --output /tmp/kom18-evaluation-offline.json --git-revision <sha>
+pnpm run semantic-memory-eval --output /tmp/kom18-evaluation.json --git-revision <sha>
+pnpm run semantic-memory-eval --offline --output /tmp/kom18-evaluation-offline.json --git-revision <sha>
 ```
 
 The first command may download the exact pinned fp32 model revision into `/tmp/effect-agent-semantic-model`. The offline command proves that the cached files are sufficient. `--cache`, `--output`, `--offline`, `--environment`, and `--git-revision` are explicit CLI inputs.

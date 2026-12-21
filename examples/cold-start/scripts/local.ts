@@ -1,21 +1,21 @@
-import { Console, Effect, FileSystem, Path, Predicate, Schema, Stream } from "effect";
-import { Command, Flag } from "effect/cli";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Console, Effect, FileSystem, Path, Predicate, Schema, Stream } from 'effect'
+import { Command, Flag } from 'effect/cli'
+import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
-import { environment, executable, sourceMap } from "./local-child.ts";
-import { BenchError, check, hash, read, save, workspace } from "./platform.ts";
+import { environment, executable, sourceMap } from './local-child'
+import { BenchError, check, hash, read, save, workspace } from './platform'
 
-const frameworks = ["yielded", "pi"] as const;
-const Framework = Schema.Literals(frameworks);
+const frameworks = ['yielded', 'pi'] as const
+const Framework = Schema.Literals(frameworks)
 
-type Framework = typeof Framework.Type;
-type Mode = "timing" | "coverage" | "profile";
+type Framework = typeof Framework.Type
+type Mode = 'timing' | 'coverage' | 'profile'
 
 const Timing = Schema.Struct({
   arm: Framework,
   parseLinkMs: Schema.Finite,
   evaluationMs: Schema.Finite,
-});
+})
 
 const Coverage = Schema.Struct({
   ...Timing.fields,
@@ -41,7 +41,7 @@ const Coverage = Schema.Struct({
     ),
     timestamp: Schema.Finite,
   }),
-});
+})
 
 const Profile = Schema.Struct({
   ...Timing.fields,
@@ -69,7 +69,7 @@ const Profile = Schema.Struct({
     samples: Schema.Array(Schema.Int),
     timeDeltas: Schema.Array(Schema.Finite),
   }),
-});
+})
 
 const SourceMapPayload = Schema.Struct({
   version: Schema.Int,
@@ -79,7 +79,7 @@ const SourceMapPayload = Schema.Struct({
   mappings: Schema.String,
   file: Schema.optionalKey(Schema.String),
   sourceRoot: Schema.optionalKey(Schema.String),
-});
+})
 
 const ArmSummary = Schema.Struct({
   sha256: Schema.String,
@@ -89,37 +89,37 @@ const ArmSummary = Schema.Struct({
     Schema.Struct({ classes: Schema.Int, structs: Schema.Int, wrappers: Schema.Int }),
   ),
   sampledSelfMs: Schema.Record(Schema.String, Schema.Finite),
-});
+})
 
 const Summary = Schema.Struct({
   node: Schema.String,
   v8: Schema.String,
   cpu: Schema.String,
   arms: Schema.Record(Framework, ArmSummary),
-});
+})
 
-const launch = Effect.fn("local.launch")(function* <
+const launch = Effect.fn('local.launch')(function*<
   S extends Schema.Top & { readonly DecodingServices: never; readonly Type: typeof Timing.Type },
 >(out: string, arm: Framework, mode: Mode, sample: number, schema: S) {
-  const path = yield* Path.Path;
-  const file = path.join(out, `${arm}-${mode}-${sample}.json`);
+  const path = yield* Path.Path
+  const file = path.join(out, `${arm}-${mode}-${sample}.json`)
 
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
 
   const child = yield* spawner.spawn(
     ChildProcess.make(
       executable(),
       [
-        "--experimental-strip-types",
-        "--experimental-vm-modules",
-        "--no-warnings",
-        path.join(workspace, "scripts/local-child.ts"),
+        '--experimental-strip-types',
+        '--experimental-vm-modules',
+        '--no-warnings',
+        path.join(workspace, 'scripts/local-child.ts'),
         arm,
         mode,
       ],
-      { cwd: workspace, stdin: "ignore", stdout: "pipe", stderr: "pipe", extendEnv: true },
+      { cwd: workspace, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', extendEnv: true },
     ),
-  );
+  )
 
   const [stdout, stderr, code] = yield* Effect.all(
     [
@@ -127,69 +127,71 @@ const launch = Effect.fn("local.launch")(function* <
       child.stderr.pipe(Stream.decodeText(), Stream.mkString),
       child.exitCode,
     ],
-    { concurrency: "unbounded" },
-  );
+    { concurrency: 'unbounded' },
+  )
 
-  yield* check(Number(code) === 0, `Local ${arm} ${mode} child failed: ${stderr.trim()}`);
+  yield* check(Number(code) === 0, `Local ${arm} ${mode} child failed: ${stderr.trim()}`)
 
   const value = yield* Schema.decodeEffect(Schema.fromJsonString(schema))(stdout).pipe(
-    Effect.mapError((cause) => BenchError.make({ message: "Invalid local child capture", cause })),
-  );
+    Effect.mapError((cause) => BenchError.make({ message: 'Invalid local child capture', cause })),
+  )
 
-  yield* check(value.arm === arm, "Child captured another framework");
-  yield* save(file, value);
+  yield* check(value.arm === arm, 'Child captured another framework')
+  yield* save(file, value)
 
-  return value;
-}, Effect.scoped);
+  return value
+}, Effect.scoped)
 
 /** Capture every sample in a fresh child process. */
-export const local = Effect.fn("local")(function* (directory: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const out = path.resolve(directory);
-  const runs: Record<Framework, (typeof Timing.Type)[]> = { yielded: [], pi: [] };
+export const local = Effect.fn('local')(function*(directory: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const out = path.resolve(directory)
+  const runs: Record<Framework, (typeof Timing.Type)[]> = { yielded: [], pi: [] }
 
   for (let sample = 0; sample < 12; sample++) {
-    for (const arm of sample % 2 ? (["pi", "yielded"] as const) : frameworks)
-      runs[arm].push(yield* launch(out, arm, "timing", sample, Timing));
+    for (const arm of sample % 2 ? (['pi', 'yielded'] as const) : frameworks) {
+      runs[arm].push(yield* launch(out, arm, 'timing', sample, Timing))
+    }
   }
-  const summaries: Partial<Record<Framework, typeof ArmSummary.Type>> = {};
+  const summaries: Partial<Record<Framework, typeof ArmSummary.Type>> = {}
 
   for (const arm of frameworks) {
-    const code = yield* fs.readFileString(path.join(workspace, `dist/${arm}.mjs`));
-    const payload = yield* read(path.join(workspace, `dist/${arm}.mjs.map`), SourceMapPayload);
+    const code = yield* fs.readFileString(path.join(workspace, `dist/${arm}.mjs`))
+    const payload = yield* read(path.join(workspace, `dist/${arm}.mjs.map`), SourceMapPayload)
 
     const map = yield* Effect.try({
       try: () => sourceMap(payload),
-      catch: (cause) => BenchError.make({ message: "Invalid bundle source map", cause }),
-    });
+      catch: (cause) => BenchError.make({ message: 'Invalid bundle source map', cause }),
+    })
 
-    const starts = [0];
+    const starts = [0]
 
-    for (let i = 0; i < code.length; i++) if (code[i] === "\n") starts.push(i + 1);
+    for (let i = 0; i < code.length; i++) if (code[i] === '\n') starts.push(i + 1)
 
     const mapped = (offset: number) => {
       let lo = 0,
-        hi = starts.length - 1;
+        hi = starts.length - 1
 
       while (lo < hi) {
-        const mid = Math.ceil((lo + hi) / 2);
+        const mid = Math.ceil((lo + hi) / 2)
 
-        if (starts[mid] <= offset) lo = mid;
-        else hi = mid - 1;
+        if (starts[mid] <= offset) lo = mid
+        else hi = mid - 1
       }
 
-      return map.findEntry(lo, offset - starts[lo]);
-    };
+      return map.findEntry(lo, offset - starts[lo])
+    }
 
-    const countRuns = [];
+    const countRuns = []
 
     for (let sample = 0; sample < 3; sample++) {
-      const capture = yield* launch(out, arm, "coverage", sample, Coverage);
-      const coverage = capture.evidence.result.find((entry) => entry.url === `target://${arm}`);
+      const capture = yield* launch(out, arm, 'coverage', sample, Coverage)
+      const coverage = capture.evidence.result.find((entry) => entry.url === `target://${arm}`)
 
-      if (!coverage)
-        return yield* BenchError.make({ message: "Coverage omitted the target bundle" });
+      if (!coverage) {
+        return yield* BenchError.make({ message: 'Coverage omitted the target bundle' })
+      }
 
       const functions = coverage.functions
         .filter((f) => f.ranges[0].count > 0)
@@ -197,58 +199,55 @@ export const local = Effect.fn("local")(function* (directory: string) {
           ...mapped(f.ranges[0].startOffset),
           name: f.functionName,
           count: f.ranges[0].count,
-        }));
+        }))
 
-      yield* save(path.join(out, `${arm}-functions-${sample}.json`), functions);
+      yield* save(path.join(out, `${arm}-functions-${sample}.json`), functions)
 
       const count = (name: RegExp, file: RegExp) =>
         functions
           .filter(
-            (f) =>
-              name.test(f.name) && file.test("originalSource" in f ? (f.originalSource ?? "") : ""),
+            (f) => name.test(f.name) && file.test('originalSource' in f ? (f.originalSource ?? '') : ''),
           )
-          .reduce((sum, f) => sum + f.count, 0);
+          .reduce((sum, f) => sum + f.count, 0)
 
       countRuns.push({
         classes: count(/^makeClass\d*$/, /\/Schema\.[jt]s$/),
         structs: count(/^Struct\d*$/, /\/Schema\.[jt]s$/),
         wrappers: count(/^make\d*$/, /\/internal\/schema\/make\.[jt]s$/),
-      });
+      })
     }
-    const groups: Record<string, number> = {};
+    const groups: Record<string, number> = {}
 
     for (let sample = 0; sample < 7; sample++) {
-      const { evidence: profile } = yield* launch(out, arm, "profile", sample, Profile);
+      const { evidence: profile } = yield* launch(out, arm, 'profile', sample, Profile)
 
       yield* check(
         profile.samples.length === profile.timeDeltas.length,
-        "Profile sample timing mismatch",
-      );
-      const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+        'Profile sample timing mismatch',
+      )
+      const nodes = new Map(profile.nodes.map((node) => [node.id, node]))
 
       for (let i = 0; i < profile.samples.length; i++) {
-        const node = nodes.get(profile.samples[i]);
+        const node = nodes.get(profile.samples[i])
 
-        if (!node) return yield* BenchError.make({ message: "Profile references a missing node" });
-        const frame = node.callFrame;
+        if (!node) return yield* BenchError.make({ message: 'Profile references a missing node' })
+        const frame = node.callFrame
 
-        const location =
-          frame.url === `target://${arm}`
-            ? map.findEntry(frame.lineNumber, frame.columnNumber)
-            : {};
+        const location = frame.url === `target://${arm}`
+          ? map.findEntry(frame.lineNumber, frame.columnNumber)
+          : {}
 
-        const source =
-          "originalSource" in location && Predicate.isString(location.originalSource)
-            ? location.originalSource
-            : "";
+        const source = 'originalSource' in location && Predicate.isString(location.originalSource)
+          ? location.originalSource
+          : ''
 
         const group = /\/(Schema|SchemaAST)\.[jt]s$|\/internal\/schema\//.test(source)
-          ? "Schema/AST"
+          ? 'Schema/AST'
           : frame.url === `target://${arm}`
-            ? "other bundle code"
-            : "runtime/profiler/GC";
+          ? 'other bundle code'
+          : 'runtime/profiler/GC'
 
-        groups[group] = (groups[group] ?? 0) + profile.timeDeltas[i] / 1000 / 7;
+        groups[group] = (groups[group] ?? 0) + profile.timeDeltas[i] / 1000 / 7
       }
     }
     summaries[arm] = {
@@ -257,9 +256,9 @@ export const local = Effect.fn("local")(function* (directory: string) {
       timings: runs[arm].map((r) => r.evaluationMs),
       countRuns,
       sampledSelfMs: groups,
-    };
+    }
   }
-  const metadata = yield* Effect.sync(environment);
+  const metadata = yield* Effect.sync(environment)
 
   const summary = yield* Schema.decodeUnknownEffect(Summary)({
     node: metadata.node,
@@ -267,22 +266,22 @@ export const local = Effect.fn("local")(function* (directory: string) {
     cpu: metadata.cpu,
     arms: summaries,
   }).pipe(
-    Effect.mapError((cause) => BenchError.make({ message: "Incomplete local summary", cause })),
-  );
+    Effect.mapError((cause) => BenchError.make({ message: 'Incomplete local summary', cause })),
+  )
 
-  yield* save(path.join(out, "summary.json"), summary);
+  yield* save(path.join(out, 'summary.json'), summary)
 
-  return summary;
-});
+  return summary
+})
 
 export const command = Command.make(
-  "local",
+  'local',
   {
-    out: Flag.String("out").pipe(Flag.withDescription("Private capture directory")),
+    out: Flag.String('out').pipe(Flag.withDescription('Private capture directory')),
   },
-  Effect.fn(function* ({ out }) {
-    yield* Console.log(JSON.stringify(yield* local(out), null, 2));
+  Effect.fn(function*({ out }) {
+    yield* Console.log(JSON.stringify(yield* local(out), null, 2))
   }),
 ).pipe(
-  Command.withDescription("Measure fresh module evaluation CPU, coverage, and sampled self time."),
-);
+  Command.withDescription('Measure fresh module evaluation CPU, coverage, and sampled self time.'),
+)

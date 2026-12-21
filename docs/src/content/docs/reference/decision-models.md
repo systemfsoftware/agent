@@ -7,7 +7,7 @@ description: Evaluate typed decisions and retain a model choice for each Thread.
 
 Effect's `DecisionModel` evaluates schema-defined input and returns evidence.
 Your application owns confidence thresholds, routing, and side effects.
-`@yielded/agent-ai-decision` adds `AutoModel` for Thread model selection and a
+`@systemfsoftware/agent-ai-decision` adds `AutoModel` for Thread model selection and a
 language-model adapter for native decisions.
 
 ## Definitions and answers
@@ -30,29 +30,28 @@ provider-defined evidence, not an authorization decision or correctness guarante
 Describe at least two approved native model Layers and give the catalog a version:
 
 ```ts twoslash title="auto-model.ts" src="snippets/travel-planner/auto-model.ts#catalog"
-
 ```
 
 At host admission, authorize Thread access, validate input, and pass only permitted
 task context to `resolve`. Bind its returned native model to the Agent before running:
 
 ```ts twoslash
-import { Agent, AgentRuntime, Identifiers } from "@yielded/agent";
-import { Effect, Schema } from "effect";
+import { Agent, AgentRuntime, Identifiers } from '@systemfsoftware/agent'
+import { Effect, Schema } from 'effect'
 
-import { Assistant, ThreadAuthorization, ThreadModels } from "./auto-model.ts";
-declare const threadId: Identifiers.ThreadId;
-declare const rawInput: unknown;
+import { Assistant, ThreadAuthorization, ThreadModels } from './auto-model'
+declare const threadId: Identifiers.ThreadId
+declare const rawInput: unknown
 // ---cut---
-const run = Effect.gen(function* () {
-  const authorization = yield* ThreadAuthorization;
+const run = Effect.gen(function*() {
+  const authorization = yield* ThreadAuthorization
 
-  yield* authorization.authorize(threadId);
-  const input = yield* Schema.decodeUnknownEffect(Assistant.input)(rawInput);
-  const model = yield* ThreadModels.resolve({ threadId, state: { task: input } });
+  yield* authorization.authorize(threadId)
+  const input = yield* Schema.decodeUnknownEffect(Assistant.input)(rawInput)
+  const model = yield* ThreadModels.resolve({ threadId, state: { task: input } })
 
-  return yield* AgentRuntime.run(Agent.withModel(Assistant, model), input, { threadId });
-}).pipe(Effect.timeout("30 seconds"), Effect.scoped);
+  return yield* AgentRuntime.run(Agent.withModel(Assistant, model), input, { threadId })
+}).pipe(Effect.timeout('30 seconds'), Effect.scoped)
 ```
 
 Supply the host's `ThreadAuthorization`, a `DecisionModel`, native provider clients,
@@ -60,7 +59,7 @@ and a shared `SelectionStore` around this workflow. Keep selection and execution
 the caller's Scope and deadline; the Agent's generation budget starts after selection. Resolving the
 same Thread reuses its committed choice. Child agents use their configured
 native model; a separate per-child choice requires explicit host resolution.
-The [complete example](https://github.com/yielded-dev/agent/blob/main/docs/snippets/travel-planner/auto-model.ts)
+The [complete example](https://github.com/systemfsoftware/agent/blob/main/docs/snippets/travel-planner/auto-model.ts)
 includes provider and store wiring shared across two requests.
 
 ### Configuration and records
@@ -98,7 +97,7 @@ There are no implicit retries, fallback models, thresholds, or mid-Thread switch
 `LanguageModelDecisionModel.layer` requires a native `LanguageModel` supporting
 structured output and provides `DecisionModel`. All decisions share one
 `generateObject` call. Probabilities are model estimates. The
-[provider-neutral example](https://github.com/yielded-dev/agent/blob/main/packages/ai-decision/examples/language-model.ts)
+[provider-neutral example](https://github.com/systemfsoftware/agent/blob/main/packages/ai-decision/examples/language-model.ts)
 shows the composition.
 
 ## TypeSafe client
@@ -119,5 +118,5 @@ allows two-decimal rounding drift and rescales accepted distributions.
 Input encoding failures use `InvalidUserInputError`; invalid answers use
 `InvalidOutputError`. Structured-output and provider failures retain their typed
 errors. Compose retries and timeouts explicitly. Read the
-[decision example](https://github.com/yielded-dev/agent/blob/main/packages/ai-decision/examples/decision.ts)
+[decision example](https://github.com/systemfsoftware/agent/blob/main/packages/ai-decision/examples/decision.ts)
 for ordinary assessments without model selection.

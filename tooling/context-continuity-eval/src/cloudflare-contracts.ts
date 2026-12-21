@@ -1,29 +1,23 @@
-import * as Agent from "@yielded/agent/agent";
-import { AgentPolicy } from "@yielded/agent/agent-policy";
-import { CanonicalRecordEnvelope, DefinitionDigestInput } from "@yielded/agent/records";
-import { ExecutionCheckpoint } from "@yielded/agent/thread-store";
-import { Schema } from "effect";
+import * as Agent from '@systemfsoftware/agent/agent'
+import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
+import { CanonicalRecordEnvelope, DefinitionDigestInput } from '@systemfsoftware/agent/records'
+import { ExecutionCheckpoint } from '@systemfsoftware/agent/thread-store'
+import { Schema } from 'effect'
 
-import {
-  CompactionEvidence,
-  ModelUsage,
-  ProjectStatus,
-  RestartEvidence,
-  RunContinuationEvidence,
-} from "./contracts.ts";
-import { ModelId, MAX_OUTPUT_TOKENS } from "./live-model.ts";
-import { pressureInstructions, pressureToolkit } from "./pressure.ts";
-import { RequestAudit } from "./request-audit.ts";
+import { CompactionEvidence, ModelUsage, ProjectStatus, RestartEvidence, RunContinuationEvidence } from './contracts'
+import { MAX_OUTPUT_TOKENS, ModelId } from './live-model'
+import { pressureInstructions, pressureToolkit } from './pressure'
+import { RequestAudit } from './request-audit'
 
 export const CloudflareIdentity = Schema.Struct({
   sourceCommit: Schema.String,
   dirtyWorkingTree: Schema.Boolean,
-  profile: Schema.Literal("pressure-cloudflare-v1"),
+  profile: Schema.Literal('pressure-cloudflare-v1'),
   model: ModelId,
   seed: Schema.Literal(17),
   contextTokenLimit: Schema.Literal(16_000),
   maxCostMicrousd: Schema.Literal(10_000_000),
-});
+})
 
 export const CloudflareSnapshot = Schema.Struct({
   identity: CloudflareIdentity,
@@ -36,9 +30,9 @@ export const CloudflareSnapshot = Schema.Struct({
   restarts: Schema.Array(RestartEvidence),
   runContinuation: RunContinuationEvidence,
   activeBeforeSettlement: Schema.NullOr(ExecutionCheckpoint),
-});
+})
 
-export const cloudflareDefinition = Agent.make("context-continuity-cloudflare", {
+export const cloudflareDefinition = Agent.make('context-continuity-cloudflare', {
   input: Schema.String,
   output: ProjectStatus,
   instructions: pressureInstructions,
@@ -46,27 +40,27 @@ export const cloudflareDefinition = Agent.make("context-continuity-cloudflare", 
   policy: AgentPolicy.make({
     maxTurns: 16,
     maxToolCalls: 24,
-    maxDuration: "8 minutes",
+    maxDuration: '8 minutes',
     toolConcurrency: 1,
     contextTokenLimit: 16_000,
-    onExhaustion: "fail",
+    onExhaustion: 'fail',
   }),
-});
+})
 
 export const cloudflareModelSettings = {
   max_output_tokens: MAX_OUTPUT_TOKENS,
-  reasoning: { effort: "low" },
+  reasoning: { effort: 'low' },
   store: false,
-  service_tier: "default",
+  service_tier: 'default',
   strictJsonSchema: true,
-} as const;
+} as const
 
 export const cloudflareDefinitions = (identity: typeof CloudflareIdentity.Type) =>
   DefinitionDigestInput.make({
     agent: {
       sourceCommit: identity.sourceCommit,
       profile: identity.profile,
-      scenario: "harbor-handoff-v2",
+      scenario: 'harbor-handoff-v2',
       contextTokenLimit: 16_000,
     },
     model: { name: identity.model, ...cloudflareModelSettings },
@@ -74,4 +68,4 @@ export const cloudflareDefinitions = (identity: typeof CloudflareIdentity.Type) 
       name,
       revision: identity.sourceCommit,
     })),
-  });
+  })

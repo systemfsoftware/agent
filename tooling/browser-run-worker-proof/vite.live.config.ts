@@ -1,8 +1,8 @@
-import { defineConfig } from "vite-plus";
+import { defineConfig } from 'vite'
 
 export default defineConfig({
   test: {
-    include: ["live/checkout.test.ts"],
+    include: ['live/checkout.test.ts'],
     cache: false,
     retry: 0,
     maxWorkers: 1,
@@ -10,4 +10,4 @@ export default defineConfig({
     testTimeout: 7_200_000,
     hookTimeout: 300_000,
   },
-});
+})

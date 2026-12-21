@@ -1,56 +1,72 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as PgClient from "@effect/sql-pg/PgClient";
-import { it } from "@effect/vitest";
-import * as PostgresStorage from "@yielded/agent-storage-postgres/postgres-storage";
-import { durableCoordinatorConformance } from "@yielded/agent-testing/durable-coordinator-conformance";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
+import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
+import * as PgClient from '@effect/sql-pg/PgClient'
+import { it } from '@effect/vitest'
+import * as PostgresStorage from '@systemfsoftware/agent-storage-postgres/postgres-storage'
+import {
+  durableCoordinatorConformance,
+  type DurableCoordinatorStorage,
+} from '@systemfsoftware/agent-testing/durable-coordinator-conformance'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Redacted from 'effect/Redacted'
 
-/** Keep coordinator checks outside the adapter package to avoid a storage-postgres -> testing cycle. */
-const adminUrl =
-  process.env.EFFECT_AGENT_TEST_POSTGRES_URL ??
-  "postgres://postgres:postgres@localhost:55432/effect_agent";
+import { MAX_CHECKED_OUT_DATABASES, withIntegresqlDatabase } from './postgres-server.js'
 
-let databaseCounter = 0;
+/**
+ * Keep coordinator checks outside the adapter package to avoid a storage-postgres -> testing cycle.
+ * Unset, the suite boots Postgres in the house microVM and checks a database out of IntegreSQL.
+ */
+const configuredUrl = process.env.EFFECT_AGENT_TEST_POSTGRES_URL
 
-const admin = (statement: string) =>
+let databaseCounter = 0
+
+const admin = (url: string, statement: string) =>
   Effect.flatMap(PgClient.PgClient, (sql) => sql.unsafe(statement)).pipe(
-    Effect.provide(PgClient.layer({ url: Redacted.make(adminUrl), maxConnections: 1 })),
+    Effect.provide(PgClient.layer({ url: Redacted.make(url), maxConnections: 1 })),
     Effect.orDie,
-  );
+  )
 
-/** A database per run; `WITH (FORCE)` ends any pooled connection the run left open. */
+/** A database per run from IntegreSQL, or one this suite owns when a server is configured. */
 const withTemporaryDatabase = <A, E>(
+  use: (url: string) => Effect.Effect<A, E>,
+): Effect.Effect<A, E> =>
+  configuredUrl === undefined
+    ? withIntegresqlDatabase(use).pipe(Effect.orDie)
+    : withOwnedDatabase(configuredUrl, use)
+
+const withOwnedDatabase = <A, E>(
+  adminUrl: string,
   use: (url: string) => Effect.Effect<A, E>,
 ): Effect.Effect<A, E> =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
-      databaseCounter = databaseCounter + 1;
+      databaseCounter = databaseCounter + 1
 
-      return `effect_agent_certification_${process.pid}_${databaseCounter}`;
-    }).pipe(Effect.tap((database) => admin(`CREATE DATABASE ${database}`))),
+      return `effect_agent_certification_${process.pid}_${databaseCounter}`
+    }).pipe(Effect.tap((database) => admin(adminUrl, `CREATE DATABASE ${database}`))),
     (database) => {
-      const url = new URL(adminUrl);
+      const url = new URL(adminUrl)
 
-      url.pathname = `/${database}`;
+      url.pathname = `/${database}`
 
-      return use(url.toString());
+      return use(url.toString())
     },
-    (database) => admin(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`).pipe(Effect.ignore),
-  );
+    (database) => admin(adminUrl, `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`).pipe(Effect.ignore),
+  )
 
 const combinedAdapters = (url: string) =>
   PostgresStorage.layerWith({ observationPollInterval: 1 }).pipe(
     Layer.provideMerge(NodeCrypto.layer),
-    Layer.provideMerge(PgClient.layer({ url: Redacted.make(url) })),
-  );
+    Layer.provideMerge(PgClient.layer({ url: Redacted.make(url), maxConnections: 4 })),
+  )
+
+// Each cell checks out its own database; adapter connection failures are defects of the fixture.
+const withStorage = <A, E>(cell: Effect.Effect<A, E, DurableCoordinatorStorage>): Effect.Effect<A, E> =>
+  withTemporaryDatabase((url) => cell.pipe(Effect.provide(Layer.orDie(combinedAdapters(url)))))
 
 it.effect(
-  "converges PostgreSQL coordinator recovery after injected faults",
-  () =>
-    withTemporaryDatabase((url) =>
-      durableCoordinatorConformance.pipe(Effect.provide(combinedAdapters(url))),
-    ),
+  'converges PostgreSQL coordinator recovery after injected faults',
+  // At four connections a cell, every held database together stays under max_connections of 200.
+  () => durableCoordinatorConformance({ withStorage, concurrency: MAX_CHECKED_OUT_DATABASES }),
   300_000,
-);
+)

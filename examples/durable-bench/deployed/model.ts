@@ -1,34 +1,34 @@
-import { Schema } from "effect";
+import { Schema } from 'effect'
 
 import {
-  Counts,
   ColdResult,
+  Counts,
   Failure,
   FixtureCompatibility,
+  History,
+  Identity,
   MetricsResult,
   ObjectPhases,
   ProviderCall,
-  History,
-  Identity,
   Query,
   RouteProbe,
   SeedCheckpoint,
   SeedResult,
   Target,
   WorkerStart,
-} from "./worker/protocol.ts";
-import { UsageSnapshot } from "./worker/usage.ts";
+} from './worker/protocol'
+import { UsageSnapshot } from './worker/usage'
 
-export const DriverRequestId = Schema.NonEmptyString.check(Schema.isMaxLength(512));
+export const DriverRequestId = Schema.NonEmptyString.check(Schema.isMaxLength(512))
 
 export const DriverRecovery = Schema.Struct({
   requestId: DriverRequestId,
   polls: Schema.Natural,
   resubmissions: Schema.Natural,
   error: Schema.String,
-});
+})
 
-export const ProfileType = Schema.Literals(["cpu", "memory"]);
+export const ProfileType = Schema.Literals(['cpu', 'memory'])
 
 export const CostPlan = Schema.Struct({
   imports: Schema.Natural,
@@ -36,7 +36,7 @@ export const CostPlan = Schema.Struct({
   turns: Schema.Natural,
   turnRows: Schema.Natural,
   reservedRows: Schema.Natural,
-});
+})
 
 export const Reservation = Schema.Struct({
   id: Schema.String,
@@ -44,7 +44,7 @@ export const Reservation = Schema.Struct({
   rollingRows: Schema.Natural,
   limit: Schema.Natural,
   at: Schema.Number,
-});
+})
 
 export const Profile = Schema.Struct({
   type: ProfileType,
@@ -62,9 +62,9 @@ export const Profile = Schema.Struct({
   completedAtEnd: Schema.optionalKey(Schema.Natural),
   file: Schema.String,
   sourceMap: Schema.String,
-});
+})
 
-export type Profile = typeof Profile.Type;
+export type Profile = typeof Profile.Type
 
 export const Options = Schema.Struct({
   writes: Schema.optionalKey(Schema.Boolean),
@@ -96,15 +96,15 @@ export const Options = Schema.Struct({
   rigorous: Schema.Boolean,
   baseline: Schema.optionalKey(Schema.String),
   candidate: Schema.optionalKey(Schema.String),
-});
+})
 
-export type Options = typeof Options.Type;
+export type Options = typeof Options.Type
 
 export const Dispatch = Schema.Struct({
   id: Schema.NonEmptyString,
   source: Schema.NonEmptyString,
   completed: Schema.Boolean,
-});
+})
 
 export const Invocation = Schema.Struct({
   invocationId: Schema.optionalKey(Schema.String),
@@ -127,27 +127,27 @@ export const Invocation = Schema.Struct({
   target: Schema.optionalKey(Target),
   object: Schema.optionalKey(Schema.String),
   sample: Schema.optionalKey(Schema.String),
-});
+})
 
-export type Invocation = typeof Invocation.Type;
+export type Invocation = typeof Invocation.Type
 
 export const FirstTextSource = Schema.Literals([
-  "watchText",
-  "watchEvents",
-  "nativeStream",
-  "settlementRecord",
-]);
+  'watchText',
+  'watchEvents',
+  'nativeStream',
+  'settlementRecord',
+])
 
-export type FirstTextSource = typeof FirstTextSource.Type;
+export type FirstTextSource = typeof FirstTextSource.Type
 
-export const WorkerBuild = Schema.Struct({ bundle: Schema.String, build: Schema.String });
-export type WorkerBuild = typeof WorkerBuild.Type;
+export const WorkerBuild = Schema.Struct({ bundle: Schema.String, build: Schema.String })
+export type WorkerBuild = typeof WorkerBuild.Type
 
 export const DriverIdentity = Schema.Struct({
   isolate: Schema.String,
   incarnation: Schema.String,
   constructedMs: Schema.Number,
-});
+})
 
 export const Sample = Schema.Struct({
   ...Query.fields,
@@ -158,11 +158,11 @@ export const Sample = Schema.Struct({
   controllerEndedMs: Schema.optionalKey(Schema.Number),
   wave: Schema.optionalKey(Schema.Natural),
   peers: Schema.optionalKey(Schema.Array(Schema.String)),
-  build: Schema.Literals(["working", "baseline", "candidate"]),
+  build: Schema.Literals(['working', 'baseline', 'candidate']),
   epoch: Schema.Natural,
-  order: Schema.optionalKey(Schema.Literals(["AB", "BA"])),
+  order: Schema.optionalKey(Schema.Literals(['AB', 'BA'])),
   repeat: Schema.Natural,
-  state: Schema.Literals(["cold", "warmup", "warm", "preparation", "recovery"]),
+  state: Schema.Literals(['cold', 'warmup', 'warm', 'preparation', 'recovery']),
   preparationTables: Schema.optionalKey(Counts),
   coldBoundary: Schema.optionalKey(ColdResult),
   workerStart: Schema.optionalKey(WorkerStart),
@@ -170,7 +170,7 @@ export const Sample = Schema.Struct({
   workerStartMs: Schema.optionalKey(Schema.Number),
   coldStartToFirstTextMs: Schema.optionalKey(Schema.Number),
   coldStartToCompletionMs: Schema.optionalKey(Schema.Number),
-  status: Schema.Literals(["running", "ok", "failed", "invalidated"]),
+  status: Schema.Literals(['running', 'ok', 'failed', 'invalidated']),
   driverMs: Schema.optionalKey(Schema.Number),
   firstTextMs: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   observerToCompletionMs: Schema.optionalKey(Schema.Number),
@@ -207,50 +207,50 @@ export const Sample = Schema.Struct({
   directoryUsed: Schema.optionalKey(Schema.Boolean),
   fingerprints: Schema.optionalKey(Schema.Array(Schema.String)),
   error: Schema.optionalKey(Schema.String),
-});
+})
 
-export type Sample = typeof Sample.Type;
+export type Sample = typeof Sample.Type
 
 export const Cleanup = Schema.Struct({
   verified: Schema.Boolean,
   workers: Schema.Array(Schema.String),
   namespaces: Schema.Array(Schema.String),
   buckets: Schema.Array(Schema.String),
-});
+})
 
-export type Cleanup = typeof Cleanup.Type;
+export type Cleanup = typeof Cleanup.Type
 
 export const BuildEvent = Schema.Union([
-  Schema.TaggedStruct("Batch", {
+  Schema.TaggedStruct('Batch', {
     result: SeedResult,
     driverMs: Schema.Number,
     colo: Schema.NullOr(Schema.String),
   }),
-  Schema.TaggedStruct("Failed", {
+  Schema.TaggedStruct('Failed', {
     completed: Schema.Natural,
     driverMs: Schema.Number,
     error: Schema.String,
     colo: Schema.NullOr(Schema.String),
   }),
-]);
+])
 
-export type BuildEvent = typeof BuildEvent.Type;
+export type BuildEvent = typeof BuildEvent.Type
 
 export const HistoryBuild = Schema.Struct({
   target: Target,
   object: Schema.String,
   history: Schema.Int,
   ttftMs: Query.fields.ttftMs,
-  status: Schema.Literals(["running", "paused", "ok", "failed"]),
+  status: Schema.Literals(['running', 'paused', 'ok', 'failed']),
   completed: Schema.Natural,
   startedMs: Schema.optionalKey(Schema.Number),
   resumed: Schema.optionalKey(Schema.Boolean),
   driverMs: Schema.optionalKey(Schema.Number),
   batches: Schema.Array(BuildEvent.members[0]),
   error: Schema.optionalKey(Schema.String),
-});
+})
 
-export type HistoryBuild = typeof HistoryBuild.Type;
+export type HistoryBuild = typeof HistoryBuild.Type
 
 export const Result = Schema.Struct({
   version: Schema.Literal(4),
@@ -295,7 +295,7 @@ export const Result = Schema.Struct({
         label: Schema.String,
         revision: Schema.String,
         tree: Schema.String,
-        kind: Schema.Literal("commit-archive"),
+        kind: Schema.Literal('commit-archive'),
       }),
     ),
   ),
@@ -336,7 +336,7 @@ export const Result = Schema.Struct({
   fixtureChecks: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
-        label: Schema.Literals(["working", "baseline", "candidate"]),
+        label: Schema.Literals(['working', 'baseline', 'candidate']),
         history: Schema.Natural,
         formatKey: Schema.String,
         build: Schema.String,
@@ -350,7 +350,7 @@ export const Result = Schema.Struct({
       history: Schema.Int,
       fingerprint: Schema.String,
       tables: Schema.Record(Schema.String, Schema.Natural),
-      mode: Schema.Literals(["import", "replay"]),
+      mode: Schema.Literals(['import', 'replay']),
       label: Schema.optionalKey(Schema.String),
       formatKey: Schema.optionalKey(Schema.String),
       fallbackReason: Schema.optionalKey(Schema.String),
@@ -382,7 +382,7 @@ export const Result = Schema.Struct({
         build: Sample.fields.build,
         epoch: Schema.Natural,
         sample: Schema.String,
-        outcome: Schema.Literals(["completed", "failed"]),
+        outcome: Schema.Literals(['completed', 'failed']),
       }),
     ),
   ),
@@ -396,7 +396,7 @@ export const Result = Schema.Struct({
         repeat: Schema.Natural,
         sample: Schema.String,
         replacementSample: Schema.String,
-        reason: Schema.Literals(["incarnation-lost", "storage-reset", "object-connection-lost"]),
+        reason: Schema.Literals(['incarnation-lost', 'storage-reset', 'object-connection-lost']),
         error: Schema.String,
       }),
     ),
@@ -412,9 +412,9 @@ export const Result = Schema.Struct({
       directoryIdentity: Schema.optionalKey(Identity),
       objectBuild: Schema.optionalKey(Schema.String),
       directoryBuild: Schema.optionalKey(Schema.String),
-      phase: Schema.optionalKey(Schema.Literals(["routes", "identity", "reset"])),
+      phase: Schema.optionalKey(Schema.Literals(['routes', 'identity', 'reset'])),
       outcome: Schema.optionalKey(
-        Schema.Literals(["ready", "placeholder", "wrong-build", "unavailable"]),
+        Schema.Literals(['ready', 'placeholder', 'wrong-build', 'unavailable']),
       ),
       routes: Schema.optionalKey(Schema.Array(RouteProbe)),
       driverBuild: Schema.optionalKey(Schema.String),
@@ -432,7 +432,7 @@ export const Result = Schema.Struct({
   complete: Schema.Boolean,
   diagnostic: Schema.optionalKey(
     Schema.Struct({
-      kind: Schema.Literal("snapshot-cpu"),
+      kind: Schema.Literal('snapshot-cpu'),
       epoch: Schema.Literal(0),
       complete: Schema.Boolean,
       query: Schema.optionalKey(Query),
@@ -453,28 +453,28 @@ export const Result = Schema.Struct({
       resetCompletedMs: Schema.optionalKey(Schema.Number),
       turnCompletedMs: Schema.optionalKey(Schema.Number),
       coverage: Schema.Literals([
-        "unverified",
-        "same-isolate-unverified",
-        "cold-work-not-captured",
+        'unverified',
+        'same-isolate-unverified',
+        'cold-work-not-captured',
       ]),
     }),
   ),
-});
+})
 
-export type Result = typeof Result.Type;
+export type Result = typeof Result.Type
 
-export const DriverRequest = Schema.Struct({ query: Query, targetUrl: Schema.String });
+export const DriverRequest = Schema.Struct({ query: Query, targetUrl: Schema.String })
 
 export const BuildRequest = Schema.Struct({
   ...DriverRequest.fields,
   from: Schema.Natural,
   startedMs: Schema.optionalKey(Schema.Number),
-});
+})
 
 export const HistoryCheckpoint = Schema.Struct({
   ...SeedCheckpoint.fields,
   driverMs: Schema.Number,
-});
+})
 
 export const MeasureRequest = Schema.Struct({
   requestId: DriverRequestId,
@@ -485,9 +485,9 @@ export const MeasureRequest = Schema.Struct({
   isolateCold: Schema.optionalKey(Schema.Boolean),
   quiescent: Schema.Boolean,
   resetBeforeMetrics: Schema.optionalKey(Schema.Boolean),
-});
+})
 
-export type MeasureRequest = typeof MeasureRequest.Type;
+export type MeasureRequest = typeof MeasureRequest.Type
 
 export const MeasureResponse = Schema.Struct({
   workerStart: Schema.optionalKey(WorkerStart),
@@ -512,33 +512,33 @@ export const MeasureResponse = Schema.Struct({
   primed: Schema.optionalKey(Identity),
   admissionMs: Schema.optionalKey(Schema.Number),
   colo: Schema.NullOr(Schema.String),
-});
+})
 
 export const StoredMeasureResponse = Schema.Struct({
   status: Schema.Int,
   body: Schema.Union([MeasureResponse, Failure]),
-});
+})
 
-export type StoredMeasureResponse = typeof StoredMeasureResponse.Type;
+export type StoredMeasureResponse = typeof StoredMeasureResponse.Type
 
 export const StoredMeasurement = Schema.Struct({
   request: MeasureRequest,
   outcome: Schema.optionalKey(StoredMeasureResponse),
-});
+})
 
-export type StoredMeasurement = typeof StoredMeasurement.Type;
+export type StoredMeasurement = typeof StoredMeasurement.Type
 
-const measurementIdentity = { requestId: DriverRequestId, build: Schema.String };
+const measurementIdentity = { requestId: DriverRequestId, build: Schema.String }
 
 export const MeasureOutcome = Schema.Union([
-  Schema.TaggedStruct("NotReceived", measurementIdentity),
-  Schema.TaggedStruct("Running", measurementIdentity),
-  Schema.TaggedStruct("Complete", {
+  Schema.TaggedStruct('NotReceived', measurementIdentity),
+  Schema.TaggedStruct('Running', measurementIdentity),
+  Schema.TaggedStruct('Complete', {
     ...measurementIdentity,
     outcome: StoredMeasureResponse,
   }),
-]);
+])
 
-export type MeasureOutcome = typeof MeasureOutcome.Type;
+export type MeasureOutcome = typeof MeasureOutcome.Type
 
-export const Health = Schema.Struct({ ok: Schema.Literal(true), build: Schema.String });
+export const Health = Schema.Struct({ ok: Schema.Literal(true), build: Schema.String })

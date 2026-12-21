@@ -1,35 +1,36 @@
 import {
   CodeExecutionHost,
+  CodeExecutionProtocolError,
+  type CodeExecutionRequest,
   CodeExecutionResourceUse,
   CodeExecutionResult,
   CodeExecutionTimeoutError,
   CodeExecutor,
+  type CodeExecutorExecute,
   CodeExecutorStartError,
   CodeExecutorTerminatedError,
   CodeExecutorUnsupportedError,
-  CodeExecutionProtocolError,
   CodeHostCall,
   CodeHostCallLimitError,
   CodeHostCallResult,
   CodeOutputLimitError,
   CodeProgramFailedError,
   CodeSourceError,
-  type CodeExecutorExecute,
-  type CodeExecutionRequest,
-} from "@yielded/agent/code-executor";
-import { SandboxImplementation } from "@yielded/agent/sandbox";
-import { RpcTarget } from "cloudflare:workers";
-import * as Clock from "effect/Clock";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
-import * as Schema from "effect/Schema";
+} from '@systemfsoftware/agent/code-executor'
+import { SandboxImplementation } from '@systemfsoftware/agent/sandbox'
+import { RpcTarget } from 'cloudflare:workers'
+import * as Clock from 'effect/Clock'
+import * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as Fiber from 'effect/Fiber'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Queue from 'effect/Queue'
+import * as Schema from 'effect/Schema'
 
-import { safeCauseDiagnostic, safeCauseMessage } from "./internal/boundary.ts";
+import { safeCauseDiagnostic, safeCauseMessage } from './internal/boundary'
+import { normalizeCodeModeProgram } from './internal/CodeModeProgram'
 
 /**
  * The Cloudflare Dynamic Worker `CodeExecutor` adapter (C4 of ADR-0017;
@@ -37,22 +38,29 @@ import { safeCauseDiagnostic, safeCauseMessage } from "./internal/boundary.ts";
  * with `globalOutbound: null`, so generated code has no ambient network,
  * bindings, or secrets; its only authority is the pass-scoped RPC target that
  * routes back into the owning event's `CodeExecutionHost` service. Platform
- * CPU limits stop synchronous runaway programs; the executor-owned wall-clock
+ * CPU limits stop synchronous runaway programs, defaulting to the pass's wall-clock budget when
+ * `limits.cpuMillis` is unset; the executor-owned wall-clock
  * deadline interrupts asynchronously suspended passes. Deployment class `E`
  * only: the adapter records no persistent state and a later pass may run in a
  * completely different isolate.
  */
+/** The CPU bound applied when a pass names none: its wall-clock budget, capped at the schema's five minutes. */
+const MAX_DEFAULT_CPU_MILLIS = 5 * 60 * 1000
+
+const defaultCpuMillis = (maxWallTime: Duration.Duration) =>
+  Math.min(MAX_DEFAULT_CPU_MILLIS, Math.max(1, Math.ceil(Duration.toMillis(maxWallTime))))
+
 export const dynamicWorkerImplementation = SandboxImplementation.make({
-  isolation: "isolated",
-  identity: "cloudflare-dynamic-worker",
-});
+  isolation: 'isolated',
+  identity: 'cloudflare-dynamic-worker',
+})
 
 interface CodeModePassHost extends Rpc.RpcTargetBranded {
-  readonly call: (hostCall: unknown) => Promise<unknown>;
+  readonly call: (hostCall: unknown) => Promise<unknown>
 }
 
 interface CodeModeHarnessEntrypoint extends Rpc.WorkerEntrypointBranded {
-  readonly run: (host: CodeModePassHost) => Promise<unknown>;
+  readonly run: (host: CodeModePassHost) => Promise<unknown>
 }
 
 /**
@@ -63,24 +71,24 @@ interface CodeModeHarnessEntrypoint extends Rpc.WorkerEntrypointBranded {
  * remote stub to that RPC call; no request state lives at module scope.
  */
 class CodeModePassHostTarget extends RpcTarget implements CodeModePassHost {
-  readonly #dispatch: (hostCall: unknown) => Promise<unknown>;
+  readonly #dispatch: (hostCall: unknown) => Promise<unknown>
 
   constructor(dispatch: (hostCall: unknown) => Promise<unknown>) {
-    super();
-    this.#dispatch = dispatch;
+    super()
+    this.#dispatch = dispatch
   }
 
   call(hostCall: unknown): Promise<unknown> {
-    return this.#dispatch(hostCall);
+    return this.#dispatch(hostCall)
   }
 }
 
 /**
  * The fixed harness loaded as the dynamic worker's main module. The generated
- * source becomes `program.mjs` (`export default (<expression>);`) — a module,
- * never `eval`. The harness installs namespace globals and a bounded console,
- * imports the program, invokes it exactly once, and returns one envelope the
- * host validates through Effect Schema.
+ * source becomes `program.js` — a module, never `eval` — holding one default
+ * export. The harness installs namespace globals and a bounded console, imports
+ * the program, invokes it exactly once, and returns one envelope the host
+ * validates through Effect Schema.
  */
 const HARNESS_MODULE = String.raw`
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -228,53 +236,53 @@ export default class CodeModeHarness extends WorkerEntrypoint {
     }
   }
 }
-`;
+`
 
 const BoundedLogs = Schema.Array(Schema.String.check(Schema.isMaxLength(16 * 1024))).check(
   Schema.isMaxLength(4_096),
-);
+)
 
-const HarnessCompleted = Schema.TaggedStruct("completed", {
+const HarnessCompleted = Schema.TaggedStruct('completed', {
   value: Schema.Json,
   logs: BoundedLogs,
   hostCalls: Schema.Natural,
   logBytes: Schema.Natural,
   resultBytes: Schema.Natural,
-});
+})
 
-const HarnessNotAFunction = Schema.TaggedStruct("source-not-a-function", {
+const HarnessNotAFunction = Schema.TaggedStruct('source-not-a-function', {
   actual: Schema.String,
-});
+})
 
-const HarnessProgramFailed = Schema.TaggedStruct("program-failed", {
-  reason: Schema.Literals(["threw", "rejected", "non-json-result"]),
+const HarnessProgramFailed = Schema.TaggedStruct('program-failed', {
+  reason: Schema.Literals(['threw', 'rejected', 'non-json-result']),
   thrown: Schema.Json,
   message: Schema.String,
   logs: BoundedLogs,
-});
+})
 
-const HarnessLogLimit = Schema.TaggedStruct("log-limit", {
+const HarnessLogLimit = Schema.TaggedStruct('log-limit', {
   observed: Schema.Natural,
   logs: BoundedLogs,
-});
+})
 
-const HarnessArgumentLimit = Schema.TaggedStruct("argument-limit", {
+const HarnessArgumentLimit = Schema.TaggedStruct('argument-limit', {
   observed: Schema.Natural,
   logs: BoundedLogs,
-});
+})
 
-const HarnessResultLimit = Schema.TaggedStruct("result-limit", {
+const HarnessResultLimit = Schema.TaggedStruct('result-limit', {
   observed: Schema.Natural,
   logs: BoundedLogs,
-});
+})
 
-const HarnessHostCallLimit = Schema.TaggedStruct("host-call-limit", {
+const HarnessHostCallLimit = Schema.TaggedStruct('host-call-limit', {
   logs: BoundedLogs,
-});
+})
 
-const HarnessProtocol = Schema.TaggedStruct("protocol", {
+const HarnessProtocol = Schema.TaggedStruct('protocol', {
   message: Schema.String,
-});
+})
 
 const HarnessOutcome = Schema.Union([
   HarnessCompleted,
@@ -285,7 +293,7 @@ const HarnessOutcome = Schema.Union([
   HarnessResultLimit,
   HarnessHostCallLimit,
   HarnessProtocol,
-]);
+])
 
 const HarnessPassConfig = Schema.Struct({
   namespaces: Schema.Array(
@@ -300,57 +308,56 @@ const HarnessPassConfig = Schema.Struct({
     maxHostCalls: Schema.Natural,
     maxHostCallArgumentBytes: Schema.Natural,
   }),
-});
+})
 
-const encodeHarnessPassConfig = Schema.encodeSync(HarnessPassConfig);
-const encodeJsonPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
-const decodeJsonPayload = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
+const encodeHarnessPassConfig = Schema.encodeSync(HarnessPassConfig)
+const encodeJsonPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Json))
+const decodeJsonPayload = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json))
 
 const decodeHarnessOutcome = (value: unknown) => {
   try {
-    return Schema.decodeUnknownOption(HarnessOutcome)(value);
+    return Schema.decodeUnknownOption(HarnessOutcome)(value)
   } catch {
-    return Option.none<typeof HarnessOutcome.Type>();
+    return Option.none<typeof HarnessOutcome.Type>()
   }
-};
+}
 
 const decodeHostCall = (value: unknown) => {
   try {
-    return Schema.decodeUnknownOption(CodeHostCall)(value);
+    return Schema.decodeUnknownOption(CodeHostCall)(value)
   } catch {
-    return Option.none<CodeHostCall>();
+    return Option.none<CodeHostCall>()
   }
-};
+}
 
 const decodeHostCallResult = (value: unknown) => {
   try {
-    return Schema.decodeUnknownOption(CodeHostCallResult)(value);
+    return Schema.decodeUnknownOption(CodeHostCallResult)(value)
   } catch {
-    return Option.none<CodeHostCallResult>();
+    return Option.none<CodeHostCallResult>()
   }
-};
+}
 
 /** Dispose a Cloudflare RPC handle when the runtime supplies its untyped disposal hook. @internal */
 export const disposeRpcHandle = (handle: unknown): Effect.Effect<void> =>
   Effect.try({
     try: () => {
-      if ((typeof handle !== "object" && typeof handle !== "function") || handle === null) return;
-      if (!(Symbol.dispose in handle)) return;
-      const dispose = Reflect.get(handle, Symbol.dispose);
+      if ((typeof handle !== 'object' && typeof handle !== 'function') || handle === null) return
+      if (!(Symbol.dispose in handle)) return
+      const dispose = Reflect.get(handle, Symbol.dispose)
 
-      if (typeof dispose === "function") {
-        Reflect.apply(dispose, handle, []);
+      if (typeof dispose === 'function') {
+        Reflect.apply(dispose, handle, [])
       }
     },
-    catch: (cause) =>
-      safeCauseDiagnostic(cause, "The Cloudflare RPC disposal hook failed without a diagnostic"),
+    catch: (cause) => safeCauseDiagnostic(cause, 'The Cloudflare RPC disposal hook failed without a diagnostic'),
   }).pipe(
     Effect.catch((diagnostic) =>
       Effect.logWarning(`Cloudflare RPC handle disposal failed: ${diagnostic}`).pipe(
         Effect.ignoreCause,
-      ),
+      )
     ),
-  );
+  )
 
 /**
  * Project a host outcome to the plain JSON envelope the harness reads. A
@@ -360,195 +367,204 @@ export const disposeRpcHandle = (handle: unknown): Effect.Effect<void> =>
  * `Schema.encodeSync`, which would reject a plain object.
  */
 interface EncodedHostResultPayload {
-  readonly encodedPayload: string;
-  readonly resultBytes: number;
+  readonly encodedPayload: string
+  readonly resultBytes: number
 }
 
 const encodeHostResultPayload = (
   outcome: CodeHostCallResult,
 ): EncodedHostResultPayload | undefined => {
   try {
-    const payload = outcome._tag === "CodeHostCallSuccess" ? outcome.value : outcome.error;
-    const encodedPayload = encodeJsonPayload(payload);
+    const payload = outcome._tag === 'CodeHostCallSuccess' ? outcome.value : outcome.error
+    const encodedPayload = encodeJsonPayload(payload)
 
     return {
       encodedPayload,
       resultBytes: utf8ByteLength(encodedPayload),
-    };
+    }
   } catch {
-    return undefined;
+    return undefined
   }
-};
+}
 
 const utf8ByteLength = (value: string): number => {
-  let total = 0;
+  let total = 0
 
   for (const character of value) {
-    const codePoint = character.codePointAt(0) ?? 0;
+    const codePoint = character.codePointAt(0) ?? 0
 
-    total += codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4;
+    total += codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4
   }
 
-  return total;
-};
+  return total
+}
 
 interface QueuedHostCall {
-  readonly call: CodeHostCall;
-  readonly resolve: (value: unknown) => void;
-  readonly reject: (reason: unknown) => void;
+  readonly call: CodeHostCall
+  readonly resolve: (value: unknown) => void
+  readonly reject: (reason: unknown) => void
 }
 
 type HostWork =
-  | { readonly _tag: "call"; readonly queued: QueuedHostCall }
-  | { readonly _tag: "limit" };
+  | { readonly _tag: 'call'; readonly queued: QueuedHostCall }
+  | { readonly _tag: 'limit' }
 
 type HostDispatchError =
   | CodeExecutionTimeoutError
   | CodeOutputLimitError
   | CodeExecutionProtocolError
-  | CodeHostCallLimitError;
+  | CodeHostCallLimitError
 
 /** Reserved global names the harness owns inside the dynamic worker. */
-const reservedHarnessGlobals = new Set(["console"]);
+const reservedHarnessGlobals = new Set(['console'])
 
 export interface DynamicWorkerCodeExecutorOptions {
   /** The `worker_loader` binding. */
-  readonly loader: WorkerLoader;
+  readonly loader: WorkerLoader
   /** Compatibility date for dynamic workers; defaults to `2025-05-01`. */
-  readonly compatibilityDate?: string | undefined;
+  readonly compatibilityDate?: string | undefined
 }
 
 const makeExecute = (
   options: DynamicWorkerCodeExecutorOptions,
   clock: Clock.Clock,
 ): CodeExecutorExecute =>
-  Effect.fnUntraced(function* (request: CodeExecutionRequest) {
-    if (request.network._tag !== "NetworkDisabled") {
+  Effect.fnUntraced(function*(request: CodeExecutionRequest) {
+    if (request.network._tag !== 'NetworkDisabled') {
       return yield* CodeExecutorUnsupportedError.make({
         implementation: dynamicWorkerImplementation,
-        feature: "network",
+        feature: 'network',
         message:
-          "The Dynamic Worker executor denies all egress with globalOutbound: null; an allowlist is not supported in the first slice",
-      });
+          'The Dynamic Worker executor denies all egress with globalOutbound: null; an allowlist is not supported in the first slice',
+      })
     }
-    const sourceBytes = utf8ByteLength(request.source);
+    const sourceBytes = utf8ByteLength(request.source)
 
     if (sourceBytes > request.limits.maxSourceBytes) {
       return yield* CodeSourceError.make({
         implementation: dynamicWorkerImplementation,
-        reason: "oversized",
+        reason: 'oversized',
         message: `Source is ${sourceBytes} bytes; the request allows ${request.limits.maxSourceBytes}`,
-      });
+      })
+    }
+    const program = normalizeCodeModeProgram(request.source)
+
+    if (program._tag === 'Invalid') {
+      return yield* CodeSourceError.make({
+        implementation: dynamicWorkerImplementation,
+        reason: 'invalid',
+        message: program.message,
+      })
     }
     for (const namespace of request.namespaces) {
       if (reservedHarnessGlobals.has(namespace.name)) {
         return yield* CodeExecutorUnsupportedError.make({
           implementation: dynamicWorkerImplementation,
-          feature: "namespaces",
+          feature: 'namespaces',
           message: `Namespace ${namespace.name} collides with a harness binding`,
-        });
+        })
       }
     }
-    const host = yield* CodeExecutionHost;
+    const host = yield* CodeExecutionHost
 
     // This synchronous clock access is confined to callbacks that must compute a timeout
     // immediately. The Clock service remains the authority, so tests and hosts can replace it.
-    const startedAt = clock.monotonicTimeNanosUnsafe();
-    const passDeadline = startedAt + Duration.toNanosUnsafe(request.limits.maxWallTime);
+    const startedAt = clock.monotonicTimeNanosUnsafe()
+    const passDeadline = startedAt + Duration.toNanosUnsafe(request.limits.maxWallTime)
 
     const remainingPassWallTime = (): Duration.Duration => {
-      const now = clock.monotonicTimeNanosUnsafe();
+      const now = clock.monotonicTimeNanosUnsafe()
 
-      return Duration.nanos(passDeadline > now ? passDeadline - now : 0n);
-    };
+      return Duration.nanos(passDeadline > now ? passDeadline - now : 0n)
+    }
 
-    let issuedHostCalls = 0;
-    let passOpen = true;
-    const queuedHostCalls: Array<QueuedHostCall> = [];
-    let passFailure: HostDispatchError | undefined;
+    let issuedHostCalls = 0
+    let passOpen = true
+    const queuedHostCalls: Array<QueuedHostCall> = []
+    let passFailure: HostDispatchError | undefined
 
     const failPass = (error: HostDispatchError): void => {
-      if (passFailure === undefined) passFailure = error;
-    };
+      if (passFailure === undefined) passFailure = error
+    }
 
     const rejectQueuedHostCalls = (reason: Error): void => {
       for (const queued of queuedHostCalls.splice(0)) {
-        queued.reject(reason);
+        queued.reject(reason)
       }
-    };
+    }
 
-    const queue = yield* Queue.unbounded<HostWork>();
+    const queue = yield* Queue.unbounded<HostWork>()
 
     const deliverHostOutcome = (
       queued: QueuedHostCall,
       outcome: CodeHostCallResult,
     ): Effect.Effect<void, CodeExecutionProtocolError | CodeOutputLimitError> =>
-      Effect.gen(function* () {
-        const decoded = decodeHostCallResult(outcome);
+      Effect.gen(function*() {
+        const decoded = decodeHostCallResult(outcome)
 
         if (Option.isNone(decoded)) {
           const error = CodeExecutionProtocolError.make({
             implementation: dynamicWorkerImplementation,
-            message: "The execution host returned a value outside the CodeHostCallResult schema",
-          });
+            message: 'The execution host returned a value outside the CodeHostCallResult schema',
+          })
 
-          failPass(error);
+          failPass(error)
 
-          return yield* error;
+          return yield* error
         }
-        const encoded = encodeHostResultPayload(decoded.value);
+        const encoded = encodeHostResultPayload(decoded.value)
 
         if (encoded === undefined || encoded.resultBytes > request.limits.maxHostCallResultBytes) {
           const error = CodeOutputLimitError.make({
             implementation: dynamicWorkerImplementation,
-            surface: "host-call-result",
+            surface: 'host-call-result',
             limit: request.limits.maxHostCallResultBytes,
             observed: encoded?.resultBytes ?? 0,
             logs: [],
-          });
+          })
 
-          failPass(error);
+          failPass(error)
 
-          return yield* error;
+          return yield* error
         }
-        const normalizedPayload = decodeJsonPayload(encoded.encodedPayload);
+        const normalizedPayload = decodeJsonPayload(encoded.encodedPayload)
 
         if (Option.isNone(normalizedPayload)) {
           const error = CodeExecutionProtocolError.make({
             implementation: dynamicWorkerImplementation,
-            message: "The execution host returned a result that could not cross the JSON boundary",
-          });
+            message: 'The execution host returned a result that could not cross the JSON boundary',
+          })
 
-          failPass(error);
+          failPass(error)
 
-          return yield* error;
+          return yield* error
         }
         queued.resolve(
-          decoded.value._tag === "CodeHostCallSuccess"
-            ? { _tag: "CodeHostCallSuccess", value: normalizedPayload.value }
-            : { _tag: "CodeHostCallFailure", error: normalizedPayload.value },
-        );
-      });
+          decoded.value._tag === 'CodeHostCallSuccess'
+            ? { _tag: 'CodeHostCallSuccess', value: normalizedPayload.value }
+            : { _tag: 'CodeHostCallFailure', error: normalizedPayload.value },
+        )
+      })
 
     // Workers RPC into the loader isolate cannot settle on the fiber blocked
     // in `entrypoint.run()`. A Scope-owned sibling fiber keeps that
     // independence while inheriting the pass Context and dying with the Scope.
-    const serveHostCalls = Effect.gen(function* () {
+    const serveHostCalls = Effect.gen(function*() {
       while (true) {
-        const work = yield* Queue.take(queue);
+        const work = yield* Queue.take(queue)
 
-        if (work._tag === "limit") {
+        if (work._tag === 'limit') {
           const error = CodeHostCallLimitError.make({
             implementation: dynamicWorkerImplementation,
             limit: request.limits.maxHostCalls,
             logs: [],
-          });
+          })
 
-          failPass(error);
+          failPass(error)
 
-          return yield* error;
+          return yield* error
         }
-        const queued = work.queued;
+        const queued = work.queued
 
         yield* host.call(queued.call).pipe(
           Effect.timeoutOrElse({
@@ -556,88 +572,88 @@ const makeExecute = (
             orElse: () => {
               const error = CodeExecutionTimeoutError.make({
                 implementation: dynamicWorkerImplementation,
-                kind: "wall-clock",
+                kind: 'wall-clock',
                 maxWallTime: request.limits.maxWallTime,
                 logs: [],
-              });
+              })
 
-              failPass(error);
+              failPass(error)
 
-              return error;
+              return error
             },
           }),
           Effect.flatMap((outcome) => deliverHostOutcome(queued, outcome)),
           Effect.tapError(() =>
             // oxlint-disable-next-line effect/no-native-error -- Native Worker RPC rejection settles the sandbox program Promise; typed host failure is tracked separately.
-            Effect.sync(() => queued.reject(new Error("Code Mode host call failed"))),
+            Effect.sync(() => queued.reject(new Error('Code Mode host call failed')))
           ),
           Effect.onInterrupt(() =>
             // oxlint-disable-next-line effect/no-native-error -- Native Worker RPC rejection settles the sandbox program Promise; typed host failure is tracked separately.
-            Effect.sync(() => queued.reject(new Error("Code Mode pass is closing"))),
+            Effect.sync(() => queued.reject(new Error('Code Mode pass is closing')))
           ),
-        );
+        )
       }
-    });
+    })
 
-    const concurrency = request.limits.maxHostCallConcurrency ?? 4;
+    const concurrency = request.limits.maxHostCallConcurrency ?? 4
 
     const server = yield* Effect.all(
       Array.from({ length: concurrency }, () => serveHostCalls),
       { concurrency, discard: true },
-    ).pipe(Effect.andThen(Effect.never), Effect.forkScoped);
+    ).pipe(Effect.andThen(Effect.never), Effect.forkScoped)
 
     const dispatch = (hostCall: unknown): Promise<unknown> => {
       if (!passOpen) {
         // oxlint-disable-next-line effect/no-native-error -- Native Worker RPC rejection settles the sandbox program Promise; typed host failure is tracked separately.
-        return Promise.reject(new Error("Code Mode pass is closing"));
+        return Promise.reject(new Error('Code Mode pass is closing'))
       }
-      issuedHostCalls += 1;
+      issuedHostCalls += 1
       if (issuedHostCalls > request.limits.maxHostCalls) {
         const error = CodeHostCallLimitError.make({
           implementation: dynamicWorkerImplementation,
           limit: request.limits.maxHostCalls,
           logs: [],
-        });
+        })
 
-        failPass(error);
-        Queue.offerUnsafe(queue, { _tag: "limit" });
+        failPass(error)
+        Queue.offerUnsafe(queue, { _tag: 'limit' })
 
         // oxlint-disable-next-line effect/no-native-error -- Native Worker RPC rejection settles the sandbox program Promise; typed host failure is tracked separately.
-        return Promise.reject(new Error("host-call limit exceeded"));
+        return Promise.reject(new Error('host-call limit exceeded'))
       }
-      const decoded = decodeHostCall(hostCall);
+      const decoded = decodeHostCall(hostCall)
 
       if (Option.isNone(decoded)) {
         // oxlint-disable-next-line effect/no-native-error -- Native sandbox RPC rejects invalid input through its Promise; the Effect host classifies the result.
-        return Promise.reject(new TypeError("host calls must match the CodeHostCall schema"));
+        return Promise.reject(new TypeError('host calls must match the CodeHostCall schema'))
       }
 
       return new Promise((resolve, reject) => {
-        const queued = { call: decoded.value, resolve, reject };
+        const queued = { call: decoded.value, resolve, reject }
 
-        queuedHostCalls.push(queued);
-        Queue.offerUnsafe(queue, { _tag: "call", queued });
-      });
-    };
+        queuedHostCalls.push(queued)
+        Queue.offerUnsafe(queue, { _tag: 'call', queued })
+      })
+    }
 
     const closeAdmission = Effect.sync(() => {
-      passOpen = false;
+      passOpen = false
       // oxlint-disable-next-line effect/no-native-error -- Native Worker RPC rejection settles the sandbox program Promise; typed host failure is tracked separately.
-      rejectQueuedHostCalls(new Error("Code Mode pass is closing"));
-    });
+      rejectQueuedHostCalls(new Error('Code Mode pass is closing'))
+    })
 
-    yield* Effect.addFinalizer(() => closeAdmission.pipe(Effect.andThen(Fiber.interrupt(server))));
+    yield* Effect.addFinalizer(() => closeAdmission.pipe(Effect.andThen(Fiber.interrupt(server))))
 
     // No `allowExperimental`: the runtime only accepts it when the CALLING
     // worker carries the `experimental` compatibility flag, which deployed
     // consumers cannot set — the option would reject every pass in
     // production. The harness needs no experimental runtime features.
     const workerCode: WorkerLoaderWorkerCode = {
-      compatibilityDate: options.compatibilityDate ?? "2025-05-01",
-      mainModule: "harness.js",
+      compatibilityDate: options.compatibilityDate ?? '2025-05-01',
+      mainModule: 'harness.js',
       modules: {
-        "harness.js": HARNESS_MODULE,
-        "program.js": `export default (\n${request.source}\n);`,
+        'harness.js': HARNESS_MODULE,
+        'program.js': program.moduleSource,
       },
       env: {
         CODE_MODE_PASS: encodeHarnessPassConfig({
@@ -654,21 +670,20 @@ const makeExecute = (
         }),
       },
       globalOutbound: null,
-      ...(request.limits.cpuMillis === undefined
-        ? {}
-        : {
-            limits: {
-              cpuMs: request.limits.cpuMillis,
-              subRequests: request.limits.maxHostCalls + 8,
-            },
-          }),
-    };
+      // Always bound isolate CPU. Releasing the pass handles on abort or timeout stops host calls
+      // but cannot preempt a synchronous program; only this platform limit can. Without a caller
+      // value it defaults to the pass's wall-clock budget, which the program cannot outlive.
+      limits: {
+        cpuMs: request.limits.cpuMillis ?? defaultCpuMillis(request.limits.maxWallTime),
+        subRequests: request.limits.maxHostCalls + 8,
+      },
+    }
 
     const worker = yield* Effect.acquireRelease(
       Effect.try({
         try: () => options.loader.load(workerCode),
         catch: (cause) => {
-          const text = safeCauseMessage(cause, "The Worker Loader failed without a diagnostic");
+          const text = safeCauseMessage(cause, 'The Worker Loader failed without a diagnostic')
 
           // Blame the program's source ONLY on a genuine compile diagnostic;
           // any other load rejection is an infrastructure start failure, not
@@ -676,20 +691,20 @@ const makeExecute = (
           if (/syntaxerror|failed to (compile|parse)/i.test(text)) {
             return CodeSourceError.make({
               implementation: dynamicWorkerImplementation,
-              reason: "invalid",
+              reason: 'invalid',
               message: text.slice(0, 8_000),
-            });
+            })
           }
 
           return CodeExecutorStartError.make({
             implementation: dynamicWorkerImplementation,
             message: `The Worker Loader rejected the pass: ${text}`.slice(0, 8_000),
             cause,
-          });
+          })
         },
       }),
       disposeRpcHandle,
-    );
+    )
 
     const entrypoint = yield* Effect.acquireRelease(
       Effect.try({
@@ -697,12 +712,12 @@ const makeExecute = (
         catch: (cause) => classifyWorkerFailure(cause, request.limits.maxWallTime),
       }),
       disposeRpcHandle,
-    );
+    )
 
     const rpc = Effect.tryPromise({
       try: () => entrypoint.run(new CodeModePassHostTarget(dispatch)),
       catch: (cause) => classifyWorkerFailure(cause, request.limits.maxWallTime),
-    });
+    })
 
     const exit = yield* Effect.raceFirst(
       rpc.pipe(
@@ -711,36 +726,36 @@ const makeExecute = (
           orElse: () =>
             CodeExecutionTimeoutError.make({
               implementation: dynamicWorkerImplementation,
-              kind: "wall-clock",
+              kind: 'wall-clock',
               maxWallTime: request.limits.maxWallTime,
               logs: [],
             }),
         }),
       ),
       Fiber.join(server),
-    ).pipe(Effect.exit);
+    ).pipe(Effect.exit)
 
-    yield* closeAdmission;
-    yield* Fiber.interrupt(server);
+    yield* closeAdmission
+    yield* Fiber.interrupt(server)
     if (passFailure !== undefined) {
-      return yield* passFailure;
+      return yield* passFailure
     }
     if (Exit.isFailure(exit)) {
-      return yield* Effect.failCause(exit.cause);
+      return yield* Effect.failCause(exit.cause)
     }
-    const raw = exit.value;
-    const finishedAt = clock.monotonicTimeNanosUnsafe();
+    const raw = exit.value
+    const finishedAt = clock.monotonicTimeNanosUnsafe()
 
-    const outcome = decodeHarnessOutcome(raw);
+    const outcome = decodeHarnessOutcome(raw)
 
     if (Option.isNone(outcome)) {
       return yield* CodeExecutionProtocolError.make({
         implementation: dynamicWorkerImplementation,
-        message: "The dynamic worker returned a value outside the harness envelope schema",
-      });
+        message: 'The dynamic worker returned a value outside the harness envelope schema',
+      })
     }
     switch (outcome.value._tag) {
-      case "completed": {
+      case 'completed': {
         return CodeExecutionResult.make({
           implementation: dynamicWorkerImplementation,
           value: outcome.value.value,
@@ -751,66 +766,66 @@ const makeExecute = (
             logBytes: outcome.value.logBytes,
             resultBytes: outcome.value.resultBytes,
           }),
-        });
+        })
       }
-      case "source-not-a-function": {
+      case 'source-not-a-function': {
         return yield* CodeSourceError.make({
           implementation: dynamicWorkerImplementation,
-          reason: "not-a-function",
+          reason: 'not-a-function',
           message: `The source expression evaluated to ${outcome.value.actual}; it must evaluate to one async function`,
-        });
+        })
       }
-      case "program-failed": {
+      case 'program-failed': {
         return yield* CodeProgramFailedError.make({
           implementation: dynamicWorkerImplementation,
           reason: outcome.value.reason,
           thrown: outcome.value.thrown,
           message: outcome.value.message.slice(0, 8_000),
           logs: outcome.value.logs,
-        });
+        })
       }
-      case "log-limit": {
+      case 'log-limit': {
         return yield* CodeOutputLimitError.make({
           implementation: dynamicWorkerImplementation,
-          surface: "logs",
+          surface: 'logs',
           limit: request.limits.maxLogBytes,
           observed: outcome.value.observed,
           logs: outcome.value.logs,
-        });
+        })
       }
-      case "argument-limit": {
+      case 'argument-limit': {
         return yield* CodeOutputLimitError.make({
           implementation: dynamicWorkerImplementation,
-          surface: "host-call-argument",
+          surface: 'host-call-argument',
           limit: request.limits.maxHostCallArgumentBytes,
           observed: outcome.value.observed,
           logs: outcome.value.logs,
-        });
+        })
       }
-      case "result-limit": {
+      case 'result-limit': {
         return yield* CodeOutputLimitError.make({
           implementation: dynamicWorkerImplementation,
-          surface: "result",
+          surface: 'result',
           limit: request.limits.maxResultBytes,
           observed: outcome.value.observed,
           logs: outcome.value.logs,
-        });
+        })
       }
-      case "host-call-limit": {
+      case 'host-call-limit': {
         return yield* CodeHostCallLimitError.make({
           implementation: dynamicWorkerImplementation,
           limit: request.limits.maxHostCalls,
           logs: outcome.value.logs,
-        });
+        })
       }
-      case "protocol": {
+      case 'protocol': {
         return yield* CodeExecutionProtocolError.make({
           implementation: dynamicWorkerImplementation,
           message: outcome.value.message.slice(0, 8_000),
-        });
+        })
       }
     }
-  });
+  })
 
 /**
  * Expected worker-level failures map into the typed union with bounded
@@ -824,8 +839,9 @@ const classifyWorkerFailure = (
   | CodeExecutionTimeoutError
   | CodeExecutorTerminatedError
   | CodeExecutorStartError
-  | CodeSourceError => {
-  const text = safeCauseDiagnostic(cause, "[unserializable worker failure]");
+  | CodeSourceError =>
+{
+  const text = safeCauseDiagnostic(cause, '[unserializable worker failure]')
 
   // `WorkerLoader.load()` is lazy, so a module-compile error in the generated
   // program surfaces here at first use. Blame the program's source ONLY on a
@@ -837,31 +853,31 @@ const classifyWorkerFailure = (
   if (/syntaxerror|failed to (compile|parse)/i.test(text)) {
     return CodeSourceError.make({
       implementation: dynamicWorkerImplementation,
-      reason: "invalid",
+      reason: 'invalid',
       message: text.slice(0, 8_000),
-    });
+    })
   }
   if (/cpu/i.test(text)) {
     return CodeExecutionTimeoutError.make({
       implementation: dynamicWorkerImplementation,
-      kind: "cpu",
+      kind: 'cpu',
       maxWallTime,
       logs: [],
-    });
+    })
   }
   if (/failed to start worker/i.test(text)) {
     return CodeExecutorStartError.make({
       implementation: dynamicWorkerImplementation,
       message: text.slice(0, 8_000),
       cause,
-    });
+    })
   }
 
   return CodeExecutorTerminatedError.make({
     implementation: dynamicWorkerImplementation,
     message: text.slice(0, 8_000),
-  });
-};
+  })
+}
 
 /** Layer building the Dynamic Worker `CodeExecutor` from resolved bindings. */
 export const dynamicWorkerCodeExecutorLayer = (
@@ -869,12 +885,12 @@ export const dynamicWorkerCodeExecutorLayer = (
 ): Layer.Layer<CodeExecutor> =>
   Layer.effect(
     CodeExecutor,
-    Effect.gen(function* () {
-      const clock = yield* Clock.Clock;
+    Effect.gen(function*() {
+      const clock = yield* Clock.Clock
 
-      return CodeExecutor.of({ execute: makeExecute(options, clock) });
+      return CodeExecutor.of({ execute: makeExecute(options, clock) })
     }),
-  );
+  )
 
 /** Assemble Code Mode handlers with the isolated Dynamic Worker executor. */
 export const CloudflareCodeMode = {
@@ -886,11 +902,11 @@ export const CloudflareCodeMode = {
   layer: <A, E, R, Handlers, HandlerError, HandlerRequirements>(
     definition: { readonly handlers: Layer.Layer<A, E, R> },
     options: DynamicWorkerCodeExecutorOptions & {
-      readonly handlers: Layer.Layer<Handlers, HandlerError, HandlerRequirements>;
+      readonly handlers: Layer.Layer<Handlers, HandlerError, HandlerRequirements>
     },
   ) =>
     definition.handlers.pipe(
       Layer.provide(options.handlers),
       Layer.provide(dynamicWorkerCodeExecutorLayer(options)),
     ),
-};
+}

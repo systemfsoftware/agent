@@ -1,66 +1,68 @@
-import { contextWindowId } from "@yielded/agent/compaction";
-import { digestDefinition } from "@yielded/agent/digest";
-import { Receipt } from "@yielded/agent/durable-agent-runtime";
-import { CanonicalRecordEnvelope } from "@yielded/agent/records";
-import { runIdForSubmission } from "@yielded/agent/run-journal";
-import { Clock, Config, DateTime, Effect, FileSystem, Path, Redacted, Schema } from "effect";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { contextWindowId } from '@systemfsoftware/agent/compaction'
+import { digestDefinition } from '@systemfsoftware/agent/digest'
+import { Receipt } from '@systemfsoftware/agent/durable-agent-runtime'
+import { CanonicalRecordEnvelope } from '@systemfsoftware/agent/records'
+import { runIdForSubmission } from '@systemfsoftware/agent/run-journal'
+import { Clock, Config, DateTime, Effect, FileSystem, Path, Redacted, Schema } from 'effect'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
+import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http'
 
-import { CloudflareIdentity, CloudflareSnapshot } from "./cloudflare-contracts.ts";
-import { EvaluationError, EvaluationReport, ProjectStatus } from "./contracts.ts";
-import { gateChecks, type EvaluationOptions } from "./evaluate.ts";
-import { gradePhase } from "./grade.ts";
-import { MAX_MODEL_CALLS, MAX_OUTPUT_TOKENS } from "./live-model.ts";
-import { pressureInstructions, pressureScenario } from "./pressure.ts";
+import { CloudflareIdentity, CloudflareSnapshot } from './cloudflare-contracts'
+import { EvaluationError, EvaluationReport, ProjectStatus } from './contracts'
+import { type EvaluationOptions, gateChecks } from './evaluate'
+import { gradePhase } from './grade'
+import { MAX_MODEL_CALLS, MAX_OUTPUT_TOKENS } from './live-model'
+import { pressureInstructions, pressureScenario } from './pressure'
 
 /** One already deployed host, one fresh Thread, one $10 budget. Never deploys or retries inference. */
-export const runCloudflareEvaluation = Effect.fn("ContextContinuity.runCloudflareEvaluation")(
-  function* (options: EvaluationOptions, baseUrl: string) {
-    const client = yield* HttpClient.HttpClient;
-    const token = yield* Config.Redacted("CONTEXT_EVAL_TOKEN");
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const start = yield* Clock.currentTimeMillis;
-    const thread = `context-eval-${yield* (yield* SecureRandom.SecureRandom).uuidV4()}`;
-    const base = new URL(baseUrl);
+export const runCloudflareEvaluation = Effect.fn('ContextContinuity.runCloudflareEvaluation')(
+  function*(options: EvaluationOptions, baseUrl: string) {
+    const client = yield* HttpClient.HttpClient
+    const token = yield* Config.Redacted('CONTEXT_EVAL_TOKEN')
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const start = yield* Clock.currentTimeMillis
+    const thread = `context-eval-${yield* (yield* SecureRandom.SecureRandom).uuidV4()}`
+    const base = new URL(baseUrl)
 
-    if (base.protocol !== "https:")
+    if (base.protocol !== 'https:') {
       return yield* EvaluationError.make({
-        stage: "configuration",
-        message: "Cloudflare acceptance requires an HTTPS deployed host",
-      });
+        stage: 'configuration',
+        message: 'Cloudflare acceptance requires an HTTPS deployed host',
+      })
+    }
 
     const get = (route: string) =>
       client.execute(
         HttpClientRequest.get(new URL(`${route}?thread=${thread}`, base).href).pipe(
           HttpClientRequest.bearerToken(token),
         ),
-      );
+      )
 
-    const identity = yield* get("/identity").pipe(
+    const identity = yield* get('/identity').pipe(
       Effect.flatMap(HttpClientResponse.schemaBodyJson(CloudflareIdentity)),
-    );
+    )
 
     if (
       identity.sourceCommit !== options.sourceCommit ||
       identity.dirtyWorkingTree ||
       identity.model !== options.model ||
       identity.seed !== options.seed ||
-      options.reasoningEffort !== "low" ||
-      options.serviceTier !== "default" ||
+      options.reasoningEffort !== 'low' ||
+      options.serviceTier !== 'default' ||
       options.maxCostMicrousd !== identity.maxCostMicrousd
-    )
+    ) {
       return yield* EvaluationError.make({
-        stage: "source",
+        stage: 'source',
         message:
-          "Deployed Cloudflare bundle does not match the exact clean candidate, model, seed, effort, service tier, and budget",
-      });
-    const scenario = pressureScenario(options.seed);
+          'Deployed Cloudflare bundle does not match the exact clean candidate, model, seed, effort, service tier, and budget',
+      })
+    }
+    const scenario = pressureScenario(options.seed)
 
     let report: EvaluationReport = {
       version: 3,
-      status: "running",
+      status: 'running',
       sourceCommit: options.sourceCommit,
       dirtyWorkingTree: options.dirtyWorkingTree,
       scenarioDigest: yield* digestDefinition({
@@ -69,11 +71,11 @@ export const runCloudflareEvaluation = Effect.fn("ContextContinuity.runCloudflar
         profile: identity.profile,
       }),
       seed: options.seed,
-      provider: "openai",
+      provider: 'openai',
       model: options.model,
       reasoningEffort: options.reasoningEffort,
-      serviceTier: "default",
-      pricingVersion: "openai-2026-10-13-conservative",
+      serviceTier: 'default',
+      pricingVersion: 'openai-2026-10-13-conservative',
       contextTokenLimit: identity.contextTokenLimit,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       maxCostMicrousd: identity.maxCostMicrousd,
@@ -97,120 +99,124 @@ export const runCloudflareEvaluation = Effect.fn("ContextContinuity.runCloudflar
         returnedModels: [],
       },
       failure: null,
-    };
+    }
 
-    const flush = Effect.gen(function* () {
-      report = { ...report, elapsedMillis: (yield* Clock.currentTimeMillis) - start };
+    const flush = Effect.gen(function*() {
+      report = { ...report, elapsedMillis: (yield* Clock.currentTimeMillis) - start }
       yield* fs.writeFileString(
-        path.join(options.outputDirectory, "report.json"),
+        path.join(options.outputDirectory, 'report.json'),
         yield* Schema.encodeEffect(Schema.fromJsonString(EvaluationReport))(report),
-      );
-    });
+      )
+    })
 
     yield* fs.writeFileString(
-      path.join(options.outputDirectory, "host.json"),
+      path.join(options.outputDirectory, 'host.json'),
       JSON.stringify({ ...identity, url: base.origin, thread }),
-    );
-    yield* flush;
+    )
+    yield* flush
 
-    const run = Effect.gen(function* () {
+    const run = Effect.gen(function*() {
       for (const phase of scenario) {
         const request = yield* HttpClientRequest.post(
           new URL(`/submit?thread=${thread}`, base).href,
         ).pipe(
           HttpClientRequest.bearerToken(Redacted.value(token)),
           HttpClientRequest.bodyJson({ phase: phase.index, message: phase.message }),
-        );
+        )
 
         const receipt = yield* client
           .execute(request)
-          .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Receipt)));
+          .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Receipt)))
 
-        const runId = runIdForSubmission(receipt.submissionId);
-        let snapshot: typeof CloudflareSnapshot.Type;
+        const runId = runIdForSubmission(receipt.submissionId)
+        let snapshot: typeof CloudflareSnapshot.Type
 
         for (;;) {
-          snapshot = yield* get("/snapshot").pipe(
+          snapshot = yield* get('/snapshot').pipe(
             Effect.flatMap(HttpClientResponse.schemaBodyJson(CloudflareSnapshot)),
-          );
-          if (JSON.stringify(snapshot.identity) !== JSON.stringify(identity))
+          )
+          if (JSON.stringify(snapshot.identity) !== JSON.stringify(identity)) {
             return yield* EvaluationError.make({
-              stage: "source",
-              message: "Cloudflare host changed during evaluation",
-            });
+              stage: 'source',
+              message: 'Cloudflare host changed during evaluation',
+            })
+          }
           yield* fs.writeFileString(
-            path.join(options.outputDirectory, "host-snapshot.json"),
+            path.join(options.outputDirectory, 'host-snapshot.json'),
             yield* Schema.encodeEffect(Schema.fromJsonString(CloudflareSnapshot))(snapshot),
-          );
+          )
           yield* fs.writeFileString(
-            path.join(options.outputDirectory, "canonical.ndjson"),
-            (yield* Effect.forEach(snapshot.records, (record) =>
-              Schema.encodeEffect(Schema.fromJsonString(CanonicalRecordEnvelope))(record),
-            )).join("\n") + "\n",
-          );
+            path.join(options.outputDirectory, 'canonical.ndjson'),
+            (yield* Effect.forEach(
+              snapshot.records,
+              (record) => Schema.encodeEffect(Schema.fromJsonString(CanonicalRecordEnvelope))(record),
+            )).join('\n') + '\n',
+          )
           yield* fs.writeFileString(
-            path.join(options.outputDirectory, "requests.ndjson"),
-            snapshot.audits.map((a) => JSON.stringify(a)).join("\n") + "\n",
-          );
+            path.join(options.outputDirectory, 'requests.ndjson'),
+            snapshot.audits.map((a) => JSON.stringify(a)).join('\n') + '\n',
+          )
           report = {
             ...report,
             usage: snapshot.usage,
             compactions: snapshot.compactions,
             restarts: snapshot.restarts,
             windows: snapshot.records.flatMap(({ record, sequence }) =>
-              record.payload._tag === "CompactionCreated" && record.payload.kind === "rollover"
+              record.payload._tag === 'CompactionCreated' && record.payload.kind === 'rollover'
                 ? [
-                    {
-                      id: contextWindowId(record.payload.runId, record.payload.turn),
-                      recordId: record.recordId,
-                      sequence,
-                      coversThrough: record.payload.coversThrough,
-                    },
-                  ]
-                : [],
+                  {
+                    id: contextWindowId(record.payload.runId, record.payload.turn),
+                    recordId: record.recordId,
+                    sequence,
+                    coversThrough: record.payload.coversThrough,
+                  },
+                ]
+                : []
             ),
-          };
-          yield* flush;
+          }
+          yield* flush
 
-          if (snapshot.failure !== null)
-            return yield* EvaluationError.make({ stage: "provider", message: snapshot.failure });
+          if (snapshot.failure !== null) {
+            return yield* EvaluationError.make({ stage: 'provider', message: snapshot.failure })
+          }
 
           const settled = snapshot.records.find(
             ({ record }) =>
-              record.payload._tag === "SubmissionSettled" &&
+              record.payload._tag === 'SubmissionSettled' &&
               record.payload.submissionId === receipt.submissionId,
-          )?.record.payload;
+          )?.record.payload
 
-          if (settled?._tag === "SubmissionSettled") {
-            const execution = snapshot.activeBeforeSettlement;
+          if (settled?._tag === 'SubmissionSettled') {
+            const execution = snapshot.activeBeforeSettlement
 
             if (
-              settled.outcome !== "completed" ||
+              settled.outcome !== 'completed' ||
               settled.runId !== runId ||
               settled.finishReason !== undefined ||
               execution === null ||
               execution.progress.runId !== runId ||
-              snapshot.runContinuation.status !== "missing"
-            )
+              snapshot.runContinuation.status !== 'missing'
+            ) {
               return yield* EvaluationError.make({
-                stage: "runtime",
+                stage: 'runtime',
                 message: `Cloudflare phase ${phase.index} failed`,
-              });
-            const output = yield* Schema.decodeUnknownEffect(ProjectStatus)(settled.result);
+              })
+            }
+            const output = yield* Schema.decodeUnknownEffect(ProjectStatus)(settled.result)
 
             const first = snapshot.audits.find(
-              (a) => a.kind === "request" && a.phase === phase.index,
-            );
+              (a) => a.kind === 'request' && a.phase === phase.index,
+            )
 
             const checks = yield* gradePhase(
               phase,
               { runId, notes: snapshot.notes, output, execution },
               snapshot.records,
               report.windows,
-              first !== undefined && !first.json.includes(phase.receipt?.code ?? "missing-receipt"),
+              first !== undefined && !first.json.includes(phase.receipt?.code ?? 'missing-receipt'),
               true,
-              scenario[1]?.message ?? "",
-            );
+              scenario[1]?.message ?? '',
+            )
 
             report = {
               ...report,
@@ -224,14 +230,14 @@ export const runCloudflareEvaluation = Effect.fn("ContextContinuity.runCloudflar
                   modelCalls: settled.usageSummary?.modelCalls ?? 0,
                 },
               ],
-            };
-            yield* flush;
-            break;
+            }
+            yield* flush
+            break
           }
-          yield* Effect.sleep("1 second");
+          yield* Effect.sleep('1 second')
         }
       }
-    }).pipe(Effect.timeout("35 minutes"));
+    }).pipe(Effect.timeout('35 minutes'))
 
     yield* run.pipe(
       Effect.catch((error) =>
@@ -241,15 +247,15 @@ export const runCloudflareEvaluation = Effect.fn("ContextContinuity.runCloudflar
             failure: Schema.is(EvaluationError)(error)
               ? error.message
               : `Cloudflare evaluation failed (${error._tag})`,
-          };
-        }),
+          }
+        })
       ),
-    );
-    const checks = gateChecks(report);
+    )
+    const checks = gateChecks(report)
 
-    report = { ...report, checks, status: checks.every((c) => c.passed) ? "passed" : "failed" };
-    yield* flush;
+    report = { ...report, checks, status: checks.every((c) => c.passed) ? 'passed' : 'failed' }
+    yield* flush
 
-    return report;
+    return report
   },
-);
+)

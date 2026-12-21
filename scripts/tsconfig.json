@@ -1,15 +1,8 @@
 {
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node"]
-  },
-  "include": [
-    "*.ts",
-    "bundle/*.ts",
-    "../alchemy.run.ts",
-    "../docs/legacy-redirect.ts",
-    "../docs/worker.ts",
-    "../oxlint/*.ts",
-    "internal/comparison-exports.ts"
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    }
   ]
 }

@@ -1,13 +1,13 @@
-import { Config, Context, Effect, FileSystem, Path, Redacted, Schema, Stream } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Config, Context, Effect, FileSystem, Path, Redacted, Schema, Stream } from 'effect'
+import { HttpClient, HttpClientRequest } from 'effect/http'
+import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
-import { type PerformanceBuild } from "./build-performance-cloudflare.ts";
-import { EvaluationError } from "./contracts.ts";
-import { type ModelId } from "./live-model.ts";
+import { type PerformanceBuild } from './build-performance-cloudflare'
+import { EvaluationError } from './contracts'
+import { type ModelId } from './live-model'
 
 export const PerformanceTarget = Schema.Struct({
-  label: Schema.Literals(["candidate", "reference"]),
+  label: Schema.Literals(['candidate', 'reference']),
   name: Schema.String.check(
     Schema.isPattern(/^effect-agent-perf-[a-f0-9]{32}-(candidate|reference)$/),
   ),
@@ -16,84 +16,85 @@ export const PerformanceTarget = Schema.Struct({
   sourceCommit: Schema.String,
   cleanupRequired: Schema.Boolean,
   cleanupComplete: Schema.Boolean,
-});
+})
 
 export const PerformanceResources = Schema.Struct({
   // Match cleanup credentials without publishing the account identifier in artifacts.
   accountDigest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
   targets: Schema.Array(PerformanceTarget),
-});
+})
 
 export class PerformanceDeployment extends Context.Service<
   PerformanceDeployment,
   {
-    exists(target: typeof PerformanceTarget.Type): Effect.Effect<boolean, EvaluationError>;
-    deploy(target: typeof PerformanceTarget.Type): Effect.Effect<void, EvaluationError>;
-    remove(target: typeof PerformanceTarget.Type): Effect.Effect<void, EvaluationError>;
+    exists(target: typeof PerformanceTarget.Type): Effect.Effect<boolean, EvaluationError>
+    deploy(target: typeof PerformanceTarget.Type): Effect.Effect<void, EvaluationError>
+    remove(target: typeof PerformanceTarget.Type): Effect.Effect<void, EvaluationError>
   }
->()("example/PerformanceDeployment") {}
+>()('example/PerformanceDeployment') {}
 
 export class PerformanceOwnership extends Context.Service<
   PerformanceOwnership,
   {
-    saveTarget(target: typeof PerformanceTarget.Type): Effect.Effect<void, EvaluationError>;
+    saveTarget(target: typeof PerformanceTarget.Type): Effect.Effect<void, EvaluationError>
   }
->()("example/PerformanceOwnership") {}
+>()('example/PerformanceOwnership') {}
 
 /** Persist ownership before deployment: an interrupted upload may already have created resources. */
-export const withPerformanceDeployment = Effect.fn("Performance.withDeployment")(function* <
+export const withPerformanceDeployment = Effect.fn('Performance.withDeployment')(function*<
   A,
   E,
   R,
 >(target: typeof PerformanceTarget.Type, use: Effect.Effect<A, E, R>) {
-  const operations = yield* PerformanceDeployment;
-  const ownership = yield* PerformanceOwnership;
+  const operations = yield* PerformanceDeployment
+  const ownership = yield* PerformanceOwnership
 
-  if (yield* operations.exists(target))
+  if (yield* operations.exists(target)) {
     return yield* EvaluationError.make({
-      stage: "collision",
+      stage: 'collision',
       message: `Disposable Worker already exists: ${target.name}`,
-    });
-  const owned = { ...target, cleanupRequired: true };
+    })
+  }
+  const owned = { ...target, cleanupRequired: true }
 
   return yield* Effect.uninterruptibleMask((restore) =>
-    Effect.gen(function* () {
-      yield* ownership.saveTarget(owned);
+    Effect.gen(function*() {
+      yield* ownership.saveTarget(owned)
 
       return yield* restore(operations.deploy(owned).pipe(Effect.andThen(use))).pipe(
         Effect.onExit(() =>
           operations
             .remove(owned)
-            .pipe(Effect.andThen(ownership.saveTarget({ ...owned, cleanupComplete: true }))),
+            .pipe(Effect.andThen(ownership.saveTarget({ ...owned, cleanupComplete: true })))
         ),
-      );
-    }),
-  );
-});
+      )
+    })
+  )
+})
 
 export const loadPerformanceConfig = Config.all({
   accountId: Config.schema(
     Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/)),
-    "CLOUDFLARE_ACCOUNT_ID",
+    'CLOUDFLARE_ACCOUNT_ID',
   ),
-  apiToken: Config.Redacted("CLOUDFLARE_API_TOKEN"),
+  apiToken: Config.Redacted('CLOUDFLARE_API_TOKEN'),
   subdomain: Config.schema(
     Schema.String.check(Schema.isPattern(/^[a-z0-9-]{1,63}$/)),
-    "CLOUDFLARE_WORKERS_SUBDOMAIN",
+    'CLOUDFLARE_WORKERS_SUBDOMAIN',
   ),
-});
+})
 
-export const preparePerformanceTarget = Effect.fn("Performance.prepareTarget")(function* (options: {
-  build: typeof PerformanceBuild.Type;
-  label: "candidate" | "reference";
-  run: string;
-  model: ModelId;
-  samples: number;
-  subdomain: string;
+export const preparePerformanceTarget = Effect.fn('Performance.prepareTarget')(function*(options: {
+  build: typeof PerformanceBuild.Type
+  label: 'candidate' | 'reference'
+  run: string
+  model: ModelId
+  samples: number
+  subdomain: string
 }) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const name = `effect-agent-perf-${options.run}-${options.label}`;
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const name = `effect-agent-perf-${options.run}-${options.label}`
 
   const target = yield* Schema.decodeEffect(PerformanceTarget)({
     label: options.label,
@@ -103,82 +104,82 @@ export const preparePerformanceTarget = Effect.fn("Performance.prepareTarget")(f
     sourceCommit: options.build.sourceCommit,
     cleanupRequired: false,
     cleanupComplete: false,
-  });
+  })
 
   const common = {
     name,
-    compatibility_date: "2026-08-01",
-    compatibility_flags: ["nodejs_compat"],
+    compatibility_date: '2026-08-01',
+    compatibility_flags: ['nodejs_compat'],
     workers_dev: true,
     preview_urls: false,
-  };
+  }
 
   yield* fs.writeFileString(
-    path.join(target.directory, "wrangler.json"),
+    path.join(target.directory, 'wrangler.json'),
     JSON.stringify({
       ...common,
-      main: "worker.mjs",
+      main: 'worker.mjs',
       observability: { enabled: true, head_sampling_rate: 1 },
-      version_metadata: { binding: "PERFORMANCE_VERSION" },
+      version_metadata: { binding: 'PERFORMANCE_VERSION' },
       vars: {
         PERFORMANCE_MODEL: options.model,
         PERFORMANCE_RUN: options.run,
         PERFORMANCE_SAMPLES: String(options.samples),
       },
       durable_objects: {
-        bindings: [{ name: "PERFORMANCE_THREADS", class_name: "PerformanceThread" }],
+        bindings: [{ name: 'PERFORMANCE_THREADS', class_name: 'PerformanceThread' }],
       },
-      exports: { PerformanceThread: { type: "durable-object", storage: "sqlite" } },
+      exports: { PerformanceThread: { type: 'durable-object', storage: 'sqlite' } },
     }),
-  );
-  yield* writeCleanupConfig(target);
+  )
+  yield* writeCleanupConfig(target)
 
-  return target;
-});
+  return target
+})
 
-const writeCleanupConfig = Effect.fn("Performance.writeCleanupConfig")(function* (
+const writeCleanupConfig = Effect.fn('Performance.writeCleanupConfig')(function*(
   target: typeof PerformanceTarget.Type,
 ) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
 
-  yield* fs.makeDirectory(target.directory, { recursive: true });
+  yield* fs.makeDirectory(target.directory, { recursive: true })
 
   const common = {
     name: target.name,
-    compatibility_date: "2026-08-01",
-    compatibility_flags: ["nodejs_compat"],
+    compatibility_date: '2026-08-01',
+    compatibility_flags: ['nodejs_compat'],
     workers_dev: true,
     preview_urls: false,
-  };
+  }
 
   yield* fs.writeFileString(
-    path.join(target.directory, "cleanup.mjs"),
+    path.join(target.directory, 'cleanup.mjs'),
     "export default { fetch() { return new Response('Evaluation resources retired', { status: 410 }); } };\n",
-  );
+  )
   yield* fs.writeFileString(
-    path.join(target.directory, "cleanup.json"),
+    path.join(target.directory, 'cleanup.json'),
     JSON.stringify({
       ...common,
-      main: "cleanup.mjs",
-      exports: { PerformanceThread: { type: "durable-object", state: "deleted" } },
+      main: 'cleanup.mjs',
+      exports: { PerformanceThread: { type: 'durable-object', state: 'deleted' } },
     }),
-  );
-});
+  )
+})
 
 /** Wrangler owns uploads and namespace retirement. Secret file is scoped outside the evidence directory. */
-export const makePerformanceDeployment = Effect.fn("Performance.deployment")(function* (
+export const makePerformanceDeployment = Effect.fn('Performance.deployment')(function*(
   secretsFile: string | undefined,
   sensitiveValues: ReadonlyArray<Redacted.Redacted<string>> = [],
 ) {
-  const config = yield* loadPerformanceConfig;
-  const client = yield* HttpClient.HttpClient;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const cwd = path.resolve(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))), "..");
-  const executableSearchPath = yield* Config.String("PATH");
-  const userHome = yield* Config.String("HOME");
+  const config = yield* loadPerformanceConfig
+  const client = yield* HttpClient.HttpClient
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const cwd = path.resolve(path.dirname(yield* path.fromFileUrl(new URL(import.meta.url))), '..')
+  const executableSearchPath = yield* Config.String('PATH')
+  const userHome = yield* Config.String('HOME')
 
   const run = (
     target: typeof PerformanceTarget.Type,
@@ -186,79 +187,80 @@ export const makePerformanceDeployment = Effect.fn("Performance.deployment")(fun
     args: ReadonlyArray<string>,
   ) =>
     Effect.suspend(() => {
-      let output = "";
+      let output = ''
 
       return Effect.scoped(
-        Effect.gen(function* () {
+        Effect.gen(function*() {
           const handle = yield* spawner.spawn(
-            ChildProcess.make("vp", ["exec", "wrangler", ...args], {
+            ChildProcess.make('vp', ['exec', 'wrangler', ...args], {
               cwd,
-              stdin: "ignore",
-              stdout: "pipe",
-              stderr: "pipe",
+              stdin: 'ignore',
+              stdout: 'pipe',
+              stderr: 'pipe',
               extendEnv: false,
               env: {
                 PATH: executableSearchPath,
                 HOME: userHome,
                 CLOUDFLARE_ACCOUNT_ID: config.accountId,
                 CLOUDFLARE_API_TOKEN: Redacted.value(config.apiToken),
-                CI: "true",
-                NO_COLOR: "1",
-                WRANGLER_SEND_METRICS: "false",
-                WRANGLER_WRITE_LOGS: "false",
+                CI: 'true',
+                NO_COLOR: '1',
+                WRANGLER_SEND_METRICS: 'false',
+                WRANGLER_WRITE_LOGS: 'false',
               },
             }),
-          );
+          )
 
           yield* Stream.runFoldEffect(
             handle.all,
-            () => "",
+            () => '',
             (all, bytes) => {
-              const next = all + new TextDecoder().decode(bytes);
+              const next = all + new TextDecoder().decode(bytes)
 
-              output = next;
+              output = next
 
               return next.length > 256 * 1024
                 ? Effect.fail(
-                    EvaluationError.make({
-                      stage: operation,
-                      message: "Wrangler output bound exceeded",
-                    }),
-                  )
-                : Effect.succeed(next);
+                  EvaluationError.make({
+                    stage: operation,
+                    message: 'Wrangler output bound exceeded',
+                  }),
+                )
+                : Effect.succeed(next)
             },
-          );
-          if (Number(yield* handle.exitCode) !== 0)
+          )
+          if (Number(yield* handle.exitCode) !== 0) {
             return yield* EvaluationError.make({
               stage: operation,
               message: `Wrangler ${operation} failed for ${target.name}; inspect the retained log`,
-            });
+            })
+          }
         }),
       ).pipe(
-        Effect.timeout("3 minutes"),
+        Effect.timeout('3 minutes'),
         Effect.ensuring(
           Effect.suspend(() =>
             fs.writeFileString(
               path.join(target.directory, `${operation}.log`),
               [config.apiToken, ...sensitiveValues]
                 .reduce(
-                  (text, value) => text.replaceAll(Redacted.value(value), "[redacted]"),
+                  (text, value) => text.replaceAll(Redacted.value(value), '[redacted]'),
                   output,
                 )
-                .replaceAll(config.accountId, "[account]")
+                .replaceAll(config.accountId, '[account]')
                 .slice(0, 256 * 1024),
-              { flag: "a" },
-            ),
+              { flag: 'a' },
+            )
           ).pipe(Effect.orDie),
         ),
         Effect.mapError(() =>
           EvaluationError.make({
             stage: operation,
             message: `Wrangler ${operation} failed for ${target.name}; cleanup may need retry`,
-          }),
+          })
         ),
-      );
-    });
+      )
+    })
 
   const exists = (target: typeof PerformanceTarget.Type) =>
     client
@@ -268,65 +270,65 @@ export const makePerformanceDeployment = Effect.fn("Performance.deployment")(fun
         ).pipe(HttpClientRequest.bearerToken(config.apiToken)),
       )
       .pipe(
-        Effect.timeout("20 seconds"),
+        Effect.timeout('20 seconds'),
         Effect.flatMap((response) =>
           response.status === 404
             ? Effect.succeed(false)
             : response.status >= 200 && response.status < 300
-              ? Effect.succeed(true)
-              : Effect.fail(
-                  EvaluationError.make({
-                    stage: "collision",
-                    message: "Could not establish disposable Worker ownership",
-                  }),
-                ),
+            ? Effect.succeed(true)
+            : Effect.fail(
+              EvaluationError.make({
+                stage: 'collision',
+                message: 'Could not establish disposable Worker ownership',
+              }),
+            )
         ),
         Effect.mapError(() =>
           EvaluationError.make({
-            stage: "collision",
-            message: "Cloudflare Worker existence check failed",
-          }),
+            stage: 'collision',
+            message: 'Cloudflare Worker existence check failed',
+          })
         ),
-      );
+      )
 
   return PerformanceDeployment.of({
     exists,
     deploy: (target) =>
       secretsFile === undefined
         ? Effect.fail(
-            EvaluationError.make({
-              stage: "secrets",
-              message: "Deployment requires a scoped secret file",
-            }),
-          )
-        : run(target, "deploy", [
-            "deploy",
-            "--config",
-            path.join(target.directory, "wrangler.json"),
-            "--no-bundle",
-            "--secrets-file",
-            secretsFile,
-          ]),
-    remove: Effect.fnUntraced(function* (target) {
-      if (!(yield* exists(target))) return;
+          EvaluationError.make({
+            stage: 'secrets',
+            message: 'Deployment requires a scoped secret file',
+          }),
+        )
+        : run(target, 'deploy', [
+          'deploy',
+          '--config',
+          path.join(target.directory, 'wrangler.json'),
+          '--no-bundle',
+          '--secrets-file',
+          secretsFile,
+        ]),
+    remove: Effect.fnUntraced(function*(target) {
+      if (!(yield* exists(target))) return
       // Downloaded artifact configuration cannot redirect deletion.
       yield* writeCleanupConfig(target).pipe(
         Effect.provideService(FileSystem.FileSystem, fs),
         Effect.provideService(Path.Path, path),
         Effect.mapError(() =>
           EvaluationError.make({
-            stage: "cleanup",
-            message: "Cannot prepare the fixed namespace deletion config",
-          }),
+            stage: 'cleanup',
+            message: 'Cannot prepare the fixed namespace deletion config',
+          })
         ),
-      );
+      )
       // This removes the DO namespace and stored data before removing the Worker.
-      yield* run(target, "delete-namespace", [
-        "deploy",
-        "--config",
-        path.join(target.directory, "cleanup.json"),
-        "--no-bundle",
-      ]);
+      yield* run(target, 'delete-namespace', [
+        'deploy',
+        '--config',
+        path.join(target.directory, 'cleanup.json'),
+        '--no-bundle',
+      ])
       // The fixture owns no KV assets. Wrangler's delete command also scans legacy KV
       // namespaces after deleting the Worker, requiring unrelated account permissions.
       yield* client
@@ -336,29 +338,30 @@ export const makePerformanceDeployment = Effect.fn("Performance.deployment")(fun
           ).pipe(HttpClientRequest.bearerToken(config.apiToken)),
         )
         .pipe(
-          Effect.timeout("20 seconds"),
+          Effect.timeout('20 seconds'),
           Effect.flatMap((response) =>
             response.status === 404 || (response.status >= 200 && response.status < 300)
               ? Effect.void
               : Effect.fail(
-                  EvaluationError.make({
-                    stage: "delete-worker",
-                    message: `Worker deletion failed: ${target.name}`,
-                  }),
-                ),
+                EvaluationError.make({
+                  stage: 'delete-worker',
+                  message: `Worker deletion failed: ${target.name}`,
+                }),
+              )
           ),
           Effect.mapError(() =>
             EvaluationError.make({
-              stage: "delete-worker",
+              stage: 'delete-worker',
               message: `Worker deletion failed: ${target.name}; cleanup may need retry`,
-            }),
+            })
           ),
-        );
-      if (yield* exists(target))
+        )
+      if (yield* exists(target)) {
         return yield* EvaluationError.make({
-          stage: "cleanup",
+          stage: 'cleanup',
           message: `Worker deletion was not confirmed: ${target.name}`,
-        });
+        })
+      }
     }),
-  });
-});
+  })
+})

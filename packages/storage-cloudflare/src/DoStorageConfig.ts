@@ -1,7 +1,7 @@
-import * as Context from "effect/Context";
-import * as Schema from "effect/Schema";
+import * as Context from 'effect/Context'
+import * as Schema from 'effect/Schema'
 
-const ObservationPollInterval = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+const ObservationPollInterval = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 /**
  * Default per-value byte bound, kept under the Durable Object platform's 2 MB SQLite value
@@ -9,13 +9,13 @@ const ObservationPollInterval = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0
  * bound: both fail typed before mutating, only the threshold differs (a documented DN/DC
  * behavioral difference; Travel Planner payloads sit orders of magnitude below both).
  */
-export const DEFAULT_MAX_STORED_VALUE_BYTES = 1_900_000;
+export const DEFAULT_MAX_STORED_VALUE_BYTES = 1_900_000
 
 /** The hard schema ceiling for the configurable bound: never at or above the platform limit. */
 const MaxStoredValueBytes = Schema.Int.check(
   Schema.isGreaterThan(0),
   Schema.isLessThanOrEqualTo(2_000_000),
-);
+)
 
 /**
  * Validated construction configuration consumed by the Durable Object storage Layers. The
@@ -23,7 +23,7 @@ const MaxStoredValueBytes = Schema.Int.check(
  * duplicating it here could silently diverge from the handle actually in use.
  */
 export class DoStorageConfigValue extends Schema.Class<DoStorageConfigValue>(
-  "@effect-agent/storage-cloudflare/DoStorageConfigValue",
+  '@effect-agent/storage-cloudflare/DoStorageConfigValue',
 )({
   observationPollInterval: ObservationPollInterval,
   /**
@@ -41,5 +41,5 @@ export class DoStorageConfigValue extends Schema.Class<DoStorageConfigValue>(
 
 /** Explicit Durable Object storage configuration authority. */
 export class DoStorageConfig extends Context.Service<DoStorageConfig, DoStorageConfigValue>()(
-  "@effect-agent/storage-cloudflare/DoStorageConfig",
+  '@effect-agent/storage-cloudflare/DoStorageConfig',
 ) {}

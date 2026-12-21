@@ -1,3 +1,8 @@
+> This example was written against the previous project's hosted identity service
+> (`auth.yielded.dev`), its Cloudflare zones and its account model. Deploying it from this
+> repository needs an equivalent identity service and an approved domain; until then it runs
+> locally and its deployment configuration is inert.
+
 # Travel planner
 
 An Effect Agent example for planning trips through chat or voice, researching destinations
@@ -66,8 +71,8 @@ private bindings. It has no live authentication or grant-management routes.
 For a local UI preview without cloud accounts or provider credentials, run:
 
 ```sh
-vp install
-vp run -F @yielded/agent-example-travel-planner preview
+pnpm install
+pnpm --filter @systemfsoftware/agent-example-travel-planner preview
 ```
 
 Open `https://127.0.0.1:4173/travel/` and accept the local certificate. A loopback
@@ -79,15 +84,15 @@ are blocked. Live research, voice and published trip sites require the full app.
 
 For the full application, configure [.env.example](.env.example) with your own
 auth host and Cloudflare credentials, then run
-`vp run -F @yielded/agent-example-travel-planner dev`. The host owns account and
+`pnpm --filter @systemfsoftware/agent-example-travel-planner dev`. The host owns account and
 permission policy; the example requires only its verification configuration,
 private permission-check credential and persistent BYOK encryption key.
 
 Deploy the hosted planner independently with:
 
 ```sh
-vp run -F @yielded/agent-example-travel-planner plan:production
-vp run -F @yielded/agent-example-travel-planner deploy:production --yes
+pnpm --filter @systemfsoftware/agent-example-travel-planner plan:production
+pnpm --filter @systemfsoftware/agent-example-travel-planner deploy:production --yes
 ```
 
 Supply `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,

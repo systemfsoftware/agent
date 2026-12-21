@@ -6,7 +6,7 @@ scripted OpenAI-compatible provider. No model API key or paid model is involved.
 
 ## Run
 
-Install workspace dependencies with `vp install`. The command uses this checkout's
+Install workspace dependencies with `pnpm install`. The command uses this checkout's
 `direnv exec .` credentials (`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`); use the
 configured benchmark account. The token needs Workers/SQLite Durable Object deployment
 and account-read access, plus R2 bucket read/write access if `--cpu` is selected.
@@ -18,7 +18,7 @@ Use local correctness checks and saved fixtures to select candidates before depl
 From the repository root, preview the write budget for a candidate against `origin/main`:
 
 ```sh
-DURABLE_BENCH_PREFIX=bench-change vp run -F @yielded/agent-example-durable-bench deployed -- --cost-only --candidate HEAD --fixture-directory /path/to/saved-fixtures
+DURABLE_BENCH_PREFIX=bench-change pnpm --filter @systemfsoftware/agent-example-durable-bench deployed -- --cost-only --candidate HEAD --fixture-directory /path/to/saved-fixtures
 ```
 
 Remove `--cost-only` to run. The default `screen` preset uses Yielded, 50 historical turns,
@@ -76,7 +76,7 @@ already uploaded version can retain the previous isolate, including in an A/A co
 activation is not used. Full, history-build and tardie runs use fresh Workers. Remove retained resources when done:
 
 ```sh
-DURABLE_BENCH_PREFIX=bench-change vp run -F @yielded/agent-example-durable-bench deployed -- --teardown
+DURABLE_BENCH_PREFIX=bench-change pnpm --filter @systemfsoftware/agent-example-durable-bench deployed -- --teardown
 ```
 
 Use `--preset full` (or `--rigorous`) for 30 Objects, six warm repeats
@@ -94,10 +94,10 @@ the assigned arms and records any missing peers. Seeded setup order is independe
 measurement order.
 
 ```sh
-vp run deployed -- --cost-only --preset full --budget-reason "Confirm the screened candidate" --baseline origin/main --candidate HEAD --fixture-directory /path/to/saved-fixtures
-vp run deployed -- --cost-only --sizes 1000,10000 --budget-reason "Check history scaling" --ttft 0,400 --objects 8 --fixture-directory /path/to/saved-fixtures
-vp run deployed -- --targets yielded,pi --text-streaming --ttft 400 --fixture-directory /path/to/saved-fixtures
-vp run deployed -- --targets yielded,effect-ai-floor --text-streaming --cpu --fixture-directory /path/to/saved-fixtures
+pnpm run deployed -- --cost-only --preset full --budget-reason "Confirm the screened candidate" --baseline origin/main --candidate HEAD --fixture-directory /path/to/saved-fixtures
+pnpm run deployed -- --cost-only --sizes 1000,10000 --budget-reason "Check history scaling" --ttft 0,400 --objects 8 --fixture-directory /path/to/saved-fixtures
+pnpm run deployed -- --targets yielded,pi --text-streaming --ttft 400 --fixture-directory /path/to/saved-fixtures
+pnpm run deployed -- --targets yielded,effect-ai-floor --text-streaming --cpu --fixture-directory /path/to/saved-fixtures
 ```
 
 The output has one table per cell: **first text (final answer)** in default mode or
@@ -123,7 +123,7 @@ reported colos remain ingress metadata, not proof of either Object's physical lo
 building history, cold turn, warm turn and SQLite storage. It skips local fixtures entirely.
 
 ```sh
-vp run deployed -- --build-history --targets yielded --sizes 50 --objects 1 --concurrency 1
+pnpm run deployed -- --build-history --targets yielded --sizes 50 --objects 1 --concurrency 1
 ```
 
 Defaults are 50, 250, 1,000 and 3,500 historical turns, two independent Objects per
@@ -162,7 +162,7 @@ the Object's state. Unknown in-flight batches and partially measured Objects are
 Use the same `DURABLE_BENCH_PREFIX` when resuming.
 
 ```sh
-vp run deployed -- --resume run-name
+pnpm run deployed -- --resume run-name
 ```
 
 After an acknowledged Object abort, an untimed request constructs the new Object
@@ -197,7 +197,7 @@ It waits for capture completion after the turn and stops, without warm turns, an
 native sample recovery or another capture request.
 
 ```sh
-vp run deployed -- --targets yielded --sizes 1000 --ttft 0 --objects 2 --profile cpu --candidate HEAD --fixture-directory /path/to/saved-fixtures
+pnpm run deployed -- --targets yielded --sizes 1000 --ttft 0 --objects 2 --profile cpu --candidate HEAD --fixture-directory /path/to/saved-fixtures
 ```
 
 The issuance hook confirms only that the capture POST was issued, not profiler attachment.
@@ -219,7 +219,7 @@ multiple of 50 before the final history turn. JSON records the trigger and the l
 at capture completion; exclude this diagnostic run from timing comparisons.
 
 ```sh
-vp run deployed -- --build-history --targets pi --sizes 3500 --objects 1 --concurrency 1 --profile memory --profile-after 1950
+pnpm run deployed -- --build-history --targets pi --sizes 3500 --objects 1 --concurrency 1 --profile memory --profile-after 1950
 ```
 
 Profile requests, downloads and file writes are outside the turn timers, but profiling adds
@@ -254,7 +254,7 @@ Set `DURABLE_BENCH_PREFIX=bench-profile` to isolate resource names and private s
 that prefix; use the same environment value for `--teardown`.
 
 ```sh
-vp run deployed -- --teardown
+pnpm run deployed -- --teardown
 ```
 
 This destroys retained target stacks and the shared infrastructure, verifies that no
@@ -440,7 +440,7 @@ isolated Effect startup or an additive cost of durability.
 Create the default screen's fixture locally, then reuse that directory across candidates:
 
 ```sh
-DURABLE_BENCH_FIXTURE_DIRECTORY=/path/to/saved-fixtures vp run -F @yielded/agent-example-durable-bench seed -- yielded 50
+DURABLE_BENCH_FIXTURE_DIRECTORY=/path/to/saved-fixtures pnpm --filter @systemfsoftware/agent-example-durable-bench seed -- yielded 50
 ```
 
 This performs no Cloudflare writes. Choose a new directory when the stored layout changes;
@@ -482,7 +482,7 @@ Quick mode screens a candidate with a paired comparison. Use full mode to check 
 drift before claiming a small optimization.
 
 ```sh
-vp run deployed -- --rigorous --baseline origin/main --candidate HEAD --fixture-directory /path/to/saved-fixtures
+pnpm run deployed -- --rigorous --baseline origin/main --candidate HEAD --fixture-directory /path/to/saved-fixtures
 ```
 
 Rigorous mode enables cold turns and six warm repeats per pass; CPU requires `--cpu`. It assigns half of each cell to ABBA and half to BAAB, redeploying the **same Worker and namespaces** with the two Yielded builds.

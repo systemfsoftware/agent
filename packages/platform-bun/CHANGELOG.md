@@ -1,0 +1,37 @@
+# @systemfsoftware/agent-platform-bun
+
+## 0.1.7
+
+Updated dependency @systemfsoftware/agent to 0.12.0
+
+## 0.1.6
+
+Updated dependency @systemfsoftware/agent to 0.11.0
+
+## 0.1.5
+
+Updated dependency @systemfsoftware/agent to 0.10.1
+
+## 0.1.4
+
+Updated dependency @systemfsoftware/agent to 0.10.0
+
+## 0.1.3
+
+Updated dependency @systemfsoftware/agent to 0.9.0
+
+## 0.1.2
+
+Updated dependency @systemfsoftware/agent to 0.8.1
+
+## 0.1.1
+
+Updated dependency @systemfsoftware/agent to 0.8.0
+
+## 0.1.0
+
+Add `microVmCodeExecutorLayer` to a Bun platform package: each pass runs model-written JavaScript on Bun in a fresh hardware-isolated microVM whose network device is disabled before boot, so `NetworkDisabled` is enforced by the isolation boundary. Inside the guest the workload runs as an unprivileged user on a read-only root with one writable scratch directory, receives no host environment or credentials, and reads only host directories mounted read-only through `readOnlyMounts`. A host without hardware virtualization fails the pass with `CodeExecutorStartError`, while `NetworkAllowlist`, `cpuMillis`, and a namespace named `console` are refused with `CodeExecutorUnsupportedError`.
+
+```ts
+import { microVmCodeExecutorLayer } from '@systemfsoftware/agent-platform-bun/code-executor'
+```

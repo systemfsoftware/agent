@@ -1,50 +1,50 @@
-import { Schema } from "effect";
-import { build } from "esbuild";
-import { convertV4MiniflareOptions, Miniflare } from "miniflare";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { Schema } from 'effect'
+import { build } from 'esbuild'
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import { afterAll, beforeAll, expect, it } from 'vitest'
 
-import { type AppBuildRequest, TripApp } from "../src/domain.ts";
+import { type AppBuildRequest, TripApp } from '../src/domain'
 
 const request: AppBuildRequest = {
-  owner: "test-owner",
-  appId: "a".repeat(32),
-  tripId: "lisbon",
-  repoName: "trip-app-test",
-  commitId: "b".repeat(40),
-  label: "Trip app",
-};
+  owner: 'test-owner',
+  appId: 'a'.repeat(32),
+  tripId: 'lisbon',
+  repoName: 'trip-app-test',
+  commitId: 'b'.repeat(40),
+  label: 'Trip app',
+}
 
 const initial: TripApp = {
   id: request.appId,
   tripId: request.tripId,
   revision: 1,
   repoName: request.repoName,
-  url: "https://app.example",
+  url: 'https://app.example',
   sourceCommit: request.commitId,
-  activeCommit: "c".repeat(40),
+  activeCommit: 'c'.repeat(40),
   pendingCommit: request.commitId,
-  status: "building",
+  status: 'building',
   error: null,
-  updatedAt: "2026-09-09T00:00:00Z",
+  updatedAt: '2026-09-09T00:00:00Z',
   versions: [],
-};
+}
 
-let runtime: Miniflare;
+let runtime: Miniflare
 
 beforeAll(async () => {
   const bundle = await build({
     stdin: {
       resolveDir: import.meta.dirname,
-      loader: "ts",
+      loader: 'ts',
       contents: `
     import { Cause, Effect, Layer, Schema } from "effect";
-    import { WorkerEnvironment } from "effect-cf";
-    import { AppBuildRequest, PlannerError, TripApp } from "../src/domain.ts";
-    import { AppBuilder, buildTripApp, readBuild, settleBuild } from "../src/trip-app/build.ts";
-    import { AppBuildBucketLive } from "../src/trip-app/bindings.ts";
-    import { AppSourceStore } from "../src/trip-app/source.ts";
-    import { AppRepository } from "../src/trip-app/repository.ts";
-    import { TripFailpoint } from "../src/server/trips.ts";
+    import { WorkerEnvironment } from "@systemfsoftware/effect-cf";
+    import { AppBuildRequest, PlannerError, TripApp } from "../src/domain";
+    import { AppBuilder, buildTripApp, readBuild, settleBuild } from "../src/trip-app/build";
+    import { AppBuildBucketLive } from "../src/trip-app/bindings";
+    import { AppSourceStore } from "../src/trip-app/source";
+    import { AppRepository } from "../src/trip-app/repository";
+    import { TripFailpoint } from "../src/server/trips";
     let app = ${JSON.stringify(initial)};
     let compiles = 0, reads = 0;
     let point = "", mode = "", conflict = "";
@@ -99,38 +99,38 @@ beforeAll(async () => {
     },
     bundle: true,
     write: false,
-    format: "esm",
-    target: "es2022",
-    platform: "browser",
-    conditions: ["workerd", "worker", "browser"],
-    external: ["cloudflare:*", "node:*"],
+    format: 'esm',
+    target: 'es2022',
+    platform: 'browser',
+    conditions: ['workerd', 'worker', 'browser'],
+    external: ['cloudflare:*', 'node:*'],
     banner: {
       js: 'import { createRequire } from "node:module"; const require = createRequire("/fixture.mjs");',
     },
-    logLevel: "silent",
-  });
+    logLevel: 'silent',
+  })
 
-  const output = bundle.outputFiles[0];
+  const output = bundle.outputFiles[0]
 
-  if (!output) throw new Error("Missing build fixture");
+  if (!output) throw new Error('Missing build fixture')
   runtime = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
       script: output.text,
-      modulesRoot: "/",
-      compatibilityDate: "2026-07-01",
-      compatibilityFlags: ["nodejs_compat"],
-      r2Buckets: ["APP_BUILDS"],
+      modulesRoot: '/',
+      compatibilityDate: '2026-07-01',
+      compatibilityFlags: ['nodejs_compat'],
+      r2Buckets: ['APP_BUILDS'],
     }),
-  );
-});
+  )
+})
 afterAll(async () => {
-  await runtime?.dispose();
-});
+  await runtime?.dispose()
+})
 
 const Result = Schema.Struct({
   exit: Schema.Struct({
-    tag: Schema.Literals(["Success", "Failure"]),
+    tag: Schema.Literals(['Success', 'Failure']),
     error: Schema.optionalKey(Schema.String),
     value: Schema.optionalKey(Schema.Unknown),
   }),
@@ -143,65 +143,65 @@ const Result = Schema.Struct({
       files: Schema.Array(Schema.Struct({ path: Schema.String, sha256: Schema.String })),
     }),
   ),
-});
+})
 
 const call = async (kind: string, extra: Record<string, unknown> = {}) => {
-  const response = await runtime.dispatchFetch("http://build/", {
-    method: "POST",
+  const response = await runtime.dispatchFetch('http://build/', {
+    method: 'POST',
     body: JSON.stringify({ kind, request, ...extra }),
-  });
+  })
 
-  if (!response.ok) throw new Error(await response.text());
+  if (!response.ok) throw new Error(await response.text())
 
-  return Schema.decodeUnknownSync(Result)(await response.json());
-};
+  return Schema.decodeUnknownSync(Result)(await response.json())
+}
 
-const reset = () => call("reset", { app: initial });
+const reset = () => call('reset', { app: initial })
 
-it("publishes the manifest last and reuses a completed build after an acknowledgement loss", async () => {
-  await reset();
-  const failed = await call("build", { point: "app-build:after-manifest" });
+it('publishes the manifest last and reuses a completed build after an acknowledgement loss', async () => {
+  await reset()
+  const failed = await call('build', { point: 'app-build:after-manifest' })
 
-  expect(failed.exit.tag).toBe("Failure");
-  expect(failed.app.activeCommit).toBe(initial.activeCommit);
-  expect(failed.manifest?.commitId).toBe(request.commitId);
-  const retried = await call("build");
+  expect(failed.exit.tag).toBe('Failure')
+  expect(failed.app.activeCommit).toBe(initial.activeCommit)
+  expect(failed.manifest?.commitId).toBe(request.commitId)
+  const retried = await call('build')
 
-  expect(retried.exit.tag).toBe("Success");
-  expect(retried.compiles).toBe(1);
-  expect(retried.reads).toBe(1);
+  expect(retried.exit.tag).toBe('Success')
+  expect(retried.compiles).toBe(1)
+  expect(retried.reads).toBe(1)
   expect(retried.app).toMatchObject({
-    status: "ready",
+    status: 'ready',
     activeCommit: request.commitId,
     pendingCommit: null,
-  });
-  expect(retried.app.versions).toHaveLength(1);
-  expect((await call("build")).app.versions).toHaveLength(1);
-}, 30_000);
+  })
+  expect(retried.app.versions).toHaveLength(1)
+  expect((await call('build')).app.versions).toHaveLength(1)
+}, 30_000)
 
-it("keeps partial builds inactive and rejects conflicting immutable asset bytes", async () => {
+it('keeps partial builds inactive and rejects conflicting immutable asset bytes', async () => {
   {
-    await reset();
-    const result = await call("build", { point: "app-build:after-assets" });
+    await reset()
+    const result = await call('build', { point: 'app-build:after-assets' })
 
-    expect(result.exit.tag).toBe("Failure");
-    expect(result.manifest).toBeNull();
-    expect(result.app.activeCommit).toBe(initial.activeCommit);
+    expect(result.exit.tag).toBe('Failure')
+    expect(result.manifest).toBeNull()
+    expect(result.app.activeCommit).toBe(initial.activeCommit)
   }
-  const changed = await call("build", { mode: "changed-output" });
+  const changed = await call('build', { mode: 'changed-output' })
 
-  expect(changed.exit.tag).toBe("Failure");
-  expect(changed.manifest).toBeNull();
-  expect(changed.app.activeCommit).toBe(initial.activeCommit);
-}, 30_000);
+  expect(changed.exit.tag).toBe('Failure')
+  expect(changed.manifest).toBeNull()
+  expect(changed.app.activeCommit).toBe(initial.activeCommit)
+}, 30_000)
 
-it("refuses stale activation when newer source arrives during a CAS conflict", async () => {
-  await reset();
-  const stale = await call("settle", { conflict: "newer" });
+it('refuses stale activation when newer source arrives during a CAS conflict', async () => {
+  await reset()
+  const stale = await call('settle', { conflict: 'newer' })
 
   expect(stale.app).toMatchObject({
-    status: "building",
+    status: 'building',
     activeCommit: initial.activeCommit,
-    pendingCommit: "d".repeat(40),
-  });
-});
+    pendingCommit: 'd'.repeat(40),
+  })
+})

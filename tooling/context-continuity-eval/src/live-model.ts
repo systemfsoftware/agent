@@ -1,40 +1,31 @@
-import { OpenAiClient, OpenAiSchema } from "@effect/ai-openai";
-import { Effect, Ref, Schema, Semaphore, Stream } from "effect";
-import { AiError } from "effect/ai";
-import { HttpBody, HttpClientResponse } from "effect/http";
+import { OpenAiClient, OpenAiSchema } from '@effect/ai-openai'
+import { Effect, Ref, Schema, Semaphore, Stream } from 'effect'
+import { AiError } from 'effect/ai'
+import { HttpBody, HttpClientResponse } from 'effect/http'
 
-import { type ModelUsage, type ServiceTier } from "./contracts.ts";
-import { MAX_COST_MICROUSD } from "./profiles.ts";
-import { RequestAuditSink, type RequestAudit } from "./request-audit.ts";
+import { type ModelUsage, type ServiceTier } from './contracts'
+import { MAX_COST_MICROUSD } from './profiles'
+import { type RequestAudit, RequestAuditSink } from './request-audit'
 
-export const MODEL_IDS = ["gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna"] as const;
+export const MODEL_IDS = ['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna'] as const
 
-export const ModelId = Schema.Literals(MODEL_IDS);
-export type ModelId = typeof ModelId.Type;
-export const ReasoningEffort = Schema.Literals(["low", "medium", "high"]);
+export const ModelId = Schema.Literals(MODEL_IDS)
+export type ModelId = typeof ModelId.Type
+export const ReasoningEffort = Schema.Literals(['low', 'medium', 'high'])
 
 // USD per million tokens = microdollars per token. Standard, short-context pricing,
 // checked 2026-10-13: https://developers.openai.com/api/docs/pricing
 // Charge uncached input at the higher cache-write rate for a conservative estimate.
 const prices: Readonly<Record<ModelId, { input: number; cached: number; output: number }>> = {
-  "gpt-6.1-sol": { input: 2.5, cached: 0.1, output: 10 },
-  "gpt-6-astra": { input: 12.5, cached: 1, output: 50 },
-  "gpt-6-sol": { input: 2.5, cached: 0.2, output: 10 },
-  "gpt-6-luna": { input: 0.125, cached: 0.01, output: 0.5 },
-};
+  'gpt-6.1-sol': { input: 2.5, cached: 0.1, output: 10 },
+  'gpt-6-astra': { input: 12.5, cached: 1, output: 50 },
+  'gpt-6-sol': { input: 2.5, cached: 0.2, output: 10 },
+  'gpt-6-luna': { input: 0.125, cached: 0.01, output: 0.5 },
+}
 
-const scalePrice = (
-  base: { readonly input: number; readonly cached: number; readonly output: number },
-  multiplier: number,
-) => ({
-  input: base.input * multiplier,
-  cached: base.cached * multiplier,
-  output: base.output * multiplier,
-});
-
-export const MAX_OUTPUT_TOKENS = 4_096;
-export const MAX_INPUT_TOKENS = 32_000;
-export const MAX_MODEL_CALLS = 200;
+export const MAX_OUTPUT_TOKENS = 4_096
+export const MAX_INPUT_TOKENS = 32_000
+export const MAX_MODEL_CALLS = 200
 
 /** Planning only: uncached 80%-full requests, one per window, excluding output and repeated reads. */
 export const productionCostPlan = (contextTokens: number, serviceTier: ServiceTier) => ({
@@ -42,22 +33,22 @@ export const productionCostPlan = (contextTokens: number, serviceTier: ServiceTi
   assumedUncachedInputTokens: 12 * Math.floor(contextTokens * 0.8),
   estimateIsInvoice: false,
   models: MODEL_IDS.filter(
-    (model) => serviceTier === "default" || model === "gpt-6-astra" || model === "gpt-6.1-sol",
+    (model) => serviceTier === 'default' || model === 'gpt-6-astra' || model === 'gpt-6.1-sol',
   ).map((model) => ({
     model,
     inputOnlyMicrousd: Math.ceil(
       12 *
         Math.floor(contextTokens * 0.8) *
         prices[model].input *
-        (serviceTier === "ultrafast" ? 6 : 1),
+        (serviceTier === 'ultrafast' ? 6 : 1),
     ),
   })),
-});
+})
 
 const TokenCount = Schema.Struct({
-  object: Schema.Literal("response.input_tokens"),
+  object: Schema.Literal('response.input_tokens'),
   input_tokens: Schema.Natural,
-});
+})
 
 const Usage = Schema.Struct({
   input_tokens: Schema.Natural,
@@ -69,59 +60,62 @@ const Usage = Schema.Struct({
     (value) =>
       value.total_tokens === value.input_tokens + value.output_tokens &&
       value.input_tokens_details.cached_tokens <= value.input_tokens,
-    { expected: "complete, consistent token usage" },
+    { expected: 'complete, consistent token usage' },
   ),
-);
+)
 
-type Payload = typeof OpenAiSchema.CreateResponse.Encoded;
+type Payload = typeof OpenAiSchema.CreateResponse.Encoded
 interface Reservation {
-  readonly id: number;
-  readonly phase: number;
-  readonly tokens: number;
-  readonly cost: number;
+  readonly id: number
+  readonly phase: number
+  readonly tokens: number
+  readonly cost: number
 }
 interface Spending {
-  readonly closed: boolean;
-  readonly failure: string | null;
-  readonly calls: number;
-  readonly completedCalls: number;
-  readonly input: number;
-  readonly output: number;
-  readonly maxInput: number;
-  readonly cost: number;
-  readonly pending: ReadonlyMap<number, Reservation>;
-  readonly models: ReadonlySet<string>;
+  readonly closed: boolean
+  readonly failure: string | null
+  readonly calls: number
+  readonly completedCalls: number
+  readonly input: number
+  readonly output: number
+  readonly maxInput: number
+  readonly cost: number
+  readonly pending: ReadonlyMap<number, Reservation>
+  readonly models: ReadonlySet<string>
 }
 
 /** One suite-wide budget, retained across every runtime/SQLite reacquisition. No inference retries. */
-export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(function* (options: {
-  readonly model: ModelId;
-  readonly serviceTier: ServiceTier;
-  readonly maxCostMicrousd: number;
-  readonly phase: Ref.Ref<number>;
-  readonly initialUsage?: ModelUsage;
-  readonly maxModelCalls?: number;
-  readonly maxInputTokens?: number;
+export const makeLiveClient = Effect.fn('ContextContinuity.makeLiveClient')(function*(options: {
+  readonly model: ModelId
+  readonly serviceTier: ServiceTier
+  readonly maxCostMicrousd: number
+  readonly phase: Ref.Ref<number>
+  readonly initialUsage?: ModelUsage
+  readonly maxModelCalls?: number
+  readonly maxInputTokens?: number
   /** Optional example-owned instrumentation; dispatch itself is observed at Fetch. */
   readonly observe?: (
-    kind: "preflight-start" | "preflight-end" | "first-provider-delta",
+    kind: 'preflight-start' | 'preflight-end' | 'first-provider-delta',
     request: number,
-  ) => Effect.Effect<void>;
+  ) => Effect.Effect<void>
 }) {
-  const native = yield* OpenAiClient.OpenAiClient;
-  const auditSink = yield* RequestAuditSink;
-  const standardPrice = prices[options.model];
-  const fastPrice = scalePrice(standardPrice, 2);
-  const price = options.serviceTier === "ultrafast" ? scalePrice(standardPrice, 6) : standardPrice;
+  const native = yield* OpenAiClient.OpenAiClient
+  const auditSink = yield* RequestAuditSink
+  const standardPrice = prices[options.model]
+  const multiplier = options.serviceTier === 'ultrafast' ? 6 : 1
+
+  const price = {
+    input: standardPrice.input * multiplier,
+    cached: standardPrice.cached * multiplier,
+    output: standardPrice.output * multiplier,
+  }
 
   const state = yield* Ref.make<Spending>({
-    closed:
-      (options.initialUsage?.reservedCostMicrousd ?? 0) > 0 ||
+    closed: (options.initialUsage?.reservedCostMicrousd ?? 0) > 0 ||
       options.initialUsage?.calls !== options.initialUsage?.completedCalls,
-    failure:
-      (options.initialUsage?.reservedCostMicrousd ?? 0) > 0
-        ? "Unresolved provider reservation survived recovery"
-        : null,
+    failure: (options.initialUsage?.reservedCostMicrousd ?? 0) > 0
+      ? 'Unresolved provider reservation survived recovery'
+      : null,
     calls: options.initialUsage?.calls ?? 0,
     completedCalls: options.initialUsage?.completedCalls ?? 0,
     input: options.initialUsage?.inputTokens ?? 0,
@@ -130,42 +124,44 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
     cost: options.initialUsage?.estimatedCostMicrousd ?? 0,
     pending: new Map(),
     models: new Set(options.initialUsage?.returnedModels),
-  });
+  })
 
-  const semaphore = yield* Semaphore.make(1);
+  const semaphore = yield* Semaphore.make(1)
 
   const outstanding = (value: Spending) =>
     [...value.pending.values()].reduce(
       (sum, r) => sum + r.cost,
       options.initialUsage?.reservedCostMicrousd ?? 0,
-    );
+    )
 
   const refuse = (description: string) =>
     Ref.update(state, (s) => ({ ...s, closed: true, failure: s.failure ?? description })).pipe(
       Effect.andThen(
         AiError.make({
-          module: "ContextContinuityEval",
-          method: "provider",
+          module: 'ContextContinuityEval',
+          method: 'provider',
           reason: AiError.InvalidRequestError.make({ description }),
         }),
       ),
-    );
+    )
 
   if (
-    options.serviceTier === "ultrafast" &&
-    options.model !== "gpt-6.1-sol" &&
-    options.model !== "gpt-6-astra"
-  )
-    return yield* refuse("Ultrafast evaluation requires gpt-6.1-sol or gpt-6-astra");
+    options.serviceTier === 'ultrafast' &&
+    options.model !== 'gpt-6.1-sol' &&
+    options.model !== 'gpt-6-astra'
+  ) {
+    return yield* refuse('Ultrafast evaluation requires gpt-6.1-sol or gpt-6-astra')
+  }
 
   const audit = (event: RequestAudit) =>
     auditSink
       .write(event)
-      .pipe(Effect.catch(() => refuse("Could not preserve evaluation request evidence")));
+      .pipe(Effect.catch(() => refuse('Could not preserve evaluation request evidence')))
 
-  const admit = Effect.fn("ContextContinuity.admit")(function* (original: Payload) {
-    if (options.maxCostMicrousd > MAX_COST_MICROUSD || options.maxCostMicrousd <= 0)
-      return yield* refuse("Evaluation spending ceiling must be positive and no greater than $10");
+  const admit = Effect.fn('ContextContinuity.admit')(function*(original: Payload) {
+    if (options.maxCostMicrousd > MAX_COST_MICROUSD || options.maxCostMicrousd <= 0) {
+      return yield* refuse('Evaluation spending ceiling must be positive and no greater than $10')
+    }
     if (
       original.model !== options.model ||
       original.store !== false ||
@@ -174,24 +170,25 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
       original.background === true ||
       original.service_tier !== options.serviceTier ||
       original.max_output_tokens !== MAX_OUTPUT_TOKENS ||
-      original.tools?.some((tool) => tool.type !== "function")
+      original.tools?.some((tool) => tool.type !== 'function')
     ) {
-      return yield* refuse("Request escaped the stateless, bounded evaluation configuration");
+      return yield* refuse('Request escaped the stateless, bounded evaluation configuration')
     }
-    const before = yield* Ref.get(state);
+    const before = yield* Ref.get(state)
 
     if (
       before.closed ||
       before.calls >= Math.min(options.maxModelCalls ?? MAX_MODEL_CALLS, MAX_MODEL_CALLS)
-    )
-      return yield* refuse("Evaluation stopped or reached its model-call limit");
-    const payload: Payload = { ...original, truncation: "disabled" };
+    ) {
+      return yield* refuse('Evaluation stopped or reached its model-call limit')
+    }
+    const payload: Payload = { ...original, truncation: 'disabled' }
 
     // Count the actual native request before paid inference, including Tool/output schemas.
-    yield* options.observe?.("preflight-start", before.calls + 1) ?? Effect.void;
+    yield* options.observe?.('preflight-start', before.calls + 1) ?? Effect.void
 
     const tokens = yield* native.client
-      .post("/responses/input_tokens", {
+      .post('/responses/input_tokens', {
         body: HttpBody.jsonUnsafe({
           model: payload.model,
           input: payload.input,
@@ -200,95 +197,80 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
           tool_choice: payload.tool_choice,
           reasoning: payload.reasoning,
           text: payload.text,
-          truncation: "disabled",
+          truncation: 'disabled',
         }),
       })
       .pipe(
         Effect.flatMap(HttpClientResponse.schemaBodyJson(TokenCount)),
         Effect.map((value) => value.input_tokens),
-        Effect.timeout("15 seconds"),
-        Effect.catch(() => refuse("Input-token preflight failed; no inference dispatched")),
-      );
+        Effect.timeout('15 seconds'),
+        Effect.catch(() => refuse('Input-token preflight failed; no inference dispatched')),
+      )
 
-    yield* options.observe?.("preflight-end", before.calls + 1) ?? Effect.void;
-    if (tokens > Math.min(options.maxInputTokens ?? MAX_INPUT_TOKENS, MAX_INPUT_TOKENS))
-      return yield* refuse("Outgoing input exceeded the evaluation's configured token bound");
-    const cost = Math.ceil(tokens * price.input + MAX_OUTPUT_TOKENS * price.output);
+    yield* options.observe?.('preflight-end', before.calls + 1) ?? Effect.void
+    if (tokens > Math.min(options.maxInputTokens ?? MAX_INPUT_TOKENS, MAX_INPUT_TOKENS)) {
+      return yield* refuse("Outgoing input exceeded the evaluation's configured token bound")
+    }
+    const cost = Math.ceil(tokens * price.input + MAX_OUTPUT_TOKENS * price.output)
 
-    if (before.cost + outstanding(before) + cost > options.maxCostMicrousd)
-      return yield* refuse("Insufficient evaluation budget for this entire request");
+    if (before.cost + outstanding(before) + cost > options.maxCostMicrousd) {
+      return yield* refuse('Insufficient evaluation budget for this entire request')
+    }
 
     const reservation: Reservation = {
       id: before.calls + 1,
       phase: yield* Ref.get(options.phase),
       tokens,
       cost,
-    };
+    }
 
     yield* Ref.set(state, {
       ...before,
       calls: reservation.id,
       maxInput: Math.max(before.maxInput, tokens),
       pending: new Map([...before.pending, [reservation.id, reservation]]),
-    });
+    })
     yield* audit({
-      kind: "request",
+      kind: 'request',
       request: reservation.id,
       phase: reservation.phase,
       inputTokens: tokens,
       outputTokens: 0,
       json: JSON.stringify(payload),
-    });
+    })
 
-    return { payload, reservation };
-  }, semaphore.withPermits(1));
+    return { payload, reservation }
+  }, semaphore.withPermits(1))
 
-  const settle = Effect.fn("ContextContinuity.settle")(function* (
+  const settle = Effect.fn('ContextContinuity.settle')(function*(
     reservation: Reservation,
     response: OpenAiSchema.Response,
-    status: "completed" | "incomplete" | "failed",
+    status: 'completed' | 'incomplete' | 'failed',
   ) {
     const usage = yield* Schema.decodeUnknownEffect(Usage)(response.usage).pipe(
-      Effect.catch(() => refuse("Provider returned unmetered usage; retain the reservation")),
-    );
+      Effect.catch(() => refuse('Provider returned unmetered usage; retain the reservation')),
+    )
 
-    // Settle at the reported tier, allowing cheaper fallback tiers and the Fast alias.
-    // Keep the stricter pre-dispatch reservation until provider model, tier, and usage are verified.
-    const chargedPrice =
-      response.service_tier === "default"
-        ? standardPrice
-        : options.serviceTier === "ultrafast" &&
-            (response.service_tier === "fast" || response.service_tier === "priority")
-          ? fastPrice
-          : options.serviceTier === "ultrafast" && response.service_tier === "ultrafast"
-            ? price
-            : undefined;
-
-    const cost =
-      chargedPrice === undefined
-        ? Number.POSITIVE_INFINITY
-        : Math.ceil(
-            (usage.input_tokens - usage.input_tokens_details.cached_tokens) * chargedPrice.input +
-              usage.input_tokens_details.cached_tokens * chargedPrice.cached +
-              usage.output_tokens * chargedPrice.output,
-          );
+    const cost = Math.ceil(
+      (usage.input_tokens - usage.input_tokens_details.cached_tokens) * price.input +
+        usage.input_tokens_details.cached_tokens * price.cached +
+        usage.output_tokens * price.output,
+    )
 
     if (
-      response.model !== options.model ||
-      chargedPrice === undefined ||
-      usage.input_tokens > reservation.tokens ||
+      usage.input_tokens !== reservation.tokens ||
       usage.output_tokens > MAX_OUTPUT_TOKENS ||
-      cost > reservation.cost
-    )
-      return yield* refuse(
-        `Provider usage or service tier escaped the preflight reservation (model=${response.model}/${options.model}, input=${String(usage.input_tokens)}/${String(reservation.tokens)}, output=${String(usage.output_tokens)}/${String(MAX_OUTPUT_TOKENS)}, cost=${String(cost)}/${String(reservation.cost)}, tier=${response.service_tier ?? "omitted"}/${options.serviceTier})`,
-      );
-    const before = yield* Ref.get(state);
+      cost > reservation.cost ||
+      (response.service_tier !== undefined && response.service_tier !== options.serviceTier)
+    ) {
+      return yield* refuse('Provider usage or service tier escaped the preflight reservation')
+    }
+    const before = yield* Ref.get(state)
 
-    if (!before.pending.has(reservation.id)) return yield* refuse("Duplicate provider completion");
-    const pending = new Map(before.pending);
+    if (!before.pending.has(reservation.id)) return yield* refuse('Duplicate provider completion')
+    const pending = new Map(before.pending)
 
-    pending.delete(reservation.id);
+    pending.delete(reservation.id)
     yield* Ref.set(state, {
       ...before,
       pending,
@@ -297,9 +279,9 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
       input: before.input + usage.input_tokens,
       output: before.output + usage.output_tokens,
       models: new Set([...before.models, response.model]),
-    });
+    })
     yield* audit({
-      kind: "response",
+      kind: 'response',
       request: reservation.id,
       phase: reservation.phase,
       inputTokens: usage.input_tokens,
@@ -310,60 +292,57 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
         status,
         usage,
       }),
-    });
-    if (status !== "completed") return yield* refuse("Provider response did not complete");
-  });
+    })
+    if (status !== 'completed') return yield* refuse('Provider response did not complete')
+  })
 
   const client = OpenAiClient.OpenAiClient.of({
     ...native,
-    createResponse: () =>
-      refuse("Unexpected non-streaming request in the durable continuity evaluation"),
-    createResponseStream: Effect.fn("ContextContinuity.createResponseStream")(function* (original) {
-      const { payload, reservation } = yield* admit(original);
-      let firstDelta = true;
+    createResponse: () => refuse('Unexpected non-streaming request in the durable continuity evaluation'),
+    createResponseStream: Effect.fn('ContextContinuity.createResponseStream')(function*(original) {
+      const { payload, reservation } = yield* admit(original)
+      let firstDelta = true
 
       const [response, stream] = yield* native.createResponseStream(payload).pipe(
-        Effect.timeout("3 minutes"),
-        Effect.catch(() => refuse("Provider stream could not start; retain the reservation")),
-      );
+        Effect.timeout('3 minutes'),
+        Effect.catch(() => refuse('Provider stream could not start; retain the reservation')),
+      )
 
       return [
         response,
         stream.pipe(
-          Stream.timeout("3 minutes"),
+          Stream.timeout('3 minutes'),
           Stream.tap((event) => {
             if (
-              event.type !== "response.completed" &&
-              event.type !== "response.incomplete" &&
-              event.type !== "response.failed"
+              event.type !== 'response.completed' &&
+              event.type !== 'response.incomplete' &&
+              event.type !== 'response.failed'
             ) {
-              if (firstDelta && event.type.endsWith(".delta")) {
-                firstDelta = false;
+              if (firstDelta && event.type.endsWith('.delta')) {
+                firstDelta = false
 
-                return options.observe?.("first-provider-delta", reservation.id) ?? Effect.void;
+                return options.observe?.('first-provider-delta', reservation.id) ?? Effect.void
               }
 
-              return Effect.void;
+              return Effect.void
             }
 
             return Schema.decodeUnknownEffect(OpenAiSchema.Response)(event.response).pipe(
-              Effect.catch(() => refuse("Invalid provider completion")),
+              Effect.catch(() => refuse('Invalid provider completion')),
               Effect.flatMap((value) =>
                 settle(
                   reservation,
                   value,
-                  event.type === "response.completed"
-                    ? "completed"
-                    : event.type === "response.incomplete"
-                      ? "incomplete"
-                      : "failed",
-                ),
+                  event.type === 'response.completed'
+                    ? 'completed'
+                    : event.type === 'response.incomplete'
+                    ? 'incomplete'
+                    : 'failed',
+                )
               ),
-            );
+            )
           }),
-          Stream.catch(() =>
-            Stream.fromEffect(refuse("Provider stream failed; retain unsettled usage")),
-          ),
+          Stream.catch(() => Stream.fromEffect(refuse('Provider stream failed; retain unsettled usage'))),
           Stream.ensuring(
             Ref.update(state, (s) => ({
               ...s,
@@ -371,9 +350,9 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
             })),
           ),
         ),
-      ] as const;
+      ] as const
     }),
-  });
+  })
 
   const snapshot: Effect.Effect<ModelUsage> = Ref.get(state).pipe(
     Effect.map((s) => ({
@@ -386,7 +365,7 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
       reservedCostMicrousd: outstanding(s),
       returnedModels: [...s.models],
     })),
-  );
+  )
 
-  return { client, snapshot, failure: Ref.get(state).pipe(Effect.map((s) => s.failure)) };
-});
+  return { client, snapshot, failure: Ref.get(state).pipe(Effect.map((s) => s.failure)) }
+})

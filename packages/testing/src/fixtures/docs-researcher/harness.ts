@@ -1,35 +1,35 @@
-import * as Agent from "@yielded/agent/agent";
-import { DurableWorkerBinding, type ResolvedBinding } from "@yielded/agent/agent-registration";
-import { type DurableSubmitOptions } from "@yielded/agent/durable-agent-runtime";
-import { type ThreadId } from "@yielded/agent/identifiers";
-import { DefinitionDigests, DeploymentId, Digest, ProducerId } from "@yielded/agent/records";
-import { Redactor, type RedactedPreview, type RedactionError } from "@yielded/agent/redaction";
-import { SubagentReservationsMemoryLive } from "@yielded/agent/subagent-reservations";
-import { Principal, type IdempotencyKey } from "@yielded/agent/submission-ledger";
-import * as LanguageModel from "effect/ai/LanguageModel";
-import * as Model from "effect/ai/Model";
-import type * as Response from "effect/ai/Response";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+import * as Agent from '@systemfsoftware/agent/agent'
+import { DurableWorkerBinding, type ResolvedBinding } from '@systemfsoftware/agent/agent-registration'
+import { type DurableSubmitOptions } from '@systemfsoftware/agent/durable-agent-runtime'
+import { type ThreadId } from '@systemfsoftware/agent/identifiers'
+import { DefinitionDigests, DeploymentId, Digest, ProducerId } from '@systemfsoftware/agent/records'
+import { type RedactedPreview, type RedactionError, Redactor } from '@systemfsoftware/agent/redaction'
+import { SubagentReservationsMemoryLive } from '@systemfsoftware/agent/subagent-reservations'
+import { type IdempotencyKey, Principal } from '@systemfsoftware/agent/submission-ledger'
+import * as LanguageModel from 'effect/ai/LanguageModel'
+import * as Model from 'effect/ai/Model'
+import type * as Response from 'effect/ai/Response'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Ref from 'effect/Ref'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 
-import { DeterministicIdGeneratorLayer } from "../travel-planner/deterministic-layers.ts";
+import { DeterministicIdGeneratorLayer } from '../travel-planner/deterministic-layers'
 import {
+  docContentToolkitLayer,
   DocsResearcher,
+  docsSummaryHandlersLayer,
   DocSummarizer,
   DocumentLibrary,
-  docContentToolkitLayer,
-  docsSummaryHandlersLayer,
   encodedDocumentSummary,
   expectedResearchDigest,
+  researchCorpusDocumentIds,
   ResearchDigest,
   ResearchDocument,
-  researchCorpusDocumentIds,
   researchDocumentFor,
   researchDocumentLookup,
-} from "./definition.ts";
+} from './definition'
 
 // ---------------------------------------------------------------------------
 // DN durable harness for the docs-researcher (P7 plan §6 agent #3), following
@@ -39,30 +39,30 @@ import {
 // ---------------------------------------------------------------------------
 
 export const docsResearcherDeploymentId = Schema.decodeSync(DeploymentId)(
-  "docs-researcher-p7-deployment",
-);
+  'docs-researcher-p7-deployment',
+)
 
 export const docsResearcherProducerId = Schema.decodeSync(ProducerId)(
-  "docs-researcher-p7-producer",
-);
+  'docs-researcher-p7-producer',
+)
 
-export const docsResearcherPrincipal = Schema.decodeSync(Principal)("docs-researcher-p7-principal");
+export const docsResearcherPrincipal = Schema.decodeSync(Principal)('docs-researcher-p7-principal')
 
-const digestOf = (pair: string) => Schema.decodeSync(Digest)(pair.repeat(32));
+const digestOf = (pair: string) => Schema.decodeSync(Digest)(pair.repeat(32))
 
 /** Redacted, deterministic coordinator definition digests for this fixture version. */
 export const docsCoordinatorDigests = DefinitionDigests.make({
-  agent: digestOf("40"),
-  model: digestOf("41"),
-  tools: digestOf("42"),
-});
+  agent: digestOf('40'),
+  model: digestOf('41'),
+  tools: digestOf('42'),
+})
 
 /** Deterministic child registration digests for this fixture version. */
 export const docsSummarizerDigests = DefinitionDigests.make({
-  agent: digestOf("50"),
-  model: digestOf("51"),
-  tools: digestOf("52"),
-});
+  agent: digestOf('50'),
+  model: digestOf('51'),
+  tools: digestOf('52'),
+})
 
 /** Durable admission options for one docs-researcher Submission on one mission lane. */
 export const docsResearcherSubmitOptions = (
@@ -73,79 +73,79 @@ export const docsResearcherSubmitOptions = (
   principal: docsResearcherPrincipal,
   idempotencyKey,
   definitions: docsCoordinatorDigests,
-});
+})
 
 /** The structural submit slice of the coordinator Binding (`DurableAgentRuntime.submit`). */
 export const docsResearcherSubmitAgent = {
   definition: { id: DocsResearcher.id, input: DocsResearcher.input },
-} as const;
+} as const
 
 /** The deterministic delegation Tool Call identity for one document. */
-export const summarizeCallId = (documentId: string): string => `summarize-${documentId}`;
+export const summarizeCallId = (documentId: string): string => `summarize-${documentId}`
 
 /** The child's own scripted fetch Tool Call identity for one document. */
-export const fetchCallId = (documentId: string): string => `fetch-${documentId}`;
+export const fetchCallId = (documentId: string): string => `fetch-${documentId}`
 
-const scriptedUsage = { inputTokens: { total: 96 }, outputTokens: { total: 64 } };
+const scriptedUsage = { inputTokens: { total: 96 }, outputTokens: { total: 64 } }
 
 const summaryDelegationParts = (
   documentIds: ReadonlyArray<string>,
 ): ReadonlyArray<Response.StreamPartEncoded> => [
   ...documentIds.map((documentId): Response.StreamPartEncoded => ({
-    type: "tool-call",
+    type: 'tool-call',
     id: summarizeCallId(documentId),
-    name: "delegate_document_summary",
+    name: 'delegate_document_summary',
     params: { documentId },
     providerExecuted: false,
   })),
-  { type: "finish", reason: "tool-calls", usage: scriptedUsage },
-];
+  { type: 'finish', reason: 'tool-calls', usage: scriptedUsage },
+]
 
 const digestParts = (
   documentIds: ReadonlyArray<string>,
 ): ReadonlyArray<Response.StreamPartEncoded> => [
-  { type: "text-start", id: "digest" },
+  { type: 'text-start', id: 'digest' },
   {
-    type: "text-delta",
-    id: "digest",
+    type: 'text-delta',
+    id: 'digest',
     delta: JSON.stringify(Schema.encodeSync(ResearchDigest)(expectedResearchDigest(documentIds))),
   },
-  { type: "text-end", id: "digest" },
-  { type: "finish", reason: "stop", usage: scriptedUsage },
-];
+  { type: 'text-end', id: 'digest' },
+  { type: 'finish', reason: 'stop', usage: scriptedUsage },
+]
 
 const fetchParts = (documentId: string): ReadonlyArray<Response.StreamPartEncoded> => [
   {
-    type: "tool-call",
+    type: 'tool-call',
     id: fetchCallId(documentId),
-    name: "fetch_document",
+    name: 'fetch_document',
     params: { documentId },
     providerExecuted: false,
   },
-  { type: "finish", reason: "tool-calls", usage: scriptedUsage },
-];
+  { type: 'finish', reason: 'tool-calls', usage: scriptedUsage },
+]
 
 const summaryParts = (documentId: string): ReadonlyArray<Response.StreamPartEncoded> => [
-  { type: "text-start", id: "document-summary" },
-  { type: "text-delta", id: "document-summary", delta: encodedDocumentSummary(documentId) },
-  { type: "text-end", id: "document-summary" },
-  { type: "finish", reason: "stop", usage: scriptedUsage },
-];
+  { type: 'text-start', id: 'document-summary' },
+  { type: 'text-delta', id: 'document-summary', delta: encodedDocumentSummary(documentId) },
+  { type: 'text-end', id: 'document-summary' },
+  { type: 'finish', reason: 'stop', usage: scriptedUsage },
+]
 
 /**
  * One prompt-aware scripted model with externally observable counters. A DN
  * Attempt may resume on a fresh Layer build, so responses derive from the
  * committed history in the prompt — never from an in-Layer turn counter.
  */
-const makeCountingModel = Effect.fnUntraced(function* (
+const makeCountingModel = Effect.fnUntraced(function*(
   name: string,
   decide: (promptJson: string) => Effect.Effect<ReadonlyArray<Response.StreamPartEncoded>>,
 ) {
-  const calls = yield* Ref.make(0);
-  const prompts = yield* Ref.make<ReadonlyArray<string>>([]);
+  const calls = yield* Ref.make(0)
+  const prompts = yield* Ref.make<ReadonlyArray<string>>([])
 
   const model = Model.make(
-    "scripted",
+    'scripted',
     name,
     Layer.effect(
       LanguageModel.LanguageModel,
@@ -153,94 +153,93 @@ const makeCountingModel = Effect.fnUntraced(function* (
         generateText: () => Effect.succeed([]),
         streamText: (request) =>
           Stream.unwrap(
-            Effect.gen(function* () {
-              yield* Ref.update(calls, (value) => value + 1);
-              const promptJson = JSON.stringify(request.prompt);
+            Effect.gen(function*() {
+              yield* Ref.update(calls, (value) => value + 1)
+              const promptJson = JSON.stringify(request.prompt)
 
-              yield* Ref.update(prompts, (previous) => [...previous, promptJson]);
+              yield* Ref.update(prompts, (previous) => [...previous, promptJson])
 
-              return Stream.fromIterable(yield* decide(promptJson));
+              return Stream.fromIterable(yield* decide(promptJson))
             }),
           ),
       }),
     ),
-  );
+  )
 
-  return { model, calls: Ref.get(calls), prompts: Ref.get(prompts) };
-});
+  return { model, calls: Ref.get(calls), prompts: Ref.get(prompts) }
+})
 
 /** Optional overrides for one docs-researcher harness. */
 export interface DocsResearcherHarnessOptions {
   /** Documents to research; defaults to the full two-document corpus. */
-  readonly documentIds?: ReadonlyArray<string> | undefined;
+  readonly documentIds?: ReadonlyArray<string> | undefined
 }
 
 /** One durable coordinator/summarizer pair with observable model and tool counters. */
 export interface DocsResearcherHarness {
   /** Resolved registrations for the parent and child workers. */
-  readonly bindings: ReadonlyArray<ResolvedBinding>;
+  readonly bindings: ReadonlyArray<ResolvedBinding>
   /** Total coordinator model invocations across every Attempt and runtime handle. */
-  readonly parentModelCalls: Effect.Effect<number>;
+  readonly parentModelCalls: Effect.Effect<number>
   /** JSON-encoded coordinator prompts in request order. */
-  readonly parentPrompts: Effect.Effect<ReadonlyArray<string>>;
+  readonly parentPrompts: Effect.Effect<ReadonlyArray<string>>
   /** Total summarizer model invocations across every Attempt and runtime handle. */
-  readonly childModelCalls: Effect.Effect<number>;
+  readonly childModelCalls: Effect.Effect<number>
   /** JSON-encoded summarizer prompts in request order (context-isolation evidence). */
-  readonly childPrompts: Effect.Effect<ReadonlyArray<string>>;
+  readonly childPrompts: Effect.Effect<ReadonlyArray<string>>
   /** Content-tool handler executions for one document. */
-  readonly fetchInvocations: (documentId: string) => Effect.Effect<number>;
+  readonly fetchInvocations: (documentId: string) => Effect.Effect<number>
 }
 
 /** Build durable workers with the authored content toolkit and a counting document library. */
-export const makeDocsResearcherHarness = Effect.fnUntraced(function* (
+export const makeDocsResearcherHarness = Effect.fnUntraced(function*(
   options?: DocsResearcherHarnessOptions,
 ) {
-  const documentIds = options?.documentIds ?? researchCorpusDocumentIds;
+  const documentIds = options?.documentIds ?? researchCorpusDocumentIds
 
-  const fetchCounts = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
+  const fetchCounts = yield* Ref.make<ReadonlyMap<string, number>>(new Map())
 
   const libraryLayer = Layer.succeed(
     DocumentLibrary,
     DocumentLibrary.of({
       fetch: (query) =>
-        Ref.update(fetchCounts, (current) =>
-          new Map(current).set(query.documentId, (current.get(query.documentId) ?? 0) + 1),
+        Ref.update(
+          fetchCounts,
+          (current) => new Map(current).set(query.documentId, (current.get(query.documentId) ?? 0) + 1),
         ).pipe(Effect.andThen(researchDocumentLookup(query))),
     }),
-  );
+  )
 
-  const childToolkitLayer = docContentToolkitLayer.pipe(Layer.provideMerge(libraryLayer));
+  const childToolkitLayer = docContentToolkitLayer.pipe(Layer.provideMerge(libraryLayer))
 
-  const childModel = yield* makeCountingModel("doc-summarizer-p7", (promptJson) =>
+  const childModel = yield* makeCountingModel('doc-summarizer-p7', (promptJson) =>
     Effect.suspend(() => {
-      const documentId = documentIds.find((candidate) => promptJson.includes(candidate));
+      const documentId = documentIds.find((candidate) => promptJson.includes(candidate))
 
       if (documentId === undefined) {
         // oxlint-disable-next-line effect/no-native-error -- Deterministic model fixture assertion remains a native defect.
-        return Effect.die(new Error("The summarizer prompt names no corpus document"));
+        return Effect.die(new Error('The summarizer prompt names no corpus document'))
       }
 
       return Effect.succeed(
         promptJson.includes(fetchCallId(documentId))
           ? summaryParts(documentId)
           : fetchParts(documentId),
-      );
-    }),
-  );
+      )
+    }))
 
-  const childBinding = Agent.withModel(DocSummarizer, childModel.model);
+  const childBinding = Agent.withModel(DocSummarizer, childModel.model)
 
-  const firstCallId = summarizeCallId(documentIds[0] ?? "durability-notes");
+  const firstCallId = summarizeCallId(documentIds[0] ?? 'durability-notes')
 
-  const parentModel = yield* makeCountingModel("docs-researcher-p7", (promptJson) =>
+  const parentModel = yield* makeCountingModel('docs-researcher-p7', (promptJson) =>
     Effect.succeed(
       promptJson.includes(firstCallId)
         ? digestParts(documentIds)
         : summaryDelegationParts(documentIds),
-    ),
-  );
+    ))
 
-  const parentBinding = Agent.withModel(DocsResearcher, parentModel.model);
+  const parentBinding = Agent.withModel(DocsResearcher, parentModel.model)
 
   const delegationLayer = docsSummaryHandlersLayer(childBinding).pipe(
     Layer.provide(
@@ -250,17 +249,17 @@ export const makeDocsResearcherHarness = Effect.fnUntraced(function* (
         DeterministicIdGeneratorLayer,
       ),
     ),
-  );
+  )
 
   const parentResolved: ResolvedBinding = yield* DurableWorkerBinding.make(
     parentBinding,
     docsCoordinatorDigests,
-  ).pipe(Effect.provide(delegationLayer));
+  ).pipe(Effect.provide(delegationLayer))
 
   const childResolved: ResolvedBinding = yield* DurableWorkerBinding.make(
     childBinding,
     docsSummarizerDigests,
-  ).pipe(Effect.provide(childToolkitLayer));
+  ).pipe(Effect.provide(childToolkitLayer))
 
   const harness: DocsResearcherHarness = {
     bindings: [parentResolved, childResolved],
@@ -268,14 +267,13 @@ export const makeDocsResearcherHarness = Effect.fnUntraced(function* (
     parentPrompts: parentModel.prompts,
     childModelCalls: childModel.calls,
     childPrompts: childModel.prompts,
-    fetchInvocations: (documentId) =>
-      Ref.get(fetchCounts).pipe(Effect.map((current) => current.get(documentId) ?? 0)),
-  };
+    fetchInvocations: (documentId) => Ref.get(fetchCounts).pipe(Effect.map((current) => current.get(documentId) ?? 0)),
+  }
 
-  return harness;
-});
+  return harness
+})
 
-const encodeResearchDocument = Schema.encodeEffect(ResearchDocument);
+const encodeResearchDocument = Schema.encodeEffect(ResearchDocument)
 
 /**
  * The audit-surface preview of one fetched document: the raw document —
@@ -283,14 +281,14 @@ const encodeResearchDocument = Schema.encodeEffect(ResearchDocument);
  * before anything may quote it outside the child Thread (SEC-008,
  * CAP-013). Tests assert the preview keeps shape but no scalar content.
  */
-export const redactedDocumentPreview = Effect.fn("DocsResearcher.redactedDocumentPreview")(
-  function* (documentId: string): Effect.fn.Return<RedactedPreview, RedactionError, Redactor> {
-    const redactor = yield* Redactor;
+export const redactedDocumentPreview = Effect.fn('DocsResearcher.redactedDocumentPreview')(
+  function*(documentId: string): Effect.fn.Return<RedactedPreview, RedactionError, Redactor> {
+    const redactor = yield* Redactor
 
     const encoded = yield* encodeResearchDocument(researchDocumentFor(documentId)).pipe(
       Effect.orDie,
-    );
+    )
 
-    return yield* redactor.redact(encoded);
+    return yield* redactor.redact(encoded)
   },
-);
+)

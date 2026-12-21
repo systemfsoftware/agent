@@ -1,21 +1,21 @@
 import {
   ApprovalDecision,
+  type CanonicalSequence,
   Digest,
   RecordId,
   SettlementOutcome,
-  type CanonicalSequence,
-} from "@yielded/agent/records";
+} from '@systemfsoftware/agent/records'
 import {
   AdmissionGroup,
   ChildReservationStatus,
+  type QueueSequence,
   SubmissionState,
   UnknownResolutionKind,
-  type QueueSequence,
-} from "@yielded/agent/submission-ledger";
-import * as Schema from "effect/Schema";
+} from '@systemfsoftware/agent/submission-ledger'
+import * as Schema from 'effect/Schema'
 
-export const BoundedIdentifier = Schema.NonEmptyString.check(Schema.isMaxLength(1024));
-export const BoundedTimestamp = Schema.NonEmptyString.check(Schema.isMaxLength(128));
+export const BoundedIdentifier = Schema.NonEmptyString.check(Schema.isMaxLength(1024))
+export const BoundedTimestamp = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 
 /**
  * Shared ledger row fields with adapter-owned text bounds and native sequence codecs.
@@ -31,9 +31,9 @@ export const makeSubmissionRowFields = <
   queueSequence,
   canonicalSequence,
 }: {
-  readonly storedText: Text;
-  readonly queueSequence: Queue;
-  readonly canonicalSequence: Sequence;
+  readonly storedText: Text
+  readonly queueSequence: Queue
+  readonly canonicalSequence: Sequence
 }) => ({
   submission: {
     submission_id: BoundedIdentifier,
@@ -66,6 +66,7 @@ export const makeSubmissionRowFields = <
     admission_fence_json: Schema.NullOr(storedText),
     worker_admission_json: Schema.NullOr(storedText),
     message_admission_json: Schema.NullOr(storedText),
+    run_settings_json: Schema.NullOr(storedText),
   },
   childReservation: {
     reservation_id: BoundedIdentifier,
@@ -104,4 +105,4 @@ export const makeSubmissionRowFields = <
     requested_at: BoundedTimestamp,
     canonical_record_id: Schema.NullOr(BoundedIdentifier),
   },
-});
+})

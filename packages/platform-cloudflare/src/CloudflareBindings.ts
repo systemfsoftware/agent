@@ -1,11 +1,11 @@
-import { type ThreadId } from "@yielded/agent/identifiers";
-import { type ProducerId } from "@yielded/agent/records";
-import { RpcTargets } from "effect-cf";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Predicate from "effect/Predicate";
-import * as Schema from "effect/Schema";
+import { type ThreadId } from '@systemfsoftware/agent/identifiers'
+import { type ProducerId } from '@systemfsoftware/agent/records'
+import { RpcTargets } from '@systemfsoftware/effect-cf'
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Predicate from 'effect/Predicate'
+import * as Schema from 'effect/Schema'
 
 /**
  * Cloudflare platform bindings as Effect services (DEPLOY-010: "Cloudflare platform bindings
@@ -16,7 +16,7 @@ import * as Schema from "effect/Schema";
 
 /** A Cloudflare platform binding was missing or carried the wrong shape (DEPLOY-003/010). */
 export class CloudflareBindingError extends Schema.TaggedError<CloudflareBindingError>()(
-  "CloudflareBindingError",
+  'CloudflareBindingError',
   {
     binding: Schema.String,
     message: Schema.String,
@@ -28,7 +28,7 @@ export class CloudflareBindingError extends Schema.TaggedError<CloudflareBinding
  * Thread Objects. `ThreadObject.make` implements it; the Worker-side client
  * and the cross-Object transport call it through `DurableObjectNamespace` stubs. Every
  * `encoded` value is a Schema-encoded envelope (`client.ts` wire schemas for host entry
- * points, `@yielded/agent-storage-cloudflare` port envelopes for `portCall`), so the RPC
+ * points, `@systemfsoftware/agent-storage-cloudflare` port envelopes for `portCall`), so the RPC
  * boundary carries structured-cloneable JSON, except `watchTextEncoded`, which can return
  * a bounded byte stream with a disposable RPC lifetime. The optional trailing trace context is
  * transient native RPC metadata, stripped by an opted-in effect-cf receiver before decoding
@@ -36,38 +36,38 @@ export class CloudflareBindingError extends Schema.TaggedError<CloudflareBinding
  */
 export interface ThreadObjectRpc extends Rpc.DurableObjectBranded {
   /** Admission-limits gate + `DurableAgentRuntime.submit`; answers a `SubmitResponse`. */
-  submitEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  submitEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Wake-hinted, poll-guaranteed settlement wait; answers an `AwaitSettlementResponse`. */
-  submissionStatusEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  awaitSettlementEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  submissionStatusEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  awaitSettlementEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Finalized canonical settlement record; requires settlement and observation authority. */
-  awaitSettlementRecordEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  awaitSettlementRecordEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Event-driven durable progress wait; answers a `ProgressObserved` host response. */
-  awaitProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  awaitProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Best-effort cancellation for one in-flight progress wait. */
-  cancelProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  cancelProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /**
    * Authorized provisional text; stream with RPC lifetime, or encoded HostFailed.
    * Direct callers must dispose the RPC result; canceling an idle stream alone may not
    * reach its source. CloudflareThreadClient owns both lifetimes for callers.
    */
-  watchTextEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  watchTextEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** One bounded page of canonical records; answers an `ObservePageResponse`. */
-  observePage(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  observePage(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Durable abort intent; answers an `AbortResponse`. */
-  abortEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  abortEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Durable approval decision (plan §2.6); answers a `ResolveApprovalResponse`. */
-  resolveApprovalEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  resolveApprovalEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Authorized DUR-017 Unknown-Outcome resolution; answers a `ResolveUnknownResponse`. */
-  resolveUnknownEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  resolveUnknownEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Owner-side cross-Object port endpoint (WP2 envelopes, executed on LOCAL facets). */
-  portCall(encoded: unknown, traceContext?: unknown): Promise<unknown>;
+  portCall(encoded: unknown, traceContext?: unknown): Promise<unknown>
   /** Droppable liveness hint from another Object: arms an immediate alarm. */
-  wake(): Promise<void>;
+  wake(): Promise<void>
 }
 
 /** A logical Thread endpoint may be bound to an application Object without forging its brand. */
-export type ThreadObjectClient = Omit<ThreadObjectRpc, keyof Rpc.DurableObjectBranded>;
+export type ThreadObjectClient = Omit<ThreadObjectRpc, keyof Rpc.DurableObjectBranded>
 
 /**
  * Deterministic logical Thread placement. The native adapter uses `idFromName(threadId)`;
@@ -78,11 +78,11 @@ export type ThreadObjectClient = Omit<ThreadObjectRpc, keyof Rpc.DurableObjectBr
 export class ThreadObjectNamespace extends Context.Service<
   ThreadObjectNamespace,
   {
-    readonly get: (threadId: ThreadId) => ThreadObjectClient;
+    readonly get: (threadId: ThreadId) => ThreadObjectClient
     /** Stable binding name for opted-in native RPC tracing; absent by default. */
-    readonly rpcTracing?: string;
+    readonly rpcTracing?: string
   }
->()("@effect-agent/platform-cloudflare/ThreadObjectNamespace") {
+>()('@effect-agent/platform-cloudflare/ThreadObjectNamespace') {
   static layer(
     namespace: DurableObjectNamespace<ThreadObjectRpc>,
     options: { readonly rpcTracing?: string } = {},
@@ -90,26 +90,26 @@ export class ThreadObjectNamespace extends Context.Service<
     return Layer.succeed(ThreadObjectNamespace)({
       get: (threadId) => namespace.get(namespace.idFromName(threadId)),
       ...(options.rpcTracing === undefined ? {} : { rpcTracing: options.rpcTracing }),
-    });
+    })
   }
 }
 
 /** Invoke a placed Thread using the current invocation's native RPC channel. */
-export const callThreadObject = Effect.fnUntraced(function* <A, E>(
+export const callThreadObject = Effect.fnUntraced(function*<A, E>(
   threadId: ThreadId,
   invoke: (target: ThreadObjectClient) => Promise<A>,
   onError: (cause: unknown) => E,
 ): Effect.fn.Return<A, E, ThreadObjectNamespace> {
-  const namespace = yield* ThreadObjectNamespace;
+  const namespace = yield* ThreadObjectNamespace
 
   const target = yield* RpcTargets.get(namespace, threadId, () => namespace.get(threadId)).pipe(
     Effect.mapError(onError),
-  );
+  )
 
   return yield* Effect.tryPromise({ try: () => invoke(target), catch: onError }).pipe(
     Effect.tapCause(() => RpcTargets.invalidate(target)),
-  );
-});
+  )
+})
 
 /**
  * Narrow one `env` member to a `DurableObjectNamespace`. `env` is an untyped platform value,
@@ -117,47 +117,46 @@ export const callThreadObject = Effect.fnUntraced(function* <A, E>(
  * narrowest-boundary check (structural probe for the namespace surface the transport uses);
  * a missing or misshaped binding fails typed before any Layer is built.
  */
-export const threadNamespaceFromEnv = Effect.fnUntraced(function* (
+export const threadNamespaceFromEnv = Effect.fnUntraced(function*(
   env: unknown,
   binding: string,
 ): Effect.fn.Return<DurableObjectNamespace<ThreadObjectRpc>, CloudflareBindingError> {
   if (!Predicate.isObjectKeyword(env)) {
     return yield* CloudflareBindingError.make({
       binding,
-      message: "The Worker environment is not an object; no bindings are available.",
-    });
+      message: 'The Worker environment is not an object; no bindings are available.',
+    })
   }
 
   const candidate = yield* Effect.try({
     try: () => {
-      const value: unknown = Reflect.get(env, binding);
+      const value: unknown = Reflect.get(env, binding)
 
-      if (!Predicate.isObjectKeyword(value)) return undefined;
-      const idFromName: unknown = Reflect.get(value, "idFromName");
-      const get: unknown = Reflect.get(value, "get");
+      if (!Predicate.isObjectKeyword(value)) return undefined
+      const idFromName: unknown = Reflect.get(value, 'idFromName')
+      const get: unknown = Reflect.get(value, 'get')
 
-      return typeof idFromName === "function" && typeof get === "function" ? value : undefined;
+      return typeof idFromName === 'function' && typeof get === 'function' ? value : undefined
     },
     catch: () =>
       CloudflareBindingError.make({
         binding,
         message: `env.${binding} could not be inspected as a DurableObjectNamespace binding.`,
       }),
-  });
+  })
 
   if (candidate !== undefined) {
     // The structural probe above is the entire runtime contract this package relies on;
     // the assertion records that `idFromName`/`get` name a DurableObjectNamespace.
-    return candidate as unknown as DurableObjectNamespace<ThreadObjectRpc>;
+    return candidate as unknown as DurableObjectNamespace<ThreadObjectRpc>
   }
 
   return yield* CloudflareBindingError.make({
     binding,
-    message:
-      `env.${binding} is not a DurableObjectNamespace binding; declare the Thread ` +
-      "Object class under this binding in the Worker configuration.",
-  });
-});
+    message: `env.${binding} is not a DurableObjectNamespace binding; declare the Thread ` +
+      'Object class under this binding in the Worker configuration.',
+  })
+})
 
 /**
  * Build the namespace from Worker `env` (fails typed). Enable `rpcTracing` only when the
@@ -173,7 +172,7 @@ export const threadNamespaceLayer = (
       get: (threadId) => namespace.get(namespace.idFromName(threadId)),
       ...(options.rpcTracing === true ? { rpcTracing: binding } : {}),
     })),
-  );
+  )
 
 /**
  * The live Durable Object execution context of THIS incarnation. Only Layer construction and
@@ -183,12 +182,12 @@ export const threadNamespaceLayer = (
 export class DurableObjectContext extends Context.Service<
   DurableObjectContext,
   {
-    readonly ctx: DurableObjectState;
-    readonly env: unknown;
+    readonly ctx: DurableObjectState
+    readonly env: unknown
   }
->()("@effect-agent/platform-cloudflare/DurableObjectContext") {
+>()('@effect-agent/platform-cloudflare/DurableObjectContext') {
   static layer(ctx: DurableObjectState, env: unknown): Layer.Layer<DurableObjectContext> {
-    return Layer.succeed(DurableObjectContext)({ ctx, env });
+    return Layer.succeed(DurableObjectContext)({ ctx, env })
   }
 }
 
@@ -200,24 +199,24 @@ export class DurableObjectContext extends Context.Service<
 export class ThreadObjectIdentity extends Context.Service<
   ThreadObjectIdentity,
   {
-    readonly threadId: ThreadId;
-    readonly producerId: ProducerId;
+    readonly threadId: ThreadId
+    readonly producerId: ProducerId
   }
->()("@effect-agent/platform-cloudflare/ThreadObjectIdentity") {}
+>()('@effect-agent/platform-cloudflare/ThreadObjectIdentity') {}
 
 /** Logical Threads whose canonical stores and admission ledger live in this physical Object. */
 export class ThreadObjectPlacement extends Context.Service<
   ThreadObjectPlacement,
   {
-    readonly ownsThread: (threadId: ThreadId) => boolean;
+    readonly ownsThread: (threadId: ThreadId) => boolean
     /** Present only when this physical Object owns exactly this one Thread. */
-    readonly threadId?: ThreadId;
+    readonly threadId?: ThreadId
   }
->()("@effect-agent/platform-cloudflare/ThreadObjectPlacement") {}
+>()('@effect-agent/platform-cloudflare/ThreadObjectPlacement') {}
 
 /** The Durable Object alarm API failed; surfaces on host entry points as a typed refusal. */
 export class DurableAlarmError extends Schema.TaggedError<DurableAlarmError>()(
-  "DurableAlarmError",
+  'DurableAlarmError',
   {
     operation: Schema.String,
     message: Schema.String,

@@ -1,9 +1,9 @@
-import { SqlStorageFailpointLocation } from "@yielded/agent-storage-sql/sql-storage-failpoint";
-import * as Schema from "effect/Schema";
+import { SqlStorageFailpointLocation } from '@systemfsoftware/agent-storage-sql/sql-storage-failpoint'
+import * as Schema from 'effect/Schema'
 
 /** The database uses an unsupported or inconsistent storage layout or record format. */
 export class PostgresStorageCompatibilityError extends Schema.TaggedError<PostgresStorageCompatibilityError>()(
-  "PostgresStorageCompatibilityError",
+  'PostgresStorageCompatibilityError',
   {
     actualVersion: Schema.Int,
     message: Schema.String,
@@ -13,7 +13,7 @@ export class PostgresStorageCompatibilityError extends Schema.TaggedError<Postgr
 
 /** Stored bytes failed the current Schema and cannot be used as recovery truth. */
 export class PostgresStorageCorruptionError extends Schema.TaggedError<PostgresStorageCorruptionError>()(
-  "PostgresStorageCorruptionError",
+  'PostgresStorageCorruptionError',
   {
     message: Schema.String,
     rowKey: Schema.String,
@@ -23,7 +23,7 @@ export class PostgresStorageCorruptionError extends Schema.TaggedError<PostgresS
 
 /** Postgres infrastructure failed while opening or operating the store. */
 export class PostgresStorageError extends Schema.TaggedError<PostgresStorageError>()(
-  "PostgresStorageError",
+  'PostgresStorageError',
   {
     cause: Schema.optionalKey(Schema.Defect()),
     message: Schema.String,
@@ -37,7 +37,7 @@ export class PostgresStorageError extends Schema.TaggedError<PostgresStorageErro
  * transaction mutated no canonical state and is safe to retry.
  */
 export class PostgresWriteContention extends Schema.TaggedError<PostgresWriteContention>()(
-  "PostgresWriteContention",
+  'PostgresWriteContention',
   {
     cause: Schema.optionalKey(Schema.Defect()),
     message: Schema.String,
@@ -45,19 +45,19 @@ export class PostgresWriteContention extends Schema.TaggedError<PostgresWriteCon
   },
 ) {}
 
-export const PostgresStorageFailpointLocation = SqlStorageFailpointLocation;
+export const PostgresStorageFailpointLocation = SqlStorageFailpointLocation
 
-export type PostgresStorageFailpointLocation = typeof PostgresStorageFailpointLocation.Type;
+export type PostgresStorageFailpointLocation = typeof PostgresStorageFailpointLocation.Type
 
 /** Deterministic test-only fault or pause injected at a Postgres operation boundary. */
 export class PostgresStorageFailpointError extends Schema.TaggedError<PostgresStorageFailpointError>()(
-  "PostgresStorageFailpointError",
+  'PostgresStorageFailpointError',
   {
     location: PostgresStorageFailpointLocation,
   },
 ) {
   override get message() {
-    return `Injected Postgres storage failure at ${this.location}.`;
+    return `Injected Postgres storage failure at ${this.location}.`
   }
 }
 
@@ -66,4 +66,4 @@ export type PostgresStorageInitializationError =
   | PostgresStorageCompatibilityError
   | PostgresStorageCorruptionError
   | PostgresStorageError
-  | PostgresWriteContention;
+  | PostgresWriteContention

@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema } from 'effect'
 
 import {
   EvalCaseId,
@@ -7,23 +7,23 @@ import {
   EvalObservationSetDigest,
   EvalOracleSetDigest,
   EvalVariantId,
-} from "./contracts.ts";
+} from './contracts'
 
-const BoundedRationale = Schema.NonEmptyString.check(Schema.isMaxLength(4_096));
+const BoundedRationale = Schema.NonEmptyString.check(Schema.isMaxLength(4_096))
 
 const Adjudicator = Schema.NonEmptyString.check(
   Schema.isMaxLength(128),
   Schema.isPattern(/^[a-z0-9][a-z0-9._-]*$/),
-);
+)
 
 export const EvalAdjudicationLabel = Schema.Literals([
-  "matches-expected",
-  "new-valid",
-  "invalid",
-  "unclear",
-]);
+  'matches-expected',
+  'new-valid',
+  'invalid',
+  'unclear',
+])
 
-export type EvalAdjudicationLabel = typeof EvalAdjudicationLabel.Type;
+export type EvalAdjudicationLabel = typeof EvalAdjudicationLabel.Type
 
 const FindingJudgmentFields = Schema.Struct({
   version: Schema.Literal(1),
@@ -40,21 +40,21 @@ const FindingJudgmentFields = Schema.Struct({
 }).check(
   Schema.makeFilter(
     (judgment) => {
-      const ids = judgment.matchedDefectIds;
+      const ids = judgment.matchedDefectIds
 
       return (
         new Set(ids).size === ids.length &&
-        (judgment.label === "matches-expected" ? ids.length > 0 : ids.length === 0)
-      );
+        (judgment.label === 'matches-expected' ? ids.length > 0 : ids.length === 0)
+      )
     },
     {
-      title: "Matched defect IDs are unique and present only for matches-expected judgments",
+      title: 'Matched defect IDs are unique and present only for matches-expected judgments',
     },
   ),
-);
+)
 
 export class EvalFindingJudgment extends Schema.Class<EvalFindingJudgment>(
-  "@effect-agent/example-pr-review-eval/EvalFindingJudgment",
+  '@effect-agent/example-pr-review-eval/EvalFindingJudgment',
 )(FindingJudgmentFields) {}
 
 const JudgmentSetFields = Schema.Struct({
@@ -67,16 +67,15 @@ const JudgmentSetFields = Schema.Struct({
   Schema.makeFilter(
     (set) => {
       const keys = set.judgments.map(
-        (judgment) =>
-          `${judgment.caseId}\0${judgment.variantId}\0${judgment.trial}\0${judgment.findingIndex}`,
-      );
+        (judgment) => `${judgment.caseId}\0${judgment.variantId}\0${judgment.trial}\0${judgment.findingIndex}`,
+      )
 
-      return new Set(keys).size === keys.length;
+      return new Set(keys).size === keys.length
     },
-    { title: "Finding judgment keys are unique" },
+    { title: 'Finding judgment keys are unique' },
   ),
-);
+)
 
 export class EvalJudgmentSet extends Schema.Class<EvalJudgmentSet>(
-  "@effect-agent/example-pr-review-eval/EvalJudgmentSet",
+  '@effect-agent/example-pr-review-eval/EvalJudgmentSet',
 )(JudgmentSetFields) {}

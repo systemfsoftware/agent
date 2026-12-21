@@ -59,9 +59,9 @@ still has the browser's network and page authority.
 From the repository root:
 
 ```sh
-vp install
+pnpm install
 cp examples/browser-speed/.dev.vars.example examples/browser-speed/.dev.vars
-vp run -F @yielded/agent-example-browser-speed build
+pnpm --filter @systemfsoftware/agent-example-browser-speed build
 ```
 
 Fill the ignored `.dev.vars` file with `CLOUDFLARE_ACCOUNT_ID`,
@@ -79,8 +79,8 @@ Dynamic Workers. Wrangler also needs the appropriate Cloudflare login or deploym
 In separate terminals:
 
 ```sh
-vp run -F @yielded/agent-example-browser-speed worker --name effect-agent-browser-dev
-vp run -F @yielded/agent-example-browser-speed dev
+pnpm --filter @systemfsoftware/agent-example-browser-speed worker --name effect-agent-browser-dev
+pnpm --filter @systemfsoftware/agent-example-browser-speed dev
 ```
 
 Open **http://127.0.0.1:5191/browser-use/** and send a message, or choose a demo.
@@ -183,7 +183,7 @@ R2 keys use `browser-use/v1/<owner>/<conversation>/<run>.json`. Create the confi
 `effect-agent-browser-traces` bucket before deploying this example:
 
 ```sh
-vp exec wrangler r2 bucket create effect-agent-browser-traces
+pnpm exec wrangler r2 bucket create effect-agent-browser-traces
 ```
 
 Local development uses emulated R2. Hosts without a `TRACES` binding keep downloadable SQLite
@@ -192,9 +192,9 @@ traces. Each lab session admits at most 100 runs; open a fresh tab for another s
 ## Validate and deploy
 
 ```sh
-vp run -F @yielded/agent-example-browser-speed check
-vp run -F @yielded/agent-example-browser-speed test
-vp run -F @yielded/agent-example-browser-speed build
+pnpm --filter @systemfsoftware/agent-example-browser-speed check
+pnpm --filter @systemfsoftware/agent-example-browser-speed test
+pnpm --filter @systemfsoftware/agent-example-browser-speed build
 ```
 
 The existing tests exercise Worker request validation, owner fencing, cleanup and interruption,
@@ -205,7 +205,7 @@ Object and its original `v1` Wrangler migration. Configure Worker secrets, prote
 `workers.dev` hostname with Cloudflare Access (including `/api/*`), then deploy:
 
 ```sh
-vp run -F @yielded/agent-example-browser-speed deploy
+pnpm --filter @systemfsoftware/agent-example-browser-speed deploy
 ```
 
 Preview URLs are disabled. If using a custom domain instead, disable `workers_dev` and protect
@@ -220,8 +220,8 @@ The workflow uses `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
 existing funded-model keys remain in the Worker.
 
 ```sh
-vp run -F @yielded/agent-example-browser-speed plan:production
-vp run -F @yielded/agent-example-browser-speed deploy:production
+pnpm --filter @systemfsoftware/agent-example-browser-speed plan:production
+pnpm --filter @systemfsoftware/agent-example-browser-speed deploy:production
 ```
 
 The production configuration uses Site's sign-in gateway and the shared

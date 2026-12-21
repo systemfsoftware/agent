@@ -4,10 +4,10 @@ import {
   LedgerLookupResult,
   PortFailed,
   PortProtocolError,
-  PortSucceeded,
   type PortRequest,
   type PortResponse,
-} from "@yielded/agent-storage-cloudflare/port-protocol";
+  PortSucceeded,
+} from '@systemfsoftware/agent-storage-cloudflare/port-protocol'
 import {
   IntegrityReport,
   ObligationReport,
@@ -15,26 +15,26 @@ import {
   RecoveryExplanation,
   RetryCommand,
   RetryRefused,
-} from "@yielded/agent/admin";
-import { DigestError } from "@yielded/agent/digest";
+} from '@systemfsoftware/agent/admin'
+import { DigestError } from '@systemfsoftware/agent/digest'
 import {
   ApprovalSuspensionError,
   DurableAgentRuntime,
   DurableRuntimeConfig,
-  RecoveryReport,
-  RecoveryBlocked,
   type DurableSubmitAgent,
-} from "@yielded/agent/durable-agent-runtime";
-import { DurableRuntimeFailpointError } from "@yielded/agent/durable-failpoint";
-import { type AgentId, type ThreadId } from "@yielded/agent/identifiers";
-import { SubmissionId } from "@yielded/agent/identifiers";
+  RecoveryBlocked,
+  RecoveryReport,
+} from '@systemfsoftware/agent/durable-agent-runtime'
+import { DurableRuntimeFailpointError } from '@systemfsoftware/agent/durable-failpoint'
+import { type AgentId, type ThreadId } from '@systemfsoftware/agent/identifiers'
+import { SubmissionId } from '@systemfsoftware/agent/identifiers'
 import {
   OperationAuthorizationRequest,
   OperationAuthorizer,
   OperationDenied,
-} from "@yielded/agent/operation-authorizer";
-import { PersistedJson } from "@yielded/agent/records";
-import { RunJournalError } from "@yielded/agent/run-journal";
+} from '@systemfsoftware/agent/operation-authorizer'
+import { PersistedJson } from '@systemfsoftware/agent/records'
+import { RunJournalError } from '@systemfsoftware/agent/run-journal'
 import {
   AdmissionPolicyError,
   LedgerError,
@@ -42,101 +42,210 @@ import {
   SettlementConflict,
   SubmissionLedger,
   SubmissionLookupByKey,
-} from "@yielded/agent/submission-ledger";
+} from '@systemfsoftware/agent/submission-ledger'
 import {
   AppendConflict,
   ThreadNotMaterialized,
   ThreadRead,
   ThreadStore,
   ThreadStoreError,
-} from "@yielded/agent/thread-store";
-import { WorkDiscoveryUnavailable } from "@yielded/agent/thread-work";
-import { WakeScheduler } from "@yielded/agent/wake-scheduler";
+} from '@systemfsoftware/agent/thread-store'
+import { WorkDiscoveryUnavailable } from '@systemfsoftware/agent/thread-work'
+import { WakeScheduler } from '@systemfsoftware/agent/wake-scheduler'
 import {
   DurableObject as EffectCfDurableObject,
   DurableObjectAlarm,
   DurableObjectState as EffectCfDurableObjectState,
   WorkerEnvironment,
-} from "effect-cf";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
-import * as Stream from "effect/Stream";
+} from '@systemfsoftware/effect-cf'
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import type * as Scope from 'effect/Scope'
+import * as Stream from 'effect/Stream'
 
 import {
-  ThreadMaintenance,
-  ThreadMaintenanceAlarm,
   DurableAlarmError,
   DurableAlarmService,
-  ThreadMutationGate,
-  publishCommitted,
   type MaintenancePassFailure,
-} from "./Alarm.ts";
+  publishCommitted,
+  ThreadMaintenance,
+  ThreadMaintenanceAlarm,
+  ThreadMutationGate,
+} from './Alarm'
 import {
-  ThreadObjectIdentity,
-  ThreadObjectPlacement,
-  DurableObjectContext,
-  ThreadObjectNamespace,
-  threadNamespaceFromEnv,
   type CloudflareBindingError,
-} from "./CloudflareBindings.ts";
-import { AdmissionLimitExceeded, CloudflareDurableRuntimeConfig } from "./CloudflareConfig.ts";
+  DurableObjectContext,
+  threadNamespaceFromEnv,
+  ThreadObjectIdentity,
+  ThreadObjectNamespace,
+  ThreadObjectPlacement,
+} from './CloudflareBindings'
+import { AdmissionLimitExceeded, CloudflareDurableRuntimeConfig } from './CloudflareConfig'
 import {
   AbortRecorded,
   ApprovalRecorded,
-  HostFailed,
-  HostProtocolError,
-  ObservedPage,
-  ProgressObserved,
-  ProgressCancelled,
-  SettlementReached,
-  SettlementRecordReached,
-  SubmissionStatusResponse,
-  SubmitSucceeded,
-  UnknownResolutionRecorded,
   boundHostDiagnostic,
   decodeAbortCommand,
+  decodeApprovalDecisionCommand,
   decodeAwaitProgressRequest,
   decodeAwaitSettlementRequest,
   decodeCancelProgressRequest,
-  decodeApprovalDecisionCommand,
   decodeObservePageRequest,
   decodeReceipt,
   decodeSubmitRequest,
   decodeUnknownResolutionCommand,
   encodeHostResponse,
+  HostFailed,
   type HostFailure,
+  HostProtocolError,
   type HostResponse,
+  ObservedPage,
+  ProgressCancelled,
+  ProgressObserved,
+  SettlementReached,
+  SettlementRecordReached,
+  SubmissionStatusResponse,
   type SubmitRequest,
-} from "./CloudflareThreadClient.ts";
+  SubmitSucceeded,
+  UnknownResolutionRecorded,
+} from './CloudflareThreadClient'
 import {
-  layerConfig,
-  ThreadObjectPorts,
+  type CloudflareBootstrapServices,
   type CloudflareDurableRuntimeInitializationError,
   type CloudflareDurableRuntimeOptions,
   type CloudflareDurableRuntimeServices,
-  type CloudflareBootstrapServices,
-} from "./internal/layers.ts";
-import { Request as WatchTextRequest } from "./internal/live-text-protocol.ts";
-import { LiveTextHub } from "./internal/live-text.ts";
-import { ProgressWaitRegistry } from "./internal/progress-wait.ts";
+  layerConfig,
+  ThreadObjectPorts,
+} from './internal/layers'
+import { LiveTextHub } from './internal/live-text'
+import { Request as WatchTextRequest } from './internal/live-text-protocol'
+import { ProgressWaitRegistry } from './internal/progress-wait'
 
 export {
-  layer,
-  layerConfig,
-  layerHostConfig,
-  layerInHost,
-  ThreadObjectPorts,
-  type ThreadPublicationOptions as PublicationOptions,
-  type ThreadHostMutation,
+  type CloudflareBootstrapServices as BootstrapServices,
+  type CloudflareDurableRuntimeInitializationError as InitializationError,
   type CloudflareDurableRuntimeOptions as RuntimeOptions,
   type CloudflareDurableRuntimeServices as Services,
-  type CloudflareDurableRuntimeInitializationError as InitializationError,
-  type CloudflareBootstrapServices as BootstrapServices,
-} from "./internal/layers.ts";
+  layer,
+  layerConfig,
+  type ThreadHostMutation,
+  ThreadObjectPorts,
+  type ThreadPublicationOptions as PublicationOptions,
+} from './internal/layers'
+
+/**
+ * Which side owns the object's single physical alarm slot. `Exclusive` keeps this library as the
+ * sole writer; `Delegated` hands the slot to a host dispatcher that multiplexes its own wakes with
+ * the library's. A host that schedules the slot itself must choose `Delegated`.
+ */
+export type HostSlot = DurableObjectAlarm.AlarmSlot
+
+export type HostSlotDelegate = DurableObjectAlarm.AlarmSlotDelegate
+
+export type HostSlotError = DurableObjectAlarm.AlarmSlotError
+
+export type HostedMethod<Handler> = Handler extends (
+  ...args: infer Args
+) => Effect.Effect<infer A, infer _E, infer _R> ? (...args: Args) => Effect.Effect<A, unknown>
+  : never
+
+const DelegatedSlotTag = { _tag: 'Delegated' } as const
+type DelegatedSlotTag = typeof DelegatedSlotTag
+
+export type HostedRecord<Rpc, Slot extends HostSlot = HostSlot> =
+  & {
+    readonly [K in keyof Rpc]: HostedMethod<Rpc[K]>
+  }
+  & (Slot extends DelegatedSlotTag ? {
+      readonly runAlarms: Effect.Effect<void, never>
+    }
+    : {
+      readonly alarm: (alarmInfo?: globalThis.AlarmInvocationInfo) => Effect.Effect<void, unknown>
+    })
+
+export interface HostExtend<
+  Services = never,
+  Failure = never,
+  Requirements = never,
+  Rpc = Record<never, never>,
+> {
+  readonly layer?: Layer.Layer<Services, Failure, Requirements>
+  readonly rpc?: Rpc & NoReservedHostMethods<Rpc>
+}
+
+export interface HostMount<
+  Slot extends HostSlot = HostSlot,
+  Extend = HostExtend<never, never, never, Record<never, never>>,
+> {
+  readonly state: globalThis.DurableObjectState
+  readonly env: Cloudflare.Env
+  readonly slot: Slot
+  readonly extend?: Extend
+}
+
+/**
+ * Names the Durable Object or its runtime already owns; a consumer method may not take one.
+ */
+export type ReservedHostMethodKey =
+  | 'constructor'
+  | 'fetch'
+  | 'connect'
+  | 'alarm'
+  | 'webSocketMessage'
+  | 'webSocketClose'
+  | 'webSocketError'
+  | 'then'
+  | 'dup'
+  | 'dispose'
+  | 'serialize'
+  | 'deserialize'
+  | 'ctx'
+  | 'env'
+  | 'runAlarms'
+  | 'toString'
+  | 'toLocaleString'
+  | 'valueOf'
+  | 'hasOwnProperty'
+  | 'isPrototypeOf'
+  | 'propertyIsEnumerable'
+  | '__defineGetter__'
+  | '__defineSetter__'
+  | '__lookupGetter__'
+  | '__lookupSetter__'
+  | '__proto__'
+
+/** Refuses an extension whose method names collide with the object's reserved names. */
+export type NoReservedHostMethods<Rpc> = Extract<keyof Rpc, ReservedHostMethodKey> extends never ? Rpc
+  : never
+
+/**
+ * Compose a domain runtime Layer with a consumer extension. The extension may require the
+ * runtime's own services; effect's `provideMerge` feeds the base output into the extension's
+ * requirements, so the result never demands more than the base already provides. The
+ * absent-extension branch keeps the base's contravariant output, which TypeScript cannot widen
+ * generically, so that one branch is asserted.
+ */
+export const hostRuntime = <A, E, R, A2, E2, R2 extends A>(
+  base: Layer.Layer<A, E, R>,
+  extension: Layer.Layer<A2, E2, R2> | undefined,
+): Layer.Layer<A | A2, E | E2, R> =>
+  extension === undefined
+    ? (base as Layer.Layer<A | A2, E | E2, R>)
+    : (Layer.provideMerge(extension, base) as Layer.Layer<A | A2, E | E2, R>)
+
+/**
+ * View a merged host runtime as providing only its base services. A concrete Durable Object
+ * class exposes only the library's RPC surface, so the effect-cf `make` options must not carry a
+ * consumer extension's services: their generic presence defeats effect-cf's alarm-registration
+ * check. The extension stays merged in the runtime value; this only drops it from the output
+ * type the class is built from.
+ */
+export const hostRuntimeBase = <Base, E, R, Ext>(
+  runtime: Layer.Layer<Base | Ext, E, R>,
+): Layer.Layer<Base, E, R> => runtime
 
 /**
  * `ThreadObject.make(application, options)` — the Thread Durable Object
@@ -170,7 +279,7 @@ type ApplicationAlarmRegistration<ApplicationServices, EventServices, AlarmServi
     | WorkerEnvironment
     | Scope.Scope,
     AlarmError
-  >;
+  >
 
 /** Construction options for one deployed Thread Object class. */
 export type Options<
@@ -179,24 +288,24 @@ export type Options<
   EventLayerError = never,
   AlarmServices = never,
   AlarmError = never,
-> = BaseOptions<ApplicationServices, EventServices, EventLayerError, AlarmServices> &
-  ([AlarmServices] extends [never]
-    ? {
-        readonly alarms?: ApplicationAlarmRegistration<
-          ApplicationServices,
-          EventServices,
-          AlarmServices,
-          AlarmError
-        >;
-      }
+> =
+  & BaseOptions<ApplicationServices, EventServices, EventLayerError, AlarmServices>
+  & ([AlarmServices] extends [never] ? {
+      readonly alarms?: ApplicationAlarmRegistration<
+        ApplicationServices,
+        EventServices,
+        AlarmServices,
+        AlarmError
+      >
+    }
     : {
-        readonly alarms: ApplicationAlarmRegistration<
-          ApplicationServices,
-          EventServices,
-          AlarmServices,
-          AlarmError
-        >;
-      });
+      readonly alarms: ApplicationAlarmRegistration<
+        ApplicationServices,
+        EventServices,
+        AlarmServices,
+        AlarmError
+      >
+    })
 
 interface BaseOptions<
   ApplicationServices,
@@ -205,13 +314,13 @@ interface BaseOptions<
   AlarmServices,
 > extends CloudflareDurableRuntimeOptions {
   /** Accept transient native RPC tracing through effect-cf; disabled by default. */
-  readonly rpcTracing?: boolean;
+  readonly rpcTracing?: boolean
   /**
    * Name of the Worker `env` binding carrying THIS class's `DurableObjectNamespace` — the
    * Object's route back to sibling Thread Objects for the WP2 cross-Object port calls
    * and remote wakes (DEPLOY-010: the binding enters through a Layer, never ambiently).
    */
-  readonly namespaceBinding: string;
+  readonly namespaceBinding: string
   /** Acquired and finalized per native event, with access to the complete application runtime. */
   readonly eventLayer?: Layer.Layer<
     EventServices,
@@ -221,70 +330,70 @@ interface BaseOptions<
     | NoInfer<AlarmServices>
     | EffectCfDurableObjectState.DurableObjectState
     | WorkerEnvironment
-  >;
+  >
 }
 
 type EndpointServices =
   | CloudflareDurableRuntimeServices
   | CloudflareBootstrapServices
-  | DurableObjectContext;
-type RuntimeServices = EndpointServices | ThreadObjectNamespace;
+  | DurableObjectContext
+type RuntimeServices = EndpointServices | ThreadObjectNamespace
 type ThreadObjectInitializationError =
   | CloudflareDurableRuntimeInitializationError
   | CloudflareBindingError
-  | MaintenancePassFailure;
+  | MaintenancePassFailure
 
 /** Classify only a decoded port request so new protocol members cannot bypass pre-arming. */
 const isMutatingPortRequest = (request: PortRequest): boolean => {
   switch (request._tag) {
-    case "WorkerAdmit":
-    case "LedgerAdmit":
-    case "LedgerMarkReady":
-    case "LedgerStopWorker":
-    case "LedgerRequestAbort":
-    case "LedgerRecordChildSettled":
-    case "StoreMaterialize":
-    case "StoreAppend":
-    case "StoreWorkRebuild":
-    case "StoreRangeSeal":
-    case "StoreRangeArchive":
-    case "SettlementPublish":
-    case "MessageDeliveryComplete":
-      return true;
-    case "LedgerInspectWorker":
-    case "LedgerLookup":
-    case "LedgerResolveAdmission":
-    case "LedgerFundingOwner":
-    case "StoreReadPage":
-    case "StoreReadPrompt":
-    case "StoreReadExecution":
-    case "StoreWorkPage":
-    case "StoreInspectTail":
-    case "StoreReadIdentity":
-    case "StoreCountPeerMessages":
-    case "StoreExport":
-    case "StoreRangePage":
-    case "StoreRangeVerify":
-    case "StoreVerification":
-    case "StoreWorkerCapacity":
-    case "MessageDeliveryList":
-      return false;
+    case 'WorkerAdmit':
+    case 'LedgerAdmit':
+    case 'LedgerMarkReady':
+    case 'LedgerStopWorker':
+    case 'LedgerRequestAbort':
+    case 'LedgerRecordChildSettled':
+    case 'StoreMaterialize':
+    case 'StoreAppend':
+    case 'StoreWorkRebuild':
+    case 'StoreRangeSeal':
+    case 'StoreRangeArchive':
+    case 'SettlementPublish':
+    case 'MessageDeliveryComplete':
+      return true
+    case 'LedgerInspectWorker':
+    case 'LedgerLookup':
+    case 'LedgerResolveAdmission':
+    case 'LedgerFundingOwner':
+    case 'StoreReadPage':
+    case 'StoreReadPrompt':
+    case 'StoreReadExecution':
+    case 'StoreWorkPage':
+    case 'StoreInspectTail':
+    case 'StoreReadIdentity':
+    case 'StoreCountPeerMessages':
+    case 'StoreExport':
+    case 'StoreRangePage':
+    case 'StoreRangeVerify':
+    case 'StoreVerification':
+    case 'StoreWorkerCapacity':
+    case 'MessageDeliveryList':
+      return false
   }
-  request satisfies never;
+  request satisfies never
 
-  return false;
-};
+  return false
+}
 
 /** The literal encoded `PortFailed(PortProtocolError)` fallback (same shape as WP2's). */
 const encodedPortProtocolFailure = (message: string): unknown => ({
-  _tag: "PortFailed",
-  failure: { _tag: "PortProtocolError", message: boundHostDiagnostic(message) },
-});
+  _tag: 'PortFailed',
+  failure: { _tag: 'PortProtocolError', message: boundHostDiagnostic(message) },
+})
 
 const protocolFailure = (context: string) => (error: { readonly message: string }) =>
   HostProtocolError.make({
     message: boundHostDiagnostic(`${context}: ${error.message}`),
-  });
+  })
 
 /** Fold one endpoint's typed failures into the uniform `HostResponse` envelope. */
 const respond = <Result extends HostResponse, Failure extends HostFailure>(
@@ -293,24 +402,23 @@ const respond = <Result extends HostResponse, Failure extends HostFailure>(
   effect.pipe(
     Effect.map((result): HostResponse => result),
     Effect.catch((failure) => Effect.succeed<HostResponse>(HostFailed.make({ failure }))),
-  );
+  )
 
 /** Encode the response envelope; an unencodable response degrades to a protocol failure. */
 const encodeResponse = (response: HostResponse): Effect.Effect<unknown> =>
   encodeHostResponse(response).pipe(
     Effect.catch((error) =>
       Effect.succeed<unknown>({
-        _tag: "HostFailed",
+        _tag: 'HostFailed',
         failure: {
-          _tag: "HostProtocolError",
+          _tag: 'HostProtocolError',
           message: boundHostDiagnostic(`The host response could not be encoded: ${error.message}`),
         },
-      }),
+      })
     ),
-  );
+  )
 
-const utf8Bytes = (value: PersistedJson): number =>
-  new TextEncoder().encode(JSON.stringify(value)).length;
+const utf8Bytes = (value: PersistedJson): number => new TextEncoder().encode(JSON.stringify(value)).length
 
 /**
  * The admission-limits gate, BEFORE `runtime.submit` touches the ledger (exit gate
@@ -318,17 +426,17 @@ const utf8Bytes = (value: PersistedJson): number =>
  * exempt: its accepted-work obligation already exists, and returning the original Receipt
  * consumes no new quota. Refusals are typed `AdmissionLimitExceeded` and nothing is written.
  */
-const gateAdmissionLimits = Effect.fnUntraced(function* (
+const gateAdmissionLimits = Effect.fnUntraced(function*(
   threadId: ThreadId,
   request: {
-    readonly principal: SubmissionLookupByKey["principal"];
-    readonly idempotencyKey: SubmissionLookupByKey["idempotencyKey"];
-    readonly inputPayload: PersistedJson;
+    readonly principal: SubmissionLookupByKey['principal']
+    readonly idempotencyKey: SubmissionLookupByKey['idempotencyKey']
+    readonly inputPayload: PersistedJson
   },
 ) {
-  const config = yield* CloudflareDurableRuntimeConfig;
-  const ledger = yield* SubmissionLedger;
-  const { ctx } = yield* DurableObjectContext;
+  const config = yield* CloudflareDurableRuntimeConfig
+  const ledger = yield* SubmissionLedger
+  const { ctx } = yield* DurableObjectContext
 
   // Admission checks the key durably. The host needs an extra lookup only to
   // exempt a retained receipt when a current limit would otherwise refuse it.
@@ -343,48 +451,48 @@ const gateAdmissionLimits = Effect.fnUntraced(function* (
       )
       .pipe(
         Effect.flatMap((existing) => (Option.isSome(existing) ? Effect.void : Effect.fail(error))),
-      );
+      )
 
-  const inputBytes = utf8Bytes(request.inputPayload);
+  const inputBytes = utf8Bytes(request.inputPayload)
 
   if (inputBytes > config.limits.maxInputBytes) {
     return yield* refuseFresh(
       AdmissionLimitExceeded.make({
-        limit: "input-bytes",
+        limit: 'input-bytes',
         actual: inputBytes,
         maximum: config.limits.maxInputBytes,
       }),
-    );
+    )
   }
 
   const queueDepth = yield* Stream.runFold(
     ledger.scanNonterminal,
     () => 0,
     (depth, submission) => depth + (submission.threadId === threadId ? 1 : 0),
-  );
+  )
 
   if (queueDepth >= config.limits.maxQueueDepthPerLane) {
     return yield* refuseFresh(
       AdmissionLimitExceeded.make({
-        limit: "queue-depth",
+        limit: 'queue-depth',
         actual: queueDepth,
         maximum: config.limits.maxQueueDepthPerLane,
       }),
-    );
+    )
   }
 
-  const databaseBytes = yield* Effect.sync(() => ctx.storage.sql.databaseSize);
+  const databaseBytes = yield* Effect.sync(() => ctx.storage.sql.databaseSize)
 
   if (databaseBytes > config.limits.maxDatabaseBytes) {
     return yield* refuseFresh(
       AdmissionLimitExceeded.make({
-        limit: "database-bytes",
+        limit: 'database-bytes',
         actual: databaseBytes,
         maximum: config.limits.maxDatabaseBytes,
       }),
-    );
+    )
   }
-});
+})
 
 /**
  * The submit-capable projection of an Agent Binding on the OBJECT side: the input arrived
@@ -397,86 +505,89 @@ const passthroughSubmitAgent = (agentId: AgentId): DurableSubmitAgent<typeof Per
     id: agentId,
     input: PersistedJson,
   },
-});
+})
 
 /** A physical owner may hold other Threads; an addressed request cannot act on their IDs. */
-const lookupAddressedSubmission = Effect.fnUntraced(function* (submissionId: SubmissionId) {
-  const { threadId } = yield* ThreadObjectIdentity;
-  const ports = yield* ThreadObjectPorts;
-  const submission = yield* ports.lookupSubmission(submissionId);
+const lookupAddressedSubmission = Effect.fnUntraced(function*(submissionId: SubmissionId) {
+  const { threadId } = yield* ThreadObjectIdentity
+  const ports = yield* ThreadObjectPorts
+  const submission = yield* ports.lookupSubmission(submissionId)
 
-  if (Option.isSome(submission) && submission.value.threadId !== threadId)
-    return yield* HostProtocolError.make({ message: "The Submission belongs to another Thread" });
+  if (Option.isSome(submission) && submission.value.threadId !== threadId) {
+    return yield* HostProtocolError.make({ message: 'The Submission belongs to another Thread' })
+  }
 
-  return submission;
-});
+  return submission
+})
 
-const requireSubmissionThread = Effect.fnUntraced(function* (submissionId: SubmissionId) {
-  const submission = yield* lookupAddressedSubmission(submissionId);
+const requireSubmissionThread = Effect.fnUntraced(function*(submissionId: SubmissionId) {
+  const submission = yield* lookupAddressedSubmission(submissionId)
 
-  if (Option.isNone(submission))
+  if (Option.isNone(submission)) {
     return yield* LedgerError.make({
-      operation: "addressed Submission lookup",
-      message: "The addressed Thread has no such Submission",
-    });
-});
+      operation: 'addressed Submission lookup',
+      message: 'The addressed Thread has no such Submission',
+    })
+  }
+})
 
-const requireReceiptThread = Effect.fnUntraced(function* (threadId: ThreadId) {
-  const identity = yield* ThreadObjectIdentity;
+const requireReceiptThread = Effect.fnUntraced(function*(threadId: ThreadId) {
+  const identity = yield* ThreadObjectIdentity
 
-  if (threadId !== identity.threadId)
-    return yield* HostProtocolError.make({ message: "The Receipt belongs to another Thread" });
-});
+  if (threadId !== identity.threadId) {
+    return yield* HostProtocolError.make({ message: 'The Receipt belongs to another Thread' })
+  }
+})
 
 const requirePortThread = (request: PortRequest) => {
   switch (request._tag) {
-    case "SettlementPublish":
+    case 'SettlementPublish':
       return requireReceiptThread(request.request.append.threadId).pipe(
         Effect.andThen(requireSubmissionThread(request.request.submissionId)),
-      );
-    case "MessageDeliveryComplete":
-      return requireReceiptThread(request.key.ownerThreadId);
-    case "MessageDeliveryList":
-      return requireReceiptThread(request.request.ownerThreadId);
-    case "LedgerLookup":
-      return request.request._tag === "SubmissionLookupById"
+      )
+    case 'MessageDeliveryComplete':
+      return requireReceiptThread(request.key.ownerThreadId)
+    case 'MessageDeliveryList':
+      return requireReceiptThread(request.request.ownerThreadId)
+    case 'LedgerLookup':
+      return request.request._tag === 'SubmissionLookupById'
         ? lookupAddressedSubmission(request.request.submissionId).pipe(Effect.asVoid)
-        : requireReceiptThread(request.request.threadId);
-    case "LedgerMarkReady":
-    case "LedgerRequestAbort":
-      return requireSubmissionThread(request.request.submissionId);
-    case "LedgerRecordChildSettled":
-      return requireSubmissionThread(request.request.parentSubmissionId);
-    case "LedgerFundingOwner":
+        : requireReceiptThread(request.request.threadId)
+    case 'LedgerMarkReady':
+    case 'LedgerRequestAbort':
+      return requireSubmissionThread(request.request.submissionId)
+    case 'LedgerRecordChildSettled':
+      return requireSubmissionThread(request.request.parentSubmissionId)
+    case 'LedgerFundingOwner':
       return requireReceiptThread(request.request.threadId).pipe(
         Effect.andThen(requireSubmissionThread(request.request.submissionId)),
-      );
-    case "LedgerInspectWorker":
-    case "LedgerStopWorker":
-    case "WorkerAdmit":
-    case "LedgerAdmit":
-    case "LedgerResolveAdmission":
-    case "StoreMaterialize":
-    case "StoreAppend":
-    case "StoreReadPage":
-    case "StoreReadPrompt":
-    case "StoreReadExecution":
-    case "StoreInspectTail":
-    case "StoreReadIdentity":
-    case "StoreCountPeerMessages":
-    case "StoreExport":
-    case "StoreWorkPage":
-    case "StoreWorkRebuild":
-    case "StoreRangePage":
-    case "StoreRangeSeal":
-    case "StoreRangeArchive":
-    case "StoreRangeVerify":
-    case "StoreVerification":
-    case "StoreWorkerCapacity":
-      return requireReceiptThread(request.request.threadId);
+      )
+    case 'LedgerInspectWorker':
+    case 'LedgerStopWorker':
+    case 'WorkerAdmit':
+    case 'LedgerAdmit':
+    case 'LedgerResolveAdmission':
+    case 'StoreMaterialize':
+    case 'StoreAppend':
+    case 'StoreReadPage':
+    case 'StoreReadPrompt':
+    case 'StoreReadExecution':
+    case 'StoreInspectTail':
+    case 'StoreReadIdentity':
+    case 'StoreCountPeerMessages':
+    case 'StoreExport':
+    case 'StoreWorkPage':
+    case 'StoreWorkRebuild':
+    case 'StoreRangePage':
+    case 'StoreRangeSeal':
+    case 'StoreRangeArchive':
+    case 'StoreRangeVerify':
+    case 'StoreVerification':
+    case 'StoreWorkerCapacity':
+      return requireReceiptThread(request.request.threadId)
   }
-  request satisfies never;
-};
+  request satisfies never
+}
 
 /**
  * Admit an already Schema-decoded request to a logical Thread in this physical owner.
@@ -484,16 +595,17 @@ const requirePortThread = (request: PortRequest) => {
  * runtime, maintenance and alarm instances. The native endpoint uses this path too: queue limits,
  * idempotent receipts and the pre-admission generation/alarm commit have one owner.
  */
-export const submit = Effect.fnUntraced(function* (threadId: ThreadId, request: SubmitRequest) {
-  const placement = yield* ThreadObjectPlacement;
+export const submit = Effect.fnUntraced(function*(threadId: ThreadId, request: SubmitRequest) {
+  const placement = yield* ThreadObjectPlacement
 
-  if (!placement.ownsThread(threadId))
-    return yield* HostProtocolError.make({ message: "The Thread belongs to another Object" });
-  const mutations = yield* ThreadMutationGate;
-  const runtime = yield* DurableAgentRuntime;
-  const alarm = yield* DurableAlarmService;
+  if (!placement.ownsThread(threadId)) {
+    return yield* HostProtocolError.make({ message: 'The Thread belongs to another Object' })
+  }
+  const mutations = yield* ThreadMutationGate
+  const runtime = yield* DurableAgentRuntime
+  const alarm = yield* DurableAlarmService
 
-  yield* gateAdmissionLimits(threadId, request);
+  yield* gateAdmissionLimits(threadId, request)
 
   // The mutation gate pre-arms durable maintenance; publication keeps its own wake behavior.
   return yield* mutations.withMutation(
@@ -510,189 +622,192 @@ export const submit = Effect.fnUntraced(function* (threadId: ThreadId, request: 
         ...(request.messageAdmission === undefined
           ? {}
           : { messageAdmission: request.messageAdmission }),
+        ...(request.runSettings === undefined ? {} : { runSettings: request.runSettings }),
         definitions: request.definitions,
       })
       .pipe(
         alarm.withHintsDeferred,
         Effect.tap(() => publishCommitted),
       ),
-  );
-});
+  )
+})
 
 const submitEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeSubmitRequest(encoded).pipe(
-    Effect.mapError(protocolFailure("The submit request could not be decoded")),
+    Effect.mapError(protocolFailure('The submit request could not be decoded')),
     Effect.flatMap((request) =>
-      Effect.gen(function* () {
-        const identity = yield* ThreadObjectIdentity;
-        const receipt = yield* submit(identity.threadId, request);
-        const scheduling = yield* DurableObjectAlarm.ScheduleConfiguration;
+      Effect.gen(function*() {
+        const identity = yield* ThreadObjectIdentity
+        const receipt = yield* submit(identity.threadId, request)
+        const scheduling = yield* DurableObjectAlarm.ScheduleConfiguration
 
         if (scheduling.dispatchAfterEvent === true) {
-          const maintenance = yield* ThreadMaintenance;
+          const maintenance = yield* ThreadMaintenance
 
           // effect-cf owns the background scope and native event lifetime. Admission is
           // already durable; neither the Attempt nor its model request delays this receipt.
-          yield* maintenance.start(receipt);
+          yield* maintenance.start(receipt)
         }
 
-        return SubmitSucceeded.make({ receipt });
-      }),
+        return SubmitSucceeded.make({ receipt })
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const submissionStatusEndpoint = (
   encoded: unknown,
 ): Effect.Effect<unknown, never, EndpointServices> =>
   decodeReceipt(encoded).pipe(
-    Effect.mapError(protocolFailure("The receipt could not be decoded")),
+    Effect.mapError(protocolFailure('The receipt could not be decoded')),
     Effect.flatMap((receipt) =>
-      Effect.gen(function* () {
-        const authorizer = yield* OperationAuthorizer;
+      Effect.gen(function*() {
+        const authorizer = yield* OperationAuthorizer
 
         yield* authorizer.authorize(
           OperationAuthorizationRequest.make({
-            operation: "awaitSettlement",
+            operation: 'awaitSettlement',
             threadId: receipt.threadId,
             submissionId: receipt.submissionId,
           }),
-        );
-        yield* requireReceiptThread(receipt.threadId);
-        yield* requireSubmissionThread(receipt.submissionId);
-        const runtime = yield* DurableAgentRuntime;
+        )
+        yield* requireReceiptThread(receipt.threadId)
+        yield* requireSubmissionThread(receipt.submissionId)
+        const runtime = yield* DurableAgentRuntime
 
-        return SubmissionStatusResponse.make({ status: yield* runtime.submissionStatus(receipt) });
-      }),
+        return SubmissionStatusResponse.make({ status: yield* runtime.submissionStatus(receipt) })
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const awaitSettlementEndpoint = (
   encoded: unknown,
   includeRecord = false,
 ): Effect.Effect<unknown, never, EndpointServices> =>
   decodeAwaitSettlementRequest(encoded).pipe(
-    Effect.mapError(protocolFailure("The receipt could not be decoded")),
+    Effect.mapError(protocolFailure('The receipt could not be decoded')),
     Effect.flatMap((receipt) =>
-      Effect.gen(function* () {
-        const authorizer = yield* OperationAuthorizer;
+      Effect.gen(function*() {
+        const authorizer = yield* OperationAuthorizer
 
         yield* authorizer.authorize(
           OperationAuthorizationRequest.make({
-            operation: "awaitSettlement",
+            operation: 'awaitSettlement',
             threadId: receipt.threadId,
             submissionId: receipt.submissionId,
           }),
-        );
-        if (includeRecord)
+        )
+        if (includeRecord) {
           yield* authorizer.authorize(
             OperationAuthorizationRequest.make({
-              operation: "observe",
+              operation: 'observe',
               threadId: receipt.threadId,
             }),
-          );
-        yield* requireReceiptThread(receipt.threadId);
-        yield* requireSubmissionThread(receipt.submissionId);
-        const runtime = yield* DurableAgentRuntime;
+          )
+        }
+        yield* requireReceiptThread(receipt.threadId)
+        yield* requireSubmissionThread(receipt.submissionId)
+        const runtime = yield* DurableAgentRuntime
 
-        const wait = Effect.gen(function* () {
-          if (includeRecord)
+        const wait = Effect.gen(function*() {
+          if (includeRecord) {
             return SettlementRecordReached.make({
               record: yield* runtime.awaitSettlementRecord(receipt),
-            });
+            })
+          }
 
-          return SettlementReached.make({ settlement: yield* runtime.awaitSettlement(receipt) });
-        });
+          return SettlementReached.make({ settlement: yield* runtime.awaitSettlement(receipt) })
+        })
 
-        if (receipt.waiterId === undefined) return yield* wait;
-        const registry = yield* ProgressWaitRegistry;
+        if (receipt.waiterId === undefined) return yield* wait
+        const registry = yield* ProgressWaitRegistry
 
         return yield* Effect.scoped(
-          Effect.gen(function* () {
+          Effect.gen(function*() {
             const cancelled = yield* registry.subscribe(
               JSON.stringify([receipt.threadId, receipt.waiterId]),
-            );
+            )
 
             return yield* Effect.raceFirst(
               wait,
               cancelled.pipe(Effect.as(ProgressCancelled.make())),
-            );
+            )
           }),
-        );
-      }),
+        )
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const awaitProgressEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeAwaitProgressRequest(encoded).pipe(
-    Effect.mapError(protocolFailure("The progress request could not be decoded")),
+    Effect.mapError(protocolFailure('The progress request could not be decoded')),
     Effect.flatMap((request) =>
-      Effect.gen(function* () {
-        const identity = yield* ThreadObjectIdentity;
-        const runtime = yield* DurableAgentRuntime;
-        const registry = yield* ProgressWaitRegistry;
+      Effect.gen(function*() {
+        const identity = yield* ThreadObjectIdentity
+        const runtime = yield* DurableAgentRuntime
+        const registry = yield* ProgressWaitRegistry
 
         yield* Effect.scoped(
-          Effect.gen(function* () {
+          Effect.gen(function*() {
             const cancelled = yield* registry.subscribe(
               JSON.stringify([identity.threadId, request.waiterId]),
-            );
+            )
 
             yield* Effect.raceFirst(
               runtime.awaitProgress(identity.threadId, request.afterSequence),
               cancelled,
-            );
+            )
           }),
-        );
+        )
 
-        return ProgressObserved.make();
-      }),
+        return ProgressObserved.make()
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const cancelProgressEndpoint = (
   encoded: unknown,
 ): Effect.Effect<unknown, never, EndpointServices> =>
   decodeCancelProgressRequest(encoded).pipe(
-    Effect.mapError(protocolFailure("The progress cancellation could not be decoded")),
+    Effect.mapError(protocolFailure('The progress cancellation could not be decoded')),
     Effect.flatMap((request) =>
-      Effect.gen(function* () {
-        const identity = yield* ThreadObjectIdentity;
-        const registry = yield* ProgressWaitRegistry;
+      Effect.gen(function*() {
+        const identity = yield* ThreadObjectIdentity
+        const registry = yield* ProgressWaitRegistry
 
-        yield* registry.cancel(JSON.stringify([identity.threadId, request.waiterId]));
+        yield* registry.cancel(JSON.stringify([identity.threadId, request.waiterId]))
 
-        return ProgressCancelled.make();
-      }),
+        return ProgressCancelled.make()
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const observePageEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeObservePageRequest(encoded).pipe(
-    Effect.mapError(protocolFailure("The observe request could not be decoded")),
+    Effect.mapError(protocolFailure('The observe request could not be decoded')),
     Effect.flatMap((request) =>
-      Effect.gen(function* () {
-        const identity = yield* ThreadObjectIdentity;
-        const store = yield* ThreadStore;
+      Effect.gen(function*() {
+        const identity = yield* ThreadObjectIdentity
+        const store = yield* ThreadStore
         // The same fail-closed authorization seam the runtime's `observe` consults (P7 WP1);
         // the default reference preserves the possession behavior.
-        const authorizer = yield* OperationAuthorizer;
+        const authorizer = yield* OperationAuthorizer
 
         yield* authorizer.authorize(
           OperationAuthorizationRequest.make({
-            operation: "observe",
+            operation: 'observe',
             threadId: identity.threadId,
           }),
-        );
+        )
 
         const records = yield* Stream.runCollect(
           store.read(
@@ -704,112 +819,112 @@ const observePageEndpoint = (encoded: unknown): Effect.Effect<unknown, never, En
               limit: request.limit,
             }),
           ),
-        );
+        )
 
-        return ObservedPage.make({ records: [...records] });
-      }),
+        return ObservedPage.make({ records: [...records] })
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const watchTextEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   Schema.decodeUnknownEffect(WatchTextRequest)(encoded).pipe(
-    Effect.mapError(protocolFailure("The provisional text request could not be decoded")),
+    Effect.mapError(protocolFailure('The provisional text request could not be decoded')),
     Effect.flatMap(() =>
-      Effect.gen(function* () {
-        const { threadId } = yield* ThreadObjectIdentity;
-        const authorizer = yield* OperationAuthorizer;
+      Effect.gen(function*() {
+        const { threadId } = yield* ThreadObjectIdentity
+        const authorizer = yield* OperationAuthorizer
 
         yield* authorizer.authorize(
-          OperationAuthorizationRequest.make({ operation: "observe", threadId }),
-        );
-        const hub = yield* LiveTextHub;
+          OperationAuthorizationRequest.make({ operation: 'observe', threadId }),
+        )
+        const hub = yield* LiveTextHub
 
-        return yield* hub.open(threadId);
-      }),
+        return yield* hub.open(threadId)
+      })
     ),
     Effect.catch((failure) => encodeResponse(HostFailed.make({ failure }))),
-  );
+  )
 
 const abortEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeAbortCommand(encoded).pipe(
-    Effect.mapError(protocolFailure("The abort command could not be decoded")),
+    Effect.mapError(protocolFailure('The abort command could not be decoded')),
     Effect.flatMap((command) =>
-      Effect.gen(function* () {
-        const authorizer = yield* OperationAuthorizer;
+      Effect.gen(function*() {
+        const authorizer = yield* OperationAuthorizer
 
         yield* authorizer.authorize(
           OperationAuthorizationRequest.make({
-            operation: "abort",
+            operation: 'abort',
             submissionId: command.submissionId,
           }),
-        );
-        yield* requireSubmissionThread(command.submissionId);
-        const maintenance = yield* ThreadMaintenance;
-        const runtime = yield* DurableAgentRuntime;
-        const intent = yield* maintenance.withMutation(runtime.abort(command));
+        )
+        yield* requireSubmissionThread(command.submissionId)
+        const maintenance = yield* ThreadMaintenance
+        const runtime = yield* DurableAgentRuntime
+        const intent = yield* maintenance.withMutation(runtime.abort(command))
 
-        return AbortRecorded.make({ intent });
-      }),
+        return AbortRecorded.make({ intent })
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const resolveApprovalEndpoint = (
   encoded: unknown,
 ): Effect.Effect<unknown, never, EndpointServices> =>
   decodeApprovalDecisionCommand(encoded).pipe(
-    Effect.mapError(protocolFailure("The approval command could not be decoded")),
+    Effect.mapError(protocolFailure('The approval command could not be decoded')),
     Effect.flatMap((command) =>
-      Effect.gen(function* () {
-        const authorizer = yield* OperationAuthorizer;
+      Effect.gen(function*() {
+        const authorizer = yield* OperationAuthorizer
 
         yield* authorizer.authorize(
           OperationAuthorizationRequest.make({
-            operation: "resolveApproval",
+            operation: 'resolveApproval',
             submissionId: command.submissionId,
           }),
-        );
-        yield* requireSubmissionThread(command.submissionId);
-        const maintenance = yield* ThreadMaintenance;
-        const runtime = yield* DurableAgentRuntime;
-        const intent = yield* maintenance.withMutation(runtime.resolveApproval(command));
+        )
+        yield* requireSubmissionThread(command.submissionId)
+        const maintenance = yield* ThreadMaintenance
+        const runtime = yield* DurableAgentRuntime
+        const intent = yield* maintenance.withMutation(runtime.resolveApproval(command))
 
-        return ApprovalRecorded.make({ intent });
-      }),
+        return ApprovalRecorded.make({ intent })
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 const resolveUnknownEndpoint = (
   encoded: unknown,
 ): Effect.Effect<unknown, never, EndpointServices> =>
   decodeUnknownResolutionCommand(encoded).pipe(
-    Effect.mapError(protocolFailure("The resolution command could not be decoded")),
+    Effect.mapError(protocolFailure('The resolution command could not be decoded')),
     Effect.flatMap((command) =>
-      Effect.gen(function* () {
-        const authorizer = yield* OperationAuthorizer;
+      Effect.gen(function*() {
+        const authorizer = yield* OperationAuthorizer
 
         yield* authorizer.authorize(
           OperationAuthorizationRequest.make({
-            operation: "resolveUnknown",
+            operation: 'resolveUnknown',
             submissionId: command.submissionId,
           }),
-        );
-        yield* requireSubmissionThread(command.submissionId);
-        const maintenance = yield* ThreadMaintenance;
-        const runtime = yield* DurableAgentRuntime;
-        const intent = yield* maintenance.withMutation(runtime.resolveUnknown(command));
+        )
+        yield* requireSubmissionThread(command.submissionId)
+        const maintenance = yield* ThreadMaintenance
+        const runtime = yield* DurableAgentRuntime
+        const intent = yield* maintenance.withMutation(runtime.resolveUnknown(command))
 
-        return UnknownResolutionRecorded.make({ intent });
-      }),
+        return UnknownResolutionRecorded.make({ intent })
+      })
     ),
     respond,
     Effect.flatMap(encodeResponse),
-  );
+  )
 
 // ---------------------------------------------------------------------------
 // P7 administrative entry points (plan §3): explain/verify/retry/obligations over the SAME
@@ -821,14 +936,14 @@ const resolveUnknownEndpoint = (
 
 /** Explain one Submission (`submissionId` present) or every nonterminal lane member. */
 export class AdminExplainRequest extends Schema.Class<AdminExplainRequest>(
-  "@effect-agent/platform-cloudflare/AdminExplainRequest",
+  '@effect-agent/platform-cloudflare/AdminExplainRequest',
 )({
   submissionId: Schema.optionalKey(SubmissionId),
 }) {}
 
 /** Verify carries no parameters — the addressed Object IS the lane. */
 export class AdminVerifyRequest extends Schema.Class<AdminVerifyRequest>(
-  "@effect-agent/platform-cloudflare/AdminVerifyRequest",
+  '@effect-agent/platform-cloudflare/AdminVerifyRequest',
 )({}) {}
 
 /** Every typed failure of the four admin entry points, plus the protocol's own errors. */
@@ -850,38 +965,38 @@ export const AdminFailure = Schema.Union([
   HostProtocolError,
   RecoveryBlocked,
   WorkDiscoveryUnavailable,
-]);
+])
 
-export type AdminFailure = typeof AdminFailure.Type;
+export type AdminFailure = typeof AdminFailure.Type
 
 export class ExplainedRecovery extends Schema.TaggedClass<ExplainedRecovery>(
-  "@effect-agent/platform-cloudflare/ExplainedRecovery",
-)("ExplainedRecovery", {
+  '@effect-agent/platform-cloudflare/ExplainedRecovery',
+)('ExplainedRecovery', {
   explanations: Schema.Array(RecoveryExplanation).check(Schema.isMaxLength(1_024)),
 }) {}
 
 export class VerifiedIntegrity extends Schema.TaggedClass<VerifiedIntegrity>(
-  "@effect-agent/platform-cloudflare/VerifiedIntegrity",
-)("VerifiedIntegrity", {
+  '@effect-agent/platform-cloudflare/VerifiedIntegrity',
+)('VerifiedIntegrity', {
   report: IntegrityReport,
 }) {}
 
 export class RetryExecuted extends Schema.TaggedClass<RetryExecuted>(
-  "@effect-agent/platform-cloudflare/RetryExecuted",
-)("RetryExecuted", {
+  '@effect-agent/platform-cloudflare/RetryExecuted',
+)('RetryExecuted', {
   report: RecoveryReport,
 }) {}
 
 export class ObligationsScanned extends Schema.TaggedClass<ObligationsScanned>(
-  "@effect-agent/platform-cloudflare/ObligationsScanned",
-)("ObligationsScanned", {
+  '@effect-agent/platform-cloudflare/ObligationsScanned',
+)('ObligationsScanned', {
   report: ObligationReport,
 }) {}
 
 /** The admin entry point failed TYPED on the Object; the failure re-decodes verbatim. */
 export class AdminFailed extends Schema.TaggedClass<AdminFailed>(
-  "@effect-agent/platform-cloudflare/AdminFailed",
-)("AdminFailed", {
+  '@effect-agent/platform-cloudflare/AdminFailed',
+)('AdminFailed', {
   failure: AdminFailure,
 }) {}
 
@@ -892,20 +1007,19 @@ export const AdminResponse = Schema.Union([
   RetryExecuted,
   ObligationsScanned,
   AdminFailed,
-]);
+])
 
-export type AdminResponse = typeof AdminResponse.Type;
+export type AdminResponse = typeof AdminResponse.Type
 
-export const decodeAdminExplainRequest = Schema.decodeUnknownEffect(AdminExplainRequest);
-export const decodeAdminVerifyRequest = Schema.decodeUnknownEffect(AdminVerifyRequest);
-export const decodeRetryCommand = Schema.decodeUnknownEffect(RetryCommand);
-export const decodeObligationThresholds = Schema.decodeUnknownEffect(ObligationThresholds);
+export const decodeAdminExplainRequest = Schema.decodeUnknownEffect(AdminExplainRequest)
+export const decodeAdminVerifyRequest = Schema.decodeUnknownEffect(AdminVerifyRequest)
+export const decodeRetryCommand = Schema.decodeUnknownEffect(RetryCommand)
+export const decodeObligationThresholds = Schema.decodeUnknownEffect(ObligationThresholds)
 
-export const encodeAdminResponse: ReturnType<typeof Schema.encodeEffect<typeof AdminResponse>> = (
-  ...args
-) => Schema.encodeEffect(AdminResponse)(...args);
+export const encodeAdminResponse: ReturnType<typeof Schema.encodeEffect<typeof AdminResponse>> = (...args) =>
+  Schema.encodeEffect(AdminResponse)(...args)
 
-export const decodeAdminResponse = Schema.decodeUnknownEffect(AdminResponse);
+export const decodeAdminResponse = Schema.decodeUnknownEffect(AdminResponse)
 
 /** Fold one admin endpoint's typed failures into the uniform `AdminResponse` envelope. */
 const respondAdmin = <Result extends AdminResponse, Failure extends AdminFailure>(
@@ -914,89 +1028,88 @@ const respondAdmin = <Result extends AdminResponse, Failure extends AdminFailure
   effect.pipe(
     Effect.map((result): AdminResponse => result),
     Effect.catch((failure) => Effect.succeed<AdminResponse>(AdminFailed.make({ failure }))),
-  );
+  )
 
 /** Encode the admin response envelope; an unencodable response degrades to a protocol failure. */
 const encodeAdminResponseTotal = (response: AdminResponse): Effect.Effect<unknown> =>
   encodeAdminResponse(response).pipe(
     Effect.catch((error) =>
       Effect.succeed<unknown>({
-        _tag: "AdminFailed",
+        _tag: 'AdminFailed',
         failure: {
-          _tag: "HostProtocolError",
+          _tag: 'HostProtocolError',
           message: boundHostDiagnostic(`The admin response could not be encoded: ${error.message}`),
         },
-      }),
+      })
     ),
-  );
+  )
 
 const explainEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeAdminExplainRequest(encoded).pipe(
-    Effect.mapError(protocolFailure("The explain request could not be decoded")),
+    Effect.mapError(protocolFailure('The explain request could not be decoded')),
     Effect.flatMap((request) =>
-      Effect.gen(function* () {
-        const identity = yield* ThreadObjectIdentity;
-        const runtime = yield* DurableAgentRuntime;
+      Effect.gen(function*() {
+        const identity = yield* ThreadObjectIdentity
+        const runtime = yield* DurableAgentRuntime
 
-        const explanations =
-          request.submissionId === undefined
-            ? yield* runtime.explainThread(identity.threadId)
-            : [yield* runtime.explain(request.submissionId)];
+        const explanations = request.submissionId === undefined
+          ? yield* runtime.explainThread(identity.threadId)
+          : [yield* runtime.explain(request.submissionId)]
 
-        return ExplainedRecovery.make({ explanations });
-      }),
+        return ExplainedRecovery.make({ explanations })
+      })
     ),
     respondAdmin,
     Effect.flatMap(encodeAdminResponseTotal),
-  );
+  )
 
 const verifyEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeAdminVerifyRequest(encoded).pipe(
-    Effect.mapError(protocolFailure("The verify request could not be decoded")),
+    Effect.mapError(protocolFailure('The verify request could not be decoded')),
     Effect.flatMap(() =>
-      Effect.gen(function* () {
-        const identity = yield* ThreadObjectIdentity;
-        const runtime = yield* DurableAgentRuntime;
-        const report = yield* runtime.verify(identity.threadId);
+      Effect.gen(function*() {
+        const identity = yield* ThreadObjectIdentity
+        const runtime = yield* DurableAgentRuntime
+        const report = yield* runtime.verify(identity.threadId)
 
-        return VerifiedIntegrity.make({ report });
-      }),
+        return VerifiedIntegrity.make({ report })
+      })
     ),
     respondAdmin,
     Effect.flatMap(encodeAdminResponseTotal),
-  );
+  )
 
 const retryEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeRetryCommand(encoded).pipe(
-    Effect.mapError(protocolFailure("The retry command could not be decoded")),
+    Effect.mapError(protocolFailure('The retry command could not be decoded')),
     Effect.flatMap((command) =>
-      Effect.gen(function* () {
-        const maintenance = yield* ThreadMaintenance;
-        const runtime = yield* DurableAgentRuntime;
+      Effect.gen(function*() {
+        const maintenance = yield* ThreadMaintenance
+        const runtime = yield* DurableAgentRuntime
         // Retry may repair durable state, so its generation + alarm commit before the mutation.
-        const report = yield* maintenance.withMutation(runtime.retry(command));
+        const report = yield* maintenance.withMutation(runtime.retry(command))
 
-        return RetryExecuted.make({ report });
-      }),
+        return RetryExecuted.make({ report })
+      })
     ),
     respondAdmin,
     Effect.flatMap(encodeAdminResponseTotal),
-  );
+  )
 
 const obligationsEndpoint = (encoded: unknown): Effect.Effect<unknown, never, EndpointServices> =>
   decodeObligationThresholds(encoded).pipe(
-    Effect.mapError(protocolFailure("The obligation thresholds could not be decoded")),
+    Effect.mapError(protocolFailure('The obligation thresholds could not be decoded')),
     Effect.flatMap((thresholds) =>
-      Effect.gen(function* () {
-        const runtime = yield* DurableAgentRuntime;
-        const report = yield* runtime.scanObligations(thresholds);
+      Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const report = yield* runtime.scanObligations(thresholds)
 
-        return ObligationsScanned.make({ report });
-      }),
+        return ObligationsScanned.make({ report })
+      })
     ),
     respondAdmin,
     Effect.flatMap(encodeAdminResponseTotal),
-  );
+  )
 
 /**
  * Owner-side `portCall`: wrap a mutating envelope in the same pre-armed generation protocol as
@@ -1010,17 +1123,16 @@ const encodePortResponseTotal = (response: PortResponse) =>
     Effect.catch((error) =>
       Effect.succeed(
         encodedPortProtocolFailure(`The port response could not be encoded: ${error.message}`),
-      ),
+      )
     ),
-  );
+  )
 
 const portGuardFailure = (failure: LedgerError | HostProtocolError): PortFailed =>
   PortFailed.make({
-    failure:
-      failure._tag === "LedgerError"
-        ? failure
-        : PortProtocolError.make({ message: "The port request is not for the addressed Thread" }),
-  });
+    failure: failure._tag === 'LedgerError'
+      ? failure
+      : PortProtocolError.make({ message: 'The port request is not for the addressed Thread' }),
+  })
 
 export const portCall = (
   encoded: unknown,
@@ -1029,24 +1141,24 @@ export const portCall = (
   never,
   ThreadObjectPorts | ThreadMaintenance | DurableAlarmService | ThreadObjectIdentity
 > =>
-  Effect.gen(function* () {
-    const ports = yield* ThreadObjectPorts;
-    const maintenance = yield* ThreadMaintenance;
-    const alarm = yield* DurableAlarmService;
+  Effect.gen(function*() {
+    const ports = yield* ThreadObjectPorts
+    const maintenance = yield* ThreadMaintenance
+    const alarm = yield* DurableAlarmService
 
     const decoded = yield* decodePortRequest(encoded).pipe(
-      Effect.map((request) => ({ _tag: "success" as const, request })),
-      Effect.catch((error) => Effect.succeed({ _tag: "failure" as const, message: error.message })),
-    );
+      Effect.map((request) => ({ _tag: 'success' as const, request })),
+      Effect.catch((error) => Effect.succeed({ _tag: 'failure' as const, message: error.message })),
+    )
 
-    if (decoded._tag === "failure") {
+    if (decoded._tag === 'failure') {
       return encodedPortProtocolFailure(
         `The port request could not be decoded: ${decoded.message}`,
-      );
+      )
     }
     if (
-      decoded.request._tag === "LedgerLookup" &&
-      decoded.request.request._tag === "SubmissionLookupById"
+      decoded.request._tag === 'LedgerLookup' &&
+      decoded.request.request._tag === 'SubmissionLookupById'
     ) {
       const response = yield* lookupAddressedSubmission(decoded.request.request.submissionId).pipe(
         Effect.map((submission) =>
@@ -1054,74 +1166,73 @@ export const portCall = (
             result: LedgerLookupResult.make(
               Option.isSome(submission) ? { submission: submission.value } : {},
             ),
-          }),
+          })
         ),
         Effect.catch((failure) => Effect.succeed(portGuardFailure(failure))),
-      );
+      )
 
-      return yield* encodePortResponseTotal(response);
+      return yield* encodePortResponseTotal(response)
     }
-    const identityCheck = yield* requirePortThread(decoded.request).pipe(Effect.result);
+    const identityCheck = yield* requirePortThread(decoded.request).pipe(Effect.result)
 
-    if (identityCheck._tag === "Failure")
-      return yield* encodePortResponseTotal(portGuardFailure(identityCheck.failure));
-    const mutating = isMutatingPortRequest(decoded.request);
+    if (identityCheck._tag === 'Failure') {
+      return yield* encodePortResponseTotal(portGuardFailure(identityCheck.failure))
+    }
+    const mutating = isMutatingPortRequest(decoded.request)
 
     const handled = yield* (
       mutating
         ? maintenance.withMutation(ports.handle(decoded.request))
         : ports.handle(decoded.request)
-    ).pipe(Effect.exit);
+    ).pipe(Effect.exit)
 
-    if (handled._tag === "Failure") {
+    if (handled._tag === 'Failure') {
       // Without the committed generation/alarm the invariant cannot be promised; refuse before
       // the port mutation runs. `ports.handle` itself is total, so this is the maintenance error.
       return encodedPortProtocolFailure(
-        "The owner Object could not arm its maintenance alarm before the mutation.",
-      );
+        'The owner Object could not arm its maintenance alarm before the mutation.',
+      )
     }
 
-    const response = yield* encodePortResponseTotal(handled.value);
+    const response = yield* encodePortResponseTotal(handled.value)
 
     if (mutating) {
       // Prompt processing hint; the pre-armed alarm already guarantees convergence.
       yield* alarm.scheduleNow.pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("ThreadObject.portCall: immediate re-arm failed", error),
-        ),
-      );
+        Effect.catch((error) => Effect.logWarning('ThreadObject.portCall: immediate re-arm failed', error)),
+      )
     }
 
-    return response;
-  });
+    return response
+  })
 
-const wakeEndpoint: Effect.Effect<void, never, EndpointServices> = Effect.gen(function* () {
-  const identity = yield* ThreadObjectIdentity;
-  const wake = yield* WakeScheduler;
+const wakeEndpoint: Effect.Effect<void, never, EndpointServices> = Effect.gen(function*() {
+  const identity = yield* ThreadObjectIdentity
+  const wake = yield* WakeScheduler
 
   // Route the remote hint through this incarnation's scheduler so scoped progress waiters and
   // the alarm receive the same hint. Delivery remains droppable; canonical storage is authority.
-  yield* wake.notify(identity.threadId);
-});
+  yield* wake.notify(identity.threadId)
+})
 
 /** The per-Thread wire operations supported by native and application-owned endpoints. */
 export const ThreadRpcOperation = Schema.Literals([
-  "submitEncoded",
-  "submissionStatusEncoded",
-  "awaitSettlementEncoded",
-  "awaitSettlementRecordEncoded",
-  "awaitProgressEncoded",
-  "cancelProgressEncoded",
-  "watchTextEncoded",
-  "observePage",
-  "abortEncoded",
-  "resolveApprovalEncoded",
-  "resolveUnknownEncoded",
-  "portCall",
-  "wake",
-]);
+  'submitEncoded',
+  'submissionStatusEncoded',
+  'awaitSettlementEncoded',
+  'awaitSettlementRecordEncoded',
+  'awaitProgressEncoded',
+  'cancelProgressEncoded',
+  'watchTextEncoded',
+  'observePage',
+  'abortEncoded',
+  'resolveApprovalEncoded',
+  'resolveUnknownEncoded',
+  'portCall',
+  'wake',
+])
 
-export type ThreadRpcOperation = typeof ThreadRpcOperation.Type;
+export type ThreadRpcOperation = typeof ThreadRpcOperation.Type
 
 const threadRpc = {
   submitEncoded: submitEndpoint,
@@ -1140,7 +1251,7 @@ const threadRpc = {
 } satisfies Record<
   ThreadRpcOperation,
   (encoded: unknown) => Effect.Effect<unknown, never, EndpointServices>
->;
+>
 
 /**
  * Bind an addressed request to its logical Thread while sharing one physical runtime. This
@@ -1149,38 +1260,39 @@ const threadRpc = {
  * The producer comes from the actual runtime configuration, never from caller input. These
  * guards supplement the existing current model/Tool and operation authorization policies.
  */
-export const handleRpc = Effect.fnUntraced(function* (
+export const handleRpc = Effect.fnUntraced(function*(
   threadId: ThreadId,
   operation: ThreadRpcOperation,
   encoded: unknown,
 ) {
-  const placement = yield* ThreadObjectPlacement;
+  const placement = yield* ThreadObjectPlacement
 
-  if (!placement.ownsThread(threadId))
-    return yield* HostProtocolError.make({ message: "The Thread belongs to another Object" });
-  const { producerId } = yield* DurableRuntimeConfig;
+  if (!placement.ownsThread(threadId)) {
+    return yield* HostProtocolError.make({ message: 'The Thread belongs to another Object' })
+  }
+  const { producerId } = yield* DurableRuntimeConfig
 
   return yield* threadRpc[operation](encoded).pipe(
     Effect.provideService(ThreadObjectIdentity, { threadId, producerId }),
-  );
-});
+  )
+})
 
 /** Compose with application registrations on a shared physical object. */
 export const alarms = ThreadMaintenanceAlarm.handlers({
-  "@yielded/agent/thread-maintenance": () =>
+  '@systemfsoftware/agent/thread-maintenance': () =>
     Effect.flatMap(ThreadMaintenance, (maintenance) => Effect.asVoid(maintenance.pass)),
-});
+})
 
 const gateEndpoint: Effect.Effect<void, MaintenancePassFailure, EndpointServices> = Effect.gen(
-  function* () {
+  function*() {
     // Forcing ThreadMaintenance forces the whole Layer stack: migration + exact-version
     // check + configuration decode (DEPLOY-008 fails typed here, before any mutation), then
     // the defensive local ensure-alarm half of the invariant. LOCAL-ONLY by construction.
-    const maintenance = yield* ThreadMaintenance;
+    const maintenance = yield* ThreadMaintenance
 
-    yield* maintenance.ensureAlarm;
+    yield* maintenance.ensureAlarm
   },
-);
+)
 
 /**
  * Adapter from effect-cf's native Durable Object services to Effect Agent's existing platform
@@ -1196,10 +1308,10 @@ const effectCfPlatformLayer = (
   EffectCfDurableObjectState.DurableObjectState | WorkerEnvironment
 > =>
   Layer.effectContext(
-    Effect.gen(function* () {
-      const state = yield* EffectCfDurableObjectState.DurableObjectState;
-      const env = yield* WorkerEnvironment;
-      const binding = yield* threadNamespaceFromEnv(env, namespaceBinding);
+    Effect.gen(function*() {
+      const state = yield* EffectCfDurableObjectState.DurableObjectState
+      const env = yield* WorkerEnvironment
+      const binding = yield* threadNamespaceFromEnv(env, namespaceBinding)
 
       return Context.make(DurableObjectContext, { ctx: state.raw, env }).pipe(
         Context.add(
@@ -1209,40 +1321,42 @@ const effectCfPlatformLayer = (
             ...(rpcTracing === true ? { rpcTracing: namespaceBinding } : {}),
           }),
         ),
-      );
+      )
     }),
-  );
+  )
 
 /** The public endpoints and effect-cf invocation hook of one Thread Object instance. */
-export interface Instance<EventServices = never> extends InstanceType<
-  EffectCfDurableObject.DurableObjectClass<
-    Record<never, never>,
-    RuntimeServices | EventServices | ThreadMaintenanceAlarm
+export interface Instance<EventServices = never> extends
+  InstanceType<
+    EffectCfDurableObject.DurableObjectClass<
+      Record<never, never>,
+      RuntimeServices | EventServices | ThreadMaintenanceAlarm
+    >
   >
-> {
-  submitEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  submissionStatusEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  awaitSettlementEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  awaitSettlementRecordEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  awaitProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  cancelProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  watchTextEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  observePage(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  abortEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  resolveApprovalEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  resolveUnknownEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  explainEncoded(encoded: unknown): Promise<unknown>;
-  verifyEncoded(encoded: unknown): Promise<unknown>;
-  retryEncoded(encoded: unknown): Promise<unknown>;
-  obligationsEncoded(encoded: unknown): Promise<unknown>;
-  portCall(encoded: unknown, traceContext?: unknown): Promise<unknown>;
-  wake(): Promise<void>;
-  alarm(alarmInfo?: AlarmInvocationInfo): Promise<void> | void;
+{
+  submitEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  submissionStatusEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  awaitSettlementEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  awaitSettlementRecordEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  awaitProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  cancelProgressEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  watchTextEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  observePage(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  abortEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  resolveApprovalEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  resolveUnknownEncoded(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  explainEncoded(encoded: unknown): Promise<unknown>
+  verifyEncoded(encoded: unknown): Promise<unknown>
+  retryEncoded(encoded: unknown): Promise<unknown>
+  obligationsEncoded(encoded: unknown): Promise<unknown>
+  portCall(encoded: unknown, traceContext?: unknown): Promise<unknown>
+  wake(): Promise<void>
+  alarm(alarmInfo?: AlarmInvocationInfo): Promise<void> | void
 }
 
 /** The constructor shape workerd instantiates for each Thread Object. */
 export interface Class<EventServices = never> {
-  new (ctx: DurableObjectState, env: Cloudflare.Env): Instance<EventServices>;
+  new(ctx: DurableObjectState, env: Cloudflare.Env): Instance<EventServices>
 }
 
 /**
@@ -1256,17 +1370,48 @@ export interface Class<EventServices = never> {
  * Initialization is local and bounded inside the constructor gate. Cloudflare eviction does not
  * guarantee finalizers; put resources requiring timely release in scoped operations or eventLayer.
  */
-export const make = <
+type ThreadApplicationLayer<ApplicationServices, ApplicationError, AlarmServices> = Layer.Layer<
+  CloudflareDurableRuntimeServices | ApplicationServices,
+  ApplicationError,
+  | CloudflareBootstrapServices
+  | ThreadMaintenanceAlarm
+  | NoInfer<AlarmServices>
+  | EffectCfDurableObjectState.DurableObjectState
+  | WorkerEnvironment
+  | DurableObjectContext
+  | ThreadObjectNamespace
+>
+
+type ThreadLibraryEncoded = (encoded: unknown) => Effect.Effect<unknown, never, EndpointServices>
+
+type ThreadLibraryRpc = typeof threadRpc & {
+  readonly explainEncoded: ThreadLibraryEncoded
+  readonly verifyEncoded: ThreadLibraryEncoded
+  readonly retryEncoded: ThreadLibraryEncoded
+  readonly obligationsEncoded: ThreadLibraryEncoded
+}
+
+const buildThreadObject = <
   ApplicationServices,
   ApplicationError,
   EventServices = never,
   EventLayerError = never,
   AlarmServices = never,
   AlarmError = never,
+  ExtendServices = never,
+  ExtendFailure = never,
+  Requirements extends CloudflareDurableRuntimeServices | ApplicationServices = never,
+  const ExtendRpc extends EffectCfDurableObject.DurableObjectRpc<
+    RuntimeServices | ApplicationServices | EventServices | ExtendServices
+  > = Record<never, never>,
 >(
-  applicationLayer: Layer.Layer<
-    CloudflareDurableRuntimeServices | ApplicationServices,
-    ApplicationError,
+  applicationLayer: ThreadApplicationLayer<ApplicationServices, ApplicationError, AlarmServices>,
+  options: Options<ApplicationServices, EventServices, EventLayerError, AlarmServices, AlarmError>,
+  extend?: HostExtend<ExtendServices, ExtendFailure, Requirements, ExtendRpc>,
+) => {
+  const extendedLayer: Layer.Layer<
+    CloudflareDurableRuntimeServices | ApplicationServices | ExtendServices,
+    ApplicationError | ExtendFailure,
     | CloudflareBootstrapServices
     | ThreadMaintenanceAlarm
     | NoInfer<AlarmServices>
@@ -1274,72 +1419,180 @@ export const make = <
     | WorkerEnvironment
     | DurableObjectContext
     | ThreadObjectNamespace
-  >,
-  options: Options<ApplicationServices, EventServices, EventLayerError, AlarmServices, AlarmError>,
-): Class<ApplicationServices | EventServices | AlarmServices> => {
-  const application = applicationLayer.pipe(
+  > = hostRuntime(applicationLayer, extend?.layer)
+
+  const application = extendedLayer.pipe(
     Layer.provideMerge(layerConfig(options)),
     Layer.provideMerge(effectCfPlatformLayer(options.namespaceBinding, options.rpcTracing)),
-  );
+  )
 
   // effect-cf builds this entire Layer inside its constructor gate. Keep alarm inspection in
   // that build, after application acquisition, using the same per-Object MemoMap and Scope.
   const runtime: Layer.Layer<
-    RuntimeServices | ApplicationServices,
-    ThreadObjectInitializationError | ApplicationError,
+    RuntimeServices | ApplicationServices | ExtendServices,
+    ThreadObjectInitializationError | ApplicationError | ExtendFailure,
     | EffectCfDurableObjectState.DurableObjectState
     | WorkerEnvironment
     | ThreadMaintenanceAlarm
     | AlarmServices
   > = Layer.flatMap(application, (applicationServices) => {
-    const scheduling = Context.get(applicationServices, DurableObjectAlarm.ScheduleConfiguration);
-    const config = Context.get(applicationServices, CloudflareDurableRuntimeConfig);
+    const scheduling = Context.get(applicationServices, DurableObjectAlarm.ScheduleConfiguration)
+    const config = Context.get(applicationServices, CloudflareDurableRuntimeConfig)
 
     const services = Context.add(applicationServices, DurableObjectAlarm.ScheduleConfiguration, {
       ...scheduling,
       dispatchAfterEvent: scheduling.dispatchAfterEvent ?? true,
       inFlightRecovery: config.recoveryWindowMillis || (scheduling.inFlightRecovery ?? 1_000),
-    });
+    })
 
-    return Layer.effectContext(gateEndpoint.pipe(Effect.provide(services), Effect.as(services)));
-  });
+    return Layer.effectContext(gateEndpoint.pipe(Effect.provide(services), Effect.as(services)))
+  })
 
-  const rpc = {
+  const libraryRpc = {
     ...threadRpc,
     explainEncoded: (encoded: unknown) => explainEndpoint(encoded),
     verifyEncoded: (encoded: unknown) => verifyEndpoint(encoded),
     retryEncoded: (encoded: unknown) => retryEndpoint(encoded),
     obligationsEncoded: (encoded: unknown) => obligationsEndpoint(encoded),
-  } satisfies EffectCfDurableObject.DurableObjectRpc<
-    RuntimeServices | ApplicationServices | EventServices
-  >;
+  } satisfies ThreadLibraryRpc
+
+  if (extend?.rpc !== undefined) {
+    for (const key of Object.keys(extend.rpc)) {
+      if (key in libraryRpc) {
+        throw new Error(`A consumer method named "${key}" collides with a library method`)
+      }
+    }
+  }
+
+  const rpc: ThreadLibraryRpc & ExtendRpc = Object.assign({}, libraryRpc, extend?.rpc)
+
+  return { runtime, rpc }
+}
+
+export const make = <
+  ApplicationServices,
+  ApplicationError,
+  EventServices = never,
+  EventLayerError = never,
+  AlarmServices = never,
+  AlarmError = never,
+  ExtendServices = never,
+  ExtendFailure = never,
+  Requirements extends CloudflareDurableRuntimeServices | ApplicationServices = never,
+  const ExtendRpc extends EffectCfDurableObject.DurableObjectRpc<
+    RuntimeServices | ApplicationServices | EventServices | ExtendServices
+  > = Record<never, never>,
+>(
+  applicationLayer: ThreadApplicationLayer<ApplicationServices, ApplicationError, AlarmServices>,
+  options: Options<ApplicationServices, EventServices, EventLayerError, AlarmServices, AlarmError>,
+  extend?: HostExtend<ExtendServices, ExtendFailure, Requirements, ExtendRpc>,
+): Class<ApplicationServices | EventServices | AlarmServices | ExtendServices> => {
+  const built = buildThreadObject<
+    ApplicationServices,
+    ApplicationError,
+    EventServices,
+    EventLayerError,
+    AlarmServices,
+    AlarmError,
+    ExtendServices,
+    ExtendFailure,
+    Requirements,
+    ExtendRpc
+  >(applicationLayer, options, extend)
 
   type NativeOptions = EffectCfDurableObject.DurableObjectOptions<
-    RuntimeServices | ApplicationServices,
+    RuntimeServices | ApplicationServices | ExtendServices,
     EventServices,
     EventLayerError,
-    typeof rpc,
+    ThreadLibraryRpc,
     ThreadMaintenanceAlarm | AlarmServices
-  >;
+  >
 
   return EffectCfDurableObject.make<
-    RuntimeServices | ApplicationServices,
-    ThreadObjectInitializationError | ApplicationError,
+    RuntimeServices | ApplicationServices | ExtendServices,
+    ThreadObjectInitializationError | ApplicationError | ExtendFailure,
     EventServices,
     EventLayerError,
-    typeof rpc,
+    ThreadLibraryRpc,
     ThreadMaintenanceAlarm | AlarmServices
-  >(runtime, {
+  >(built.runtime, {
     ...(options.rpcTracing === true ? { rpcTracing: { service: options.namespaceBinding } } : {}),
     ...(options.eventLayer === undefined ? {} : { eventLayer: options.eventLayer }),
     // Force the gated runtime Layer when Cloudflare loads this Object incarnation. Recovery stays
     // in each bounded pass so cross-Object initialization cannot deadlock.
     initialize: Effect.void,
-    rpc,
-    alarms:
-      options.alarms === undefined ? alarms : DurableObjectAlarm.mergeAll(options.alarms, alarms),
+    rpc: built.rpc,
+    alarms: options.alarms === undefined ? alarms : DurableObjectAlarm.mergeAll(options.alarms, alarms),
     // The named registration supplies its scheduler before the constructor builds application services.
     // Upstream's conditional alarm-registration check cannot reduce over generic application
     // services. Options and the rpc satisfies check above retain their Effect requirements.
-  } as NativeOptions);
-};
+  } as NativeOptions)
+}
+
+export const mount = <
+  ApplicationServices,
+  ApplicationError,
+  EventServices = never,
+  EventLayerError = never,
+  AlarmServices = never,
+  AlarmError = never,
+  ExtendServices = never,
+  ExtendFailure = never,
+  Requirements extends CloudflareDurableRuntimeServices | ApplicationServices = never,
+  const ExtendRpc extends EffectCfDurableObject.DurableObjectRpc<
+    RuntimeServices | ApplicationServices | EventServices | ExtendServices
+  > = Record<never, never>,
+  const Slot extends HostSlot = HostSlot,
+>(
+  applicationLayer: ThreadApplicationLayer<ApplicationServices, ApplicationError, AlarmServices>,
+  options: Options<ApplicationServices, EventServices, EventLayerError, AlarmServices, AlarmError>,
+) =>
+(
+  mountHost: HostMount<
+    Slot,
+    HostExtend<ExtendServices, ExtendFailure, Requirements, ExtendRpc>
+  >,
+): Effect.Effect<HostedRecord<ThreadLibraryRpc & ExtendRpc, Slot>, never> =>
+  Effect.suspend(() => {
+    const built = buildThreadObject<
+      ApplicationServices,
+      ApplicationError,
+      EventServices,
+      EventLayerError,
+      AlarmServices,
+      AlarmError,
+      ExtendServices,
+      ExtendFailure,
+      Requirements,
+      ExtendRpc
+    >(applicationLayer, options, mountHost.extend)
+
+    const hostedOptions = {
+      ...(options.rpcTracing === true ? { rpcTracing: { service: options.namespaceBinding } } : {}),
+      ...(options.eventLayer === undefined ? {} : { eventLayer: options.eventLayer }),
+      initialize: Effect.void,
+      rpc: built.rpc,
+      alarms: options.alarms === undefined ? alarms : DurableObjectAlarm.mergeAll(options.alarms, alarms),
+      slot: mountHost.slot,
+    } as
+      & EffectCfDurableObject.DurableObjectOptionsBase<
+        RuntimeServices | ApplicationServices | ExtendServices,
+        EventServices,
+        EventLayerError,
+        typeof built.rpc,
+        ThreadMaintenanceAlarm | AlarmServices
+      >
+      & { readonly slot: Slot }
+
+    // effect-cf's mount erases its build failure to `unknown`; a failed mount is an assembly defect.
+    // @effect-diagnostics-next-line anyUnknownInErrorContext:off
+    return EffectCfDurableObject.mount<
+      RuntimeServices | ApplicationServices | ExtendServices,
+      ThreadObjectInitializationError | ApplicationError | ExtendFailure,
+      EventServices,
+      EventLayerError,
+      typeof built.rpc,
+      ThreadMaintenanceAlarm | AlarmServices,
+      Slot
+    >(built.runtime, hostedOptions)(mountHost).pipe(Effect.orDie)
+  })

@@ -1,37 +1,37 @@
-import { contextWindowId } from "@yielded/agent/compaction";
-import { expect, it } from "vite-plus/test";
+import { contextWindowId } from '@systemfsoftware/agent/compaction'
+import { expect, it } from 'vitest'
 
-import { type EvaluationReport } from "../src/contracts.ts";
-import { gateChecks } from "../src/evaluate.ts";
-import { gradeStatus, makeScenario, RESTARTS } from "../src/scenario.ts";
+import { type EvaluationReport } from '../src/contracts'
+import { gateChecks } from '../src/evaluate'
+import { gradeStatus, makeScenario, RESTARTS } from '../src/scenario'
 
-const scenario = makeScenario(17);
+const scenario = makeScenario(17)
 
 const completeReport = (): EvaluationReport => ({
   version: 3,
   compactions: [],
-  status: "running",
-  sourceCommit: "a".repeat(40),
+  status: 'running',
+  sourceCommit: 'a'.repeat(40),
   dirtyWorkingTree: false,
-  scenarioDigest: "b".repeat(64),
+  scenarioDigest: 'b'.repeat(64),
   seed: 17,
-  provider: "openai",
-  model: "gpt-6-astra",
-  reasoningEffort: "low",
-  serviceTier: "default",
-  pricingVersion: "openai-2026-10-13-conservative",
+  provider: 'openai',
+  model: 'gpt-6-astra',
+  reasoningEffort: 'low',
+  serviceTier: 'default',
+  pricingVersion: 'openai-2026-10-13-conservative',
   contextTokenLimit: 16_000,
   maxOutputTokens: 4_096,
   maxCostMicrousd: 10_000_000,
   maxModelCalls: 200,
-  profile: "explicit-rollover-sqlite-v1",
-  startedAt: "2026-09-08T00:00:00.000Z",
+  profile: 'explicit-rollover-sqlite-v1',
+  startedAt: '2026-09-08T00:00:00.000Z',
   elapsedMillis: 1_000,
   phases: scenario.map((phase) => {
     const output = {
       ...phase.expected,
-      receipts: phase.receipt === null ? [] : [{ ...phase.receipt, recordId: "original" }],
-    };
+      receipts: phase.receipt === null ? [] : [{ ...phase.receipt, recordId: 'original' }],
+    }
 
     return {
       index: phase.index,
@@ -39,7 +39,7 @@ const completeReport = (): EvaluationReport => ({
       modelCalls: 5,
       output,
       checks: gradeStatus(phase, output),
-    };
+    }
   }),
   windows: Array.from({ length: 12 }, (_, i) => ({
     id: `window-${i}`,
@@ -50,10 +50,10 @@ const completeReport = (): EvaluationReport => ({
   restarts: RESTARTS.map((restart) => ({
     ...restart,
     runId: `run-${restart.phase}`,
-    notesRevisionBefore: "rev-1",
-    notesRevisionAfter: "rev-1",
+    notesRevisionBefore: 'rev-1',
+    notesRevisionAfter: 'rev-1',
     notesTextUnchanged: true,
-    mechanism: "service-reacquisition",
+    mechanism: 'service-reacquisition',
     processBefore: null,
     processAfter: null,
     killConfirmed: false,
@@ -67,59 +67,59 @@ const completeReport = (): EvaluationReport => ({
     maxInputTokens: 10_000,
     estimatedCostMicrousd: 2_000_000,
     reservedCostMicrousd: 0,
-    returnedModels: ["gpt-6-astra"],
+    returnedModels: ['gpt-6-astra'],
   },
   failure: null,
-});
+})
 
 const pressureReport = (): EvaluationReport => {
-  const base = completeReport();
+  const base = completeReport()
 
   return {
     ...base,
-    profile: "pressure-restart-sqlite-v1",
+    profile: 'pressure-restart-sqlite-v1',
     windows: base.windows.map((w, i) => ({ ...w, id: contextWindowId(`run-${i}`, 1) })),
     compactions: base.windows.map((_, i) => ({
       runId: `run-${i}`,
       turn: 1,
-      trigger: "pressure",
-      kind: "rollover",
+      trigger: 'pressure',
+      kind: 'rollover',
       estimatedTokens: 20_000,
       targetTokens: 16_000,
     })),
     restarts: base.restarts.map((r) => ({
       ...r,
-      mechanism: "SIGKILL",
+      mechanism: 'SIGKILL',
       killConfirmed: true,
       processBefore: 10,
       processAfter: 20,
     })),
-  };
-};
+  }
+}
 
-it.each(["same-process", "requested"] as const)(
-  "rejects false pressure/restart coverage: %s",
+it.each(['same-process', 'requested'] as const)(
+  'rejects false pressure/restart coverage: %s',
   (failure) => {
-    const base = pressureReport();
+    const base = pressureReport()
 
     const report: EvaluationReport = {
       ...base,
       compactions: base.compactions.map((c) => ({
         ...c,
-        trigger: failure === "requested" ? "requested" : c.trigger,
+        trigger: failure === 'requested' ? 'requested' : c.trigger,
       })),
       restarts: base.restarts.map((r) => ({
         ...r,
-        processAfter: failure === "same-process" ? r.processBefore : r.processAfter,
+        processAfter: failure === 'same-process' ? r.processBefore : r.processAfter,
       })),
-    };
+    }
 
     const failures = gateChecks(report)
       .filter((c) => !c.passed)
-      .map((c) => c.name);
+      .map((c) => c.name)
 
     expect(failures).toEqual([
-      failure === "same-process" ? "actual-process-kills" : "pressure-caused-committed-windows",
-    ]);
+      failure === 'same-process' ? 'actual-process-kills' : 'pressure-caused-committed-windows',
+    ])
   },
-);
+)

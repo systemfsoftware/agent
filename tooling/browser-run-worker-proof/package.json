@@ -1,18 +1,18 @@
 {
-  "name": "@yielded/agent-example-browser-run-worker-proof",
+  "name": "@systemfsoftware/agent-example-browser-run-worker-proof",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "effect-tsgo tsrs --noEmit -p tsconfig.json",
-    "prove:live": "vp test run --config vite.live.config.ts"
+    "prove:live": "vitest run --config vite.live.config.ts",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "@effect/ai-openai": "catalog:",
     "@effect/platform-browser": "catalog:",
     "@effect/platform-node": "catalog:",
-    "@yielded/agent": "workspace:*",
-    "@yielded/agent-platform-cloudflare": "workspace:*",
+    "@systemfsoftware/agent": "workspace:*",
+    "@systemfsoftware/agent-platform-cloudflare": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
@@ -24,7 +24,6 @@
     "miniflare": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
   }

@@ -1,11 +1,11 @@
 {
-  "name": "@yielded/agent-pr-review",
-  "version": "0.1.0-beta.193",
+  "name": "@systemfsoftware/agent-pr-review",
+  "version": "0.1.15",
   "description": "A provider-neutral, source-backed pull-request reviewer.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yielded-dev/agent.git",
+    "url": "git+https://github.com/systemfsoftware/agent.git",
     "directory": "packages/pr-review"
   },
   "files": [
@@ -21,22 +21,38 @@
     "./review-repository": "./src/ReviewRepository.ts"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./review": {
+        "types": "./dist/Review.d.mts",
+        "default": "./dist/Review.mjs"
+      },
+      "./review-repository": {
+        "types": "./dist/ReviewRepository.d.mts",
+        "default": "./dist/ReviewRepository.mjs"
+      }
+    },
+    "provenance": true
   },
   "scripts": {
-    "build": "vp pack",
-    "check": "effect-tsgo tsrs --noEmit -p tsconfig.json",
-    "test": "vp test --passWithNoTests"
+    "build": "tsdown",
+    "typecheck": "tsc -b",
+    "test": "vitest run --passWithNoTests",
+    "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
   },
   "dependencies": {
-    "@yielded/agent": "workspace:*"
+    "@systemfsoftware/agent": "workspace:*"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
     "@effect/vitest": "catalog:",
     "effect": "catalog:",
+    "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plus": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

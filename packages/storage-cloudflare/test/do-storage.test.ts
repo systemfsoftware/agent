@@ -1,125 +1,107 @@
-import * as BrowserCrypto from "@effect/platform-browser/BrowserCrypto";
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
+import * as BrowserCrypto from '@effect/platform-browser/BrowserCrypto'
+import * as SqliteClient from '@effect/sql-sqlite-do/SqliteClient'
 import {
   DoStorageCompatibilityError,
   DoStorageFailpointError,
   DoValueBoundExceeded,
-} from "@yielded/agent-storage-cloudflare/do-storage-error";
-import { DoStorageFailpoint } from "@yielded/agent-storage-cloudflare/do-storage-failpoint";
-import { CurrentDoStorageVersion } from "@yielded/agent-storage-cloudflare/do-storage-version";
+} from '@systemfsoftware/agent-storage-cloudflare/do-storage-error'
+import { DoStorageFailpoint } from '@systemfsoftware/agent-storage-cloudflare/do-storage-failpoint'
+import { CurrentDoStorageVersion } from '@systemfsoftware/agent-storage-cloudflare/do-storage-version'
 import {
-  threadStoreLayer,
   invalidate,
   layer,
   storageConfigLayer,
-} from "@yielded/agent-storage-cloudflare/do-thread-store";
-import {
-  SqlStorageProgress,
-  SqlStorageProgressError,
-} from "@yielded/agent-storage-sql/sql-storage-progress";
-import { digestJson } from "@yielded/agent/digest";
-import { lifecyclePublicationLayer } from "@yielded/agent/lifecycle-publication";
+  threadStoreLayer,
+} from '@systemfsoftware/agent-storage-cloudflare/do-thread-store'
+import { SqlStorageProgress, SqlStorageProgressError } from '@systemfsoftware/agent-storage-sql/sql-storage-progress'
+import { digestJson } from '@systemfsoftware/agent/digest'
+import { lifecyclePublicationLayer } from '@systemfsoftware/agent/lifecycle-publication'
 import {
   CanonicalBatch,
   CanonicalRecord,
-  RunStartedRecord,
-  RunContextRecorded,
   ModelResponseRecorded,
+  RunContextRecorded,
+  RunStartedRecord,
   ToolCallSettled,
   ToolOperation,
   UserInputRecorded,
-} from "@yielded/agent/records";
+} from '@systemfsoftware/agent/records'
+import { CurrentRunWriter, makeProgressWriter, readContinuation } from '@systemfsoftware/agent/run-continuation'
+import { runIdForSubmission } from '@systemfsoftware/agent/run-journal'
+import { makeRunWriter } from '@systemfsoftware/agent/run-storage'
+import { readTestThread, threadStoreConformanceCases } from '@systemfsoftware/agent/testing/thread-store-conformance'
 import {
-  CurrentRunWriter,
-  makeProgressWriter,
-  readContinuation,
-} from "@yielded/agent/run-continuation";
-import { runIdForSubmission } from "@yielded/agent/run-journal";
-import { makeRunWriter } from "@yielded/agent/run-storage";
-import {
-  readTestThread,
-  threadStoreConformanceCases,
-} from "@yielded/agent/testing/thread-store-conformance";
-import {
+  AppendRequest,
   ThreadExportRequest,
   ThreadMaterialization,
   ThreadObservation,
   ThreadRead,
-  ThreadTailRequest,
   ThreadStore,
   ThreadStoreError,
-  AppendRequest,
-} from "@yielded/agent/thread-store";
-import * as Prompt from "effect/ai/Prompt";
-import * as Cause from "effect/Cause";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as SqlClientService from "effect/sql/SqlClient";
-import * as Stream from "effect/Stream";
-import * as Tracer from "effect/Tracer";
-import { describe, expect, it } from "vite-plus/test";
+  ThreadTailRequest,
+} from '@systemfsoftware/agent/thread-store'
+import * as Prompt from 'effect/ai/Prompt'
+import * as Cause from 'effect/Cause'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import * as SqlClientService from 'effect/sql/SqlClient'
+import * as Stream from 'effect/Stream'
+import * as Tracer from 'effect/Tracer'
+import { describe, expect, it } from 'vitest'
 
-import { evictionFailpointHandler } from "../src/DoStorageFailpointTesting.ts";
-import {
-  thread,
-  id,
-  at,
-  sequence,
-  TEST_DEPLOYMENT,
-  TEST_PRODUCER,
-  withThreadStorage,
-} from "./harness.ts";
+import { evictionFailpointHandler } from '../src/DoStorageFailpointTesting'
+import { at, id, sequence, TEST_DEPLOYMENT, TEST_PRODUCER, thread, withThreadStorage } from './harness'
 
-const isThreadStoreError = Schema.is(ThreadStoreError);
-const isDoStorageCompatibilityError = Schema.is(DoStorageCompatibilityError);
+const isThreadStoreError = Schema.is(ThreadStoreError)
+const isDoStorageCompatibilityError = Schema.is(DoStorageCompatibilityError)
 
-const isDoValueBoundExceeded = Schema.is(DoValueBoundExceeded);
+const isDoValueBoundExceeded = Schema.is(DoValueBoundExceeded)
 
 // Requested native replacement for the removed checkpoint matrices: DO caches and
 // lazy lifecycle start-prefix retention have distinct rollback/retirement windows.
-it("reopens atomic start progress and pending lifecycle intent after rollback and Object retirement", async () => {
-  const name = `start-prefix-retirement-${crypto.randomUUID()}`;
-  const threadId = thread(name);
-  const submissionId = id(SubmissionId, "submission-start-prefix-retirement");
-  const runId = runIdForSubmission(submissionId);
+it('reopens atomic start progress and pending lifecycle intent after rollback and Object retirement', async () => {
+  const name = `start-prefix-retirement-${crypto.randomUUID()}`
+  const threadId = thread(name)
+  const submissionId = id(SubmissionId, 'submission-start-prefix-retirement')
+  const runId = runIdForSubmission(submissionId)
 
   const accepted = CanonicalRecord.make({
-    ...inputRecord("start-prefix-input", "Kyoto"),
-    payload: UserInputRecorded.make({ submissionId, runId, kind: "user", input: "Kyoto" }),
-  });
+    ...inputRecord('start-prefix-input', 'Kyoto'),
+    payload: UserInputRecorded.make({ submissionId, runId, kind: 'user', input: 'Kyoto' }),
+  })
 
   const start = CanonicalRecord.make({
     ...accepted,
-    recordId: id(CanonicalRecord.fields.recordId, "start-prefix-run"),
+    recordId: id(CanonicalRecord.fields.recordId, 'start-prefix-run'),
     payload: RunStartedRecord.make({
       runId,
       policyAccountingVersion: 1,
       maxDurationMillis: 30_000,
     }),
-  });
+  })
 
-  const lifecycleLayer = lifecyclePublicationLayer.pipe(Layer.provideMerge(BrowserCrypto.layer));
-  let prepared: AppendRequest | undefined;
-  let reachedCanonicalCut = false;
+  const lifecycleLayer = lifecyclePublicationLayer.pipe(Layer.provideMerge(BrowserCrypto.layer))
+  let prepared: AppendRequest | undefined
+  let reachedCanonicalCut = false
 
   await withThreadStorage(name, (storage) =>
-    Effect.gen(function* () {
-      const store = yield* ThreadStore;
+    Effect.gen(function*() {
+      const store = yield* ThreadStore
 
-      yield* store.materialize(ThreadMaterialization.make({ threadId }));
-      expect((yield* store.inspectTail(ThreadTailRequest.make({ threadId }))).tailSequence).toBe(0);
-      expect(yield* store.lifecyclePublications!.pending(0, 1)).toEqual([]);
-      const writer = yield* makeRunWriter(threadId);
-      const progress = yield* makeProgressWriter(threadId, TEST_DEPLOYMENT);
+      yield* store.materialize(ThreadMaterialization.make({ threadId }))
+      expect((yield* store.inspectTail(ThreadTailRequest.make({ threadId }))).tailSequence).toBe(0)
+      expect(yield* store.lifecyclePublications!.pending(0, 1)).toEqual([])
+      const writer = yield* makeRunWriter(threadId)
+      const progress = yield* makeProgressWriter(threadId, TEST_DEPLOYMENT)
 
-      const failed = yield* progress.commit(batch("start-prefix-batch", [accepted, start])).pipe(
+      const failed = yield* progress.commit(batch('start-prefix-batch', [accepted, start])).pipe(
         Effect.provideService(CurrentRunWriter, {
           ...writer,
-          append: Effect.fnUntraced(function* (compiled, executions) {
-            const tail = yield* writer.tail;
+          append: Effect.fnUntraced(function*(compiled, executions) {
+            const tail = yield* writer.tail
 
             prepared = AppendRequest.make({
               threadId,
@@ -127,190 +109,190 @@ it("reopens atomic start progress and pending lifecycle intent after rollback an
 
               batch: compiled,
               ...(executions === undefined ? {} : { executions }),
-            });
+            })
 
-            return yield* writer.append(compiled, executions);
+            return yield* writer.append(compiled, executions)
           }),
         }),
         Effect.exit,
-      );
+      )
 
-      expect(Exit.isFailure(failed)).toBe(true);
-      if (!reachedCanonicalCut && Exit.isFailure(failed)) return yield* failed;
-      expect(reachedCanonicalCut).toBe(true);
+      expect(Exit.isFailure(failed)).toBe(true)
+      if (!reachedCanonicalCut && Exit.isFailure(failed)) return yield* failed
+      expect(reachedCanonicalCut).toBe(true)
 
-      const assertRolledBack = Effect.gen(function* () {
+      const assertRolledBack = Effect.gen(function*() {
         expect((yield* store.inspectTail(ThreadTailRequest.make({ threadId }))).tailSequence).toBe(
           0,
-        );
-        expect((yield* store.export(ThreadExportRequest.make({ threadId }))).records).toEqual([]);
-        expect(Option.isNone(yield* readContinuation(threadId, runId, sequence(0)))).toBe(true);
-        expect(yield* store.lifecyclePublications!.pending(0, 1)).toEqual([]);
+        )
+        expect((yield* store.export(ThreadExportRequest.make({ threadId }))).records).toEqual([])
+        expect(Option.isNone(yield* readContinuation(threadId, runId, sequence(0)))).toBe(true)
+        expect(yield* store.lifecyclePublications!.pending(0, 1)).toEqual([])
         expect([
           ...storage.sql.exec(
-            "SELECT through_sequence FROM effect_agent_lifecycle_cursors WHERE thread_id = ?",
+            'SELECT through_sequence FROM effect_agent_lifecycle_cursors WHERE thread_id = ?',
             threadId,
           ),
-        ]).toEqual([{ through_sequence: 0 }]);
-      });
+        ]).toEqual([{ through_sequence: 0 }])
+      })
 
-      yield* assertRolledBack;
-      yield* invalidate(storage);
-      yield* assertRolledBack;
+      yield* assertRolledBack
+      yield* invalidate(storage)
+      yield* assertRolledBack
     }).pipe(
       Effect.provide(layer({ storage }).pipe(Layer.provideMerge(lifecycleLayer))),
       Effect.provideService(SqlStorageProgress, {
         committed: (kind) =>
-          kind === "canonical"
+          kind === 'canonical'
             ? Effect.sync(() => {
-                reachedCanonicalCut = true;
-              }).pipe(
-                Effect.andThen(
-                  Effect.fail(
-                    SqlStorageProgressError.make({
-                      operation: "native start cut",
-                      message: "rollback after lifecycle prefix",
-                    }),
-                  ),
+              reachedCanonicalCut = true
+            }).pipe(
+              Effect.andThen(
+                Effect.fail(
+                  SqlStorageProgressError.make({
+                    operation: 'native start cut',
+                    message: 'rollback after lifecycle prefix',
+                  }),
                 ),
-              )
+              ),
+            )
             : Effect.void,
       }),
-    ),
-  );
-  if (prepared === undefined) throw new Error("Production progress writer did not prepare start");
+    ))
+  if (prepared === undefined) throw new Error('Production progress writer did not prepare start')
 
-  const appendRequest = prepared;
+  const appendRequest = prepared
 
-  const retired = await withThreadStorage(name, (storage, state) =>
-    Effect.flatMap(ThreadStore, (store) => store.append(appendRequest)).pipe(
-      Effect.provide(
-        layer({
-          storage,
-          failpoint: evictionFailpointHandler({
-            isArmed: (location) => Effect.succeed(location === "append:after"),
-            evict: () => state.abort("retire after canonical start commit before acknowledgement"),
-          }),
-        }).pipe(Layer.provide(lifecycleLayer)),
+  const retired = await withThreadStorage(
+    name,
+    (storage, state) =>
+      Effect.flatMap(ThreadStore, (store) => store.append(appendRequest)).pipe(
+        Effect.provide(
+          layer({
+            storage,
+            failpoint: evictionFailpointHandler({
+              isArmed: (location) => Effect.succeed(location === 'append:after'),
+              evict: () => state.abort('retire after canonical start commit before acknowledgement'),
+            }),
+          }).pipe(Layer.provide(lifecycleLayer)),
+        ),
       ),
-    ),
   ).then(
     () => false,
     () => true,
-  );
+  )
 
-  expect(retired).toBe(true);
+  expect(retired).toBe(true)
 
   await withThreadStorage(name, (storage) =>
-    Effect.gen(function* () {
-      const store = yield* ThreadStore;
-      const tail = yield* store.inspectTail(ThreadTailRequest.make({ threadId }));
+    Effect.gen(function*() {
+      const store = yield* ThreadStore
+      const tail = yield* store.inspectTail(ThreadTailRequest.make({ threadId }))
 
-      expect(tail.tailSequence).toBe(1);
-      const continuation = yield* readContinuation(threadId, runId, tail.tailSequence);
+      expect(tail.tailSequence).toBe(1)
+      const continuation = yield* readContinuation(threadId, runId, tail.tailSequence)
 
       expect(Option.getOrUndefined(continuation)?.continuation).toMatchObject({
         revision: 1,
         recordCount: 2,
         lastFact: { recordId: start.recordId },
-      });
-      const pending = yield* store.lifecyclePublications!.pending(1, 1, { retainedOnly: true });
+      })
+      const pending = yield* store.lifecyclePublications!.pending(1, 1, { retainedOnly: true })
 
       expect(pending.flat().map(({ id }) => id)).toEqual([
-        JSON.stringify([threadId, "record", accepted.recordId]),
-        JSON.stringify([threadId, "record", start.recordId]),
-      ]);
+        JSON.stringify([threadId, 'record', accepted.recordId]),
+        JSON.stringify([threadId, 'record', start.recordId]),
+      ])
       expect([
         ...storage.sql.exec(
-          "SELECT through_sequence FROM effect_agent_lifecycle_cursors WHERE thread_id = ?",
+          'SELECT through_sequence FROM effect_agent_lifecycle_cursors WHERE thread_id = ?',
           threadId,
         ),
-      ]).toEqual([{ through_sequence: 1 }]);
-      expect((yield* store.append(appendRequest)).replayed).toBe(true);
+      ]).toEqual([{ through_sequence: 1 }])
+      expect((yield* store.append(appendRequest)).replayed).toBe(true)
       expect(yield* store.lifecyclePublications!.pending(1, 1, { retainedOnly: true })).toEqual(
         pending,
-      );
-      yield* store.lifecyclePublications!.acknowledge(pending[0]!);
-      expect(yield* store.lifecyclePublications!.pending(1, 1)).toEqual([]);
-      expect((yield* store.append(appendRequest)).replayed).toBe(true);
-      expect(yield* store.lifecyclePublications!.pending(1, 1)).toEqual([]);
-    }).pipe(Effect.provide(layer({ storage }).pipe(Layer.provide(lifecycleLayer)))),
-  );
-});
+      )
+      yield* store.lifecyclePublications!.acknowledge(pending[0]!)
+      expect(yield* store.lifecyclePublications!.pending(1, 1)).toEqual([])
+      expect((yield* store.append(appendRequest)).replayed).toBe(true)
+      expect(yield* store.lifecyclePublications!.pending(1, 1)).toEqual([])
+    }).pipe(Effect.provide(layer({ storage }).pipe(Layer.provide(lifecycleLayer)))))
+})
 
 const inputRecord = (recordId: string, input: string): CanonicalRecord =>
   CanonicalRecord.make({
     recordId: id(
-      Schema.NonEmptyString.pipe(Schema.brand("@effect-agent/thread/RecordId")),
+      Schema.NonEmptyString.pipe(Schema.brand('@effect-agent/thread/RecordId')),
       recordId,
     ),
-    family: "thread",
+    family: 'thread',
     schemaVersion: 1,
     createdAt: at(1),
     deploymentId: TEST_DEPLOYMENT,
     payload: UserInputRecorded.make({
-      submissionId: id(SubmissionId, "submission-do-store"),
-      kind: "user",
+      submissionId: id(SubmissionId, 'submission-do-store'),
+      kind: 'user',
       input,
     }),
-  });
+  })
 
 const batch = (
   batchId: string,
   records: readonly [CanonicalRecord, ...Array<CanonicalRecord>],
 ): CanonicalBatch =>
   CanonicalBatch.make({
-    batchId: id(Schema.NonEmptyString.pipe(Schema.brand("@effect-agent/thread/BatchId")), batchId),
+    batchId: id(Schema.NonEmptyString.pipe(Schema.brand('@effect-agent/thread/BatchId')), batchId),
     producerId: TEST_PRODUCER,
     records,
-  });
+  })
 
 // Regression: e70e2f9ec validates an empty-index entry before testing applicability.
 // A replacement keeps its smaller original declaration identity in the ordinary fold.
-it("settles a large replacement declaration with an existing operation origin", async () => {
-  const name = `replacement-work-bound-${crypto.randomUUID()}`;
-  const threadId = thread(name);
-  const submissionId = id(SubmissionId, "replacement-work-bound");
-  const runId = runIdForSubmission(submissionId);
-  const toolCallId = id(ToolOperation.fields.toolCallId, "lookup");
-  const replacementId = "\u0001".repeat(768);
+it('settles a large replacement declaration with an existing operation origin', async () => {
+  const name = `replacement-work-bound-${crypto.randomUUID()}`
+  const threadId = thread(name)
+  const submissionId = id(SubmissionId, 'replacement-work-bound')
+  const runId = runIdForSubmission(submissionId)
+  const toolCallId = id(ToolOperation.fields.toolCallId, 'lookup')
+  const replacementId = '\u0001'.repeat(768)
 
   await withThreadStorage(name, (storage) =>
-    Effect.gen(function* () {
-      const store = yield* ThreadStore;
+    Effect.gen(function*() {
+      const store = yield* ThreadStore
 
-      yield* store.materialize(ThreadMaterialization.make({ threadId }));
-      const writer = yield* makeRunWriter(threadId);
-      const progress = yield* makeProgressWriter(threadId, TEST_DEPLOYMENT);
+      yield* store.materialize(ThreadMaterialization.make({ threadId }))
+      const writer = yield* makeRunWriter(threadId)
+      const progress = yield* makeProgressWriter(threadId, TEST_DEPLOYMENT)
 
-      const record = (recordId: string, payload: CanonicalRecord["payload"]) =>
+      const record = (recordId: string, payload: CanonicalRecord['payload']) =>
         CanonicalRecord.make({
-          ...inputRecord(recordId, "lookup"),
+          ...inputRecord(recordId, 'lookup'),
           payload,
-        });
+        })
 
       const messages = yield* Schema.encodeEffect(Schema.toCodecJson(Prompt.Prompt))(
         Prompt.make([
-          Prompt.makeMessage("assistant", {
+          Prompt.makeMessage('assistant', {
             content: [
-              Prompt.makePart("tool-call", {
+              Prompt.makePart('tool-call', {
                 id: toolCallId,
-                name: "lookup",
+                name: 'lookup',
                 params: {},
                 providerExecuted: false,
               }),
             ],
           }),
         ]),
-      ).pipe(Effect.flatMap(Schema.decodeEffect(ModelResponseRecorded.fields.messages)));
+      ).pipe(Effect.flatMap(Schema.decodeEffect(ModelResponseRecorded.fields.messages)))
 
       const input = yield* Schema.encodeEffect(Schema.toCodecJson(Prompt.Prompt))(
         Prompt.make([
-          Prompt.makeMessage("user", { content: [Prompt.makePart("text", { text: "lookup" })] }),
+          Prompt.makeMessage('user', { content: [Prompt.makePart('text', { text: 'lookup' })] }),
         ]),
-      );
+      )
 
-      const empty = yield* Schema.encodeEffect(Schema.toCodecJson(Prompt.Prompt))(Prompt.empty);
+      const empty = yield* Schema.encodeEffect(Schema.toCodecJson(Prompt.Prompt))(Prompt.empty)
 
       const response = (recordId: string, turn: number) =>
         record(
@@ -325,24 +307,24 @@ it("settles a large replacement declaration with an existing operation origin", 
             toolOperations: [
               ToolOperation.make({
                 toolCallId,
-                toolName: "lookup",
-                executionClass: "readonly",
-                executionKind: "ordinary",
-                replay: id(ToolOperation.fields.replay, "a".repeat(64)),
+                toolName: 'lookup',
+                executionClass: 'readonly',
+                executionKind: 'ordinary',
+                replay: id(ToolOperation.fields.replay, 'a'.repeat(64)),
               }),
             ],
           }),
-        );
+        )
 
       yield* progress
         .commit(
-          batch("replacement-start", [
+          batch('replacement-start', [
             record(
-              "replacement-input",
-              UserInputRecorded.make({ submissionId, runId, kind: "user", input: "lookup" }),
+              'replacement-input',
+              UserInputRecorded.make({ submissionId, runId, kind: 'user', input: 'lookup' }),
             ),
             record(
-              "replacement-start",
+              'replacement-start',
               RunStartedRecord.make({
                 runId,
                 policyAccountingVersion: 1,
@@ -350,7 +332,7 @@ it("settles a large replacement declaration with an existing operation origin", 
               }),
             ),
             record(
-              "replacement-context",
+              'replacement-context',
               RunContextRecorded.make({
                 version: 1,
                 runId,
@@ -364,97 +346,98 @@ it("settles a large replacement declaration with an existing operation origin", 
             ),
           ]),
         )
-        .pipe(Effect.provideService(CurrentRunWriter, writer));
+        .pipe(Effect.provideService(CurrentRunWriter, writer))
       yield* progress
-        .commit(batch("original-declaration", [response("original", 1)]))
-        .pipe(Effect.provideService(CurrentRunWriter, writer));
+        .commit(batch('original-declaration', [response('original', 1)]))
+        .pipe(Effect.provideService(CurrentRunWriter, writer))
       expect((yield* store.work!.page({ threadId, limit: 10 })).entries).toMatchObject([
-        { originRecordId: "original" },
-      ]);
+        { originRecordId: 'original' },
+      ])
 
       yield* progress
         .commit(
-          batch("replacement-and-settlement", [
+          batch('replacement-and-settlement', [
             response(replacementId, 2),
             record(
-              "settlement",
+              'settlement',
               ToolCallSettled.make({
                 runId,
                 toolCallId,
-                toolName: "lookup",
-                result: "found",
+                toolName: 'lookup',
+                result: 'found',
                 isFailure: false,
               }),
             ),
           ]),
         )
-        .pipe(Effect.provideService(CurrentRunWriter, writer));
+        .pipe(Effect.provideService(CurrentRunWriter, writer))
 
-      expect((yield* store.work!.page({ threadId, limit: 10 })).entries).toEqual([]);
+      expect((yield* store.work!.page({ threadId, limit: 10 })).entries).toEqual([])
 
       const records = yield* store
         .read(ThreadRead.make({ threadId, limit: 10 }))
-        .pipe(Stream.runCollect);
+        .pipe(Stream.runCollect)
 
       expect(records.map(({ record }) => record.recordId)).toEqual([
-        "replacement-input",
-        "original",
+        'replacement-input',
+        'original',
         replacementId,
-        "settlement",
-      ]);
+        'settlement',
+      ])
       expect(
         Option.getOrThrow(yield* store.readExecution({ threadId, runId })).progress.accounting
           .committedTurns,
-      ).toBe(2);
-    }).pipe(Effect.provide(layer({ storage }).pipe(Layer.provideMerge(BrowserCrypto.layer)))),
-  );
-});
+      ).toBe(2)
+    }).pipe(Effect.provide(layer({ storage }).pipe(Layer.provideMerge(BrowserCrypto.layer)))))
+})
 
-describe("DoThreadStore", () => {
+describe('DoThreadStore', () => {
   // Layout 22 replaces active progress in the same transaction as its facts;
   // the Node run-continuation.test.ts compaction rows cannot prove DO reopen.
   // The retirement case above separately covers actual Object/cache destruction.
-  for (const [location, mode] of [
-    ["append:before", "failure"],
-    ["append:after", "interrupt"],
-  ] as const) {
+  for (
+    const [location, mode] of [
+      ['append:before', 'failure'],
+      ['append:after', 'interrupt'],
+    ] as const
+  ) {
     it(`reopens safely after ${mode} at ${location}`, async () => {
-      const name = `crash-reopen-${mode}-${crypto.randomUUID()}`;
-      const threadId = thread(name);
-      const submissionId = id(SubmissionId, "crash-reopen-submission");
-      const runId = runIdForSubmission(submissionId);
+      const name = `crash-reopen-${mode}-${crypto.randomUUID()}`
+      const threadId = thread(name)
+      const submissionId = id(SubmissionId, 'crash-reopen-submission')
+      const runId = runIdForSubmission(submissionId)
 
       const input = CanonicalRecord.make({
-        ...inputRecord("crash-reopen-input", "Kyoto"),
-        payload: UserInputRecorded.make({ submissionId, runId, kind: "user", input: "Kyoto" }),
-      });
+        ...inputRecord('crash-reopen-input', 'Kyoto'),
+        payload: UserInputRecorded.make({ submissionId, runId, kind: 'user', input: 'Kyoto' }),
+      })
 
       const start = CanonicalRecord.make({
         ...input,
-        recordId: id(CanonicalRecord.fields.recordId, "crash-reopen-start"),
+        recordId: id(CanonicalRecord.fields.recordId, 'crash-reopen-start'),
         payload: RunStartedRecord.make({
           runId,
           policyAccountingVersion: 1,
           maxDurationMillis: 30_000,
         }),
-      });
+      })
 
-      let prepared: AppendRequest | undefined;
-      let reached = false;
+      let prepared: AppendRequest | undefined
+      let reached = false
 
       const failed = await withThreadStorage(name, (storage) =>
-        Effect.gen(function* () {
-          const store = yield* ThreadStore;
+        Effect.gen(function*() {
+          const store = yield* ThreadStore
 
-          yield* store.materialize(ThreadMaterialization.make({ threadId }));
-          const writer = yield* makeRunWriter(threadId);
-          const progress = yield* makeProgressWriter(threadId, start.deploymentId);
+          yield* store.materialize(ThreadMaterialization.make({ threadId }))
+          const writer = yield* makeRunWriter(threadId)
+          const progress = yield* makeProgressWriter(threadId, start.deploymentId)
 
-          yield* progress.commit(batch("crash-reopen", [input, start])).pipe(
+          yield* progress.commit(batch('crash-reopen', [input, start])).pipe(
             Effect.provideService(CurrentRunWriter, {
               ...writer,
-              append: Effect.fnUntraced(function* (compiled, executions) {
-                const tail = yield* writer.tail;
+              append: Effect.fnUntraced(function*(compiled, executions) {
+                const tail = yield* writer.tail
 
                 prepared = AppendRequest.make({
                   threadId,
@@ -462,54 +445,53 @@ describe("DoThreadStore", () => {
 
                   batch: compiled,
                   ...(executions === undefined ? {} : { executions }),
-                });
+                })
 
-                return yield* writer.append(compiled, executions);
+                return yield* writer.append(compiled, executions)
               }),
             }),
-          );
+          )
         }).pipe(
           Effect.provide(
             layer({
               storage,
               failpoint: (point) => {
-                if (point !== location) return Effect.void;
-                reached = true;
+                if (point !== location) return Effect.void
+                reached = true
 
-                return mode === "failure"
+                return mode === 'failure'
                   ? Effect.fail(DoStorageFailpointError.make({ location }))
-                  : Effect.interrupt;
+                  : Effect.interrupt
               },
             }).pipe(Layer.provideMerge(BrowserCrypto.layer)),
           ),
           Effect.exit,
-        ),
-      );
+        ))
 
-      expect(reached).toBe(true);
-      expect(Exit.isFailure(failed)).toBe(true);
-      const compiled = prepared;
+      expect(reached).toBe(true)
+      expect(Exit.isFailure(failed)).toBe(true)
+      const compiled = prepared
 
-      if (compiled === undefined) throw new Error("Progress append was not prepared");
+      if (compiled === undefined) throw new Error('Progress append was not prepared')
       await withThreadStorage(name, (storage) =>
-        Effect.gen(function* () {
-          const store = yield* ThreadStore;
-          const before = yield* readTestThread(store, { threadId });
-          const committed = location === "append:after";
+        Effect.gen(function*() {
+          const store = yield* ThreadStore
+          const before = yield* readTestThread(store, { threadId })
+          const committed = location === 'append:after'
 
-          expect(before.records).toHaveLength(committed ? 1 : 0);
+          expect(before.records).toHaveLength(committed ? 1 : 0)
           expect(Option.isSome(yield* readContinuation(threadId, runId, before.tailSequence))).toBe(
             committed,
-          );
+          )
 
-          const request = compiled;
+          const request = compiled
 
-          expect((yield* store.append(request)).replayed).toBe(committed);
-          const after = yield* readTestThread(store, { threadId });
+          expect((yield* store.append(request)).replayed).toBe(committed)
+          const after = yield* readTestThread(store, { threadId })
 
           expect(after.records.map(({ record }) => record.payload._tag)).toEqual([
-            "UserInputRecorded",
-          ]);
+            'UserInputRecorded',
+          ])
           expect(
             Option.getOrUndefined(yield* readContinuation(threadId, runId, after.tailSequence))
               ?.continuation,
@@ -517,25 +499,24 @@ describe("DoThreadStore", () => {
             revision: 1,
             recordCount: 2,
             lastFact: { recordId: start.recordId },
-          });
-          const active = yield* store.readExecution({ threadId, runId });
+          })
+          const active = yield* store.readExecution({ threadId, runId })
 
-          expect((yield* store.append(request)).replayed).toBe(true);
-          expect(yield* store.readExecution({ threadId, runId })).toEqual(active);
-        }).pipe(Effect.provide(layer({ storage }).pipe(Layer.provideMerge(BrowserCrypto.layer)))),
-      );
-    });
+          expect((yield* store.append(request)).replayed).toBe(true)
+          expect(yield* store.readExecution({ threadId, runId })).toEqual(active)
+        }).pipe(Effect.provide(layer({ storage }).pipe(Layer.provideMerge(BrowserCrypto.layer)))))
+    })
   }
 
-  for (const decoder of ["CanonicalRecord"]) {
+  for (const decoder of ['CanonicalRecord']) {
     it(`retains content-free ${decoder} diagnostics through the ThreadStore boundary`, () =>
       withThreadStorage(`decode-diagnostic:${decoder}`, (storage) =>
-        Effect.gen(function* () {
-          const store = yield* ThreadStore;
-          const threadId = thread(`decode-diagnostic:${decoder}`);
-          const privateValue = "private-canonical-payload-do-not-log";
+        Effect.gen(function*() {
+          const store = yield* ThreadStore
+          const threadId = thread(`decode-diagnostic:${decoder}`)
+          const privateValue = 'private-canonical-payload-do-not-log'
 
-          yield* store.materialize(ThreadMaterialization.make({ threadId }));
+          yield* store.materialize(ThreadMaterialization.make({ threadId }))
           yield* store.append(
             AppendRequest.make({
               threadId,
@@ -545,95 +526,93 @@ describe("DoThreadStore", () => {
                 inputRecord(`diagnostic:${decoder}`, privateValue),
               ]),
             }),
-          );
+          )
           yield* Effect.sync(() => {
-            if (decoder === "CanonicalRecord")
+            if (decoder === 'CanonicalRecord') {
               storage.sql.exec(
-                "UPDATE effect_agent_canonical_records SET payload_json = ? WHERE thread_id = ?",
+                'UPDATE effect_agent_canonical_records SET payload_json = ? WHERE thread_id = ?',
                 `{"unexpected":"${privateValue}"}`,
                 threadId,
-              );
-            else
+              )
+            } else {
               storage.sql.exec(
                 "UPDATE effect_agent_canonical_records SET record_id = '' WHERE thread_id = ?",
                 threadId,
-              );
-          });
+              )
+            }
+          })
 
-          yield* invalidate(storage);
+          yield* invalidate(storage)
 
           const failure = yield* Stream.runCollect(
             store.read(ThreadRead.make({ threadId, limit: 10 })),
-          ).pipe(Effect.flip);
+          ).pipe(Effect.flip)
 
           expect(failure).toMatchObject({
-            _tag: "ThreadStoreError",
-            operation:
-              decoder === "CanonicalRecord" ? "decode canonical record" : "read canonical records",
-            diagnostic: { causeTag: "SchemaError", decoder },
-          });
+            _tag: 'ThreadStoreError',
+            operation: decoder === 'CanonicalRecord' ? 'decode canonical record' : 'read canonical records',
+            diagnostic: { causeTag: 'SchemaError', decoder },
+          })
           if (isThreadStoreError(failure)) {
             expect(failure.diagnostic?.operation).toBe(
-              decoder === "CanonicalRecord" ? "decode canonical record" : "decode storage rows",
-            );
-            if (decoder === "CanonicalRecord") expect(failure.diagnostic?.sequence).toBe(1);
-            const encoded = yield* Schema.encodeEffect(ThreadStoreError)(failure);
+              decoder === 'CanonicalRecord' ? 'decode canonical record' : 'decode storage rows',
+            )
+            if (decoder === 'CanonicalRecord') expect(failure.diagnostic?.sequence).toBe(1)
+            const encoded = yield* Schema.encodeEffect(ThreadStoreError)(failure)
 
-            expect(JSON.stringify(encoded)).not.toContain(privateValue);
+            expect(JSON.stringify(encoded)).not.toContain(privateValue)
             expect(yield* Schema.decodeEffect(ThreadStoreError)(encoded)).toMatchObject({
               diagnostic: failure.diagnostic,
-            });
+            })
           }
-        }).pipe(Effect.provide(layer({ storage }))),
-      ));
+        }).pipe(Effect.provide(layer({ storage })))))
   }
 
-  it("rejects canonical records beyond the captured export tail", () =>
-    withThreadStorage("bad-export-tail", (storage) =>
-      Effect.gen(function* () {
-        const store = yield* ThreadStore;
-        const threadId = thread("bad-export-tail");
+  it('rejects canonical records beyond the captured export tail', () =>
+    withThreadStorage('bad-export-tail', (storage) =>
+      Effect.gen(function*() {
+        const store = yield* ThreadStore
+        const threadId = thread('bad-export-tail')
 
-        yield* store.materialize(ThreadMaterialization.make({ threadId }));
+        yield* store.materialize(ThreadMaterialization.make({ threadId }))
         yield* store.append(
           AppendRequest.make({
             threadId,
             expectedTailSequence: sequence(0),
 
-            batch: batch("bad-export-tail", [inputRecord("bad-export-tail", "Kyoto")]),
+            batch: batch('bad-export-tail', [inputRecord('bad-export-tail', 'Kyoto')]),
           }),
-        );
+        )
         yield* Effect.sync(() =>
           storage.sql.exec(
-            "UPDATE effect_agent_threads SET tail_sequence=0, work_through_sequence=0 WHERE thread_id=?",
+            'UPDATE effect_agent_threads SET tail_sequence=0, work_through_sequence=0 WHERE thread_id=?',
             threadId,
-          ),
-        );
-        yield* invalidate(storage);
+          )
+        )
+        yield* invalidate(storage)
         expect(
           yield* store.export(ThreadExportRequest.make({ threadId })).pipe(Effect.flip),
         ).toMatchObject({
-          _tag: "ThreadStoreError",
-          message: expect.stringContaining("beyond the captured thread tail"),
-        });
-      }).pipe(Effect.provide(layer({ storage }))),
-    ));
+          _tag: 'ThreadStoreError',
+          message: expect.stringContaining('beyond the captured thread tail'),
+        })
+      }).pipe(Effect.provide(layer({ storage })))))
 
   // The SAME adapter-neutral contract suite the Node/SQLite and in-memory adapters run,
   // executed in-workerd against a real SQLite-backed Durable Object's storage. One Durable
   // Object per case: the 0.21.x pool shares storage across tests within a run.
-  describe("shared ThreadStore conformance", () => {
+  describe('shared ThreadStore conformance', () => {
     for (const conformanceCase of threadStoreConformanceCases) {
       it(`${conformanceCase.name}`, () => {
-        const spanNames: Array<string> = [];
+        const spanNames: Array<string> = []
 
         const tracer = Tracer.make({
           span(options) {
-            spanNames.push(options.name);
+            spanNames.push(options.name)
 
-            return new Tracer.NativeSpan(options);
+            return new Tracer.NativeSpan(options)
           },
-        });
+        })
 
         return withThreadStorage(`wp1-store:${conformanceCase.name}`, (storage) =>
           conformanceCase.run.pipe(
@@ -642,37 +621,38 @@ describe("DoThreadStore", () => {
             Effect.withTracerEnabled(true),
             Effect.tap(() =>
               Effect.sync(() => {
-                expect(spanNames).toContain("sqlite");
-                for (const helper of [
-                  "DoJournal.decodeRows",
-                  "DoJournal.decodeSingleRow",
-                  "DoThreadStore.makeOffset",
-                  "DoThreadStore.parseOffset",
-                  "DoThreadStore.encodeCanonicalRecord",
-                  "DoThreadStore.encodeCanonicalBatch",
-                  "DoThreadStore.decodeEnvelope",
-                  "DoThreadStore.hitFailpoint",
-                ]) {
-                  expect(spanNames).not.toContain(helper);
+                expect(spanNames).toContain('sqlite')
+                for (
+                  const helper of [
+                    'DoJournal.decodeRows',
+                    'DoJournal.decodeSingleRow',
+                    'DoThreadStore.makeOffset',
+                    'DoThreadStore.parseOffset',
+                    'DoThreadStore.encodeCanonicalRecord',
+                    'DoThreadStore.encodeCanonicalBatch',
+                    'DoThreadStore.decodeEnvelope',
+                    'DoThreadStore.hitFailpoint',
+                  ]
+                ) {
+                  expect(spanNames).not.toContain(helper)
                 }
-              }),
+              })
             ),
-          ),
-        );
-      });
+          ))
+      })
     }
-  });
+  })
 
-  it("streams large reads from their captured membership and resumes observation through later appends", () =>
-    withThreadStorage("wp1-store-large-read-snapshot", (storage) =>
-      Effect.gen(function* () {
-        const store = yield* ThreadStore;
-        const threadId = thread("thread-large-read-snapshot");
-        let tail = { lastSequence: sequence(0) };
+  it('streams large reads from their captured membership and resumes observation through later appends', () =>
+    withThreadStorage('wp1-store-large-read-snapshot', (storage) =>
+      Effect.gen(function*() {
+        const store = yield* ThreadStore
+        const threadId = thread('thread-large-read-snapshot')
+        let tail = { lastSequence: sequence(0) }
 
-        yield* store.materialize(ThreadMaterialization.make({ threadId }));
+        yield* store.materialize(ThreadMaterialization.make({ threadId }))
 
-        const appendInput = Effect.fn("DoThreadStoreTest.appendLargeInput")(function* (
+        const appendInput = Effect.fn('DoThreadStoreTest.appendLargeInput')(function*(
           name: string,
           input: string,
         ) {
@@ -682,82 +662,81 @@ describe("DoThreadStore", () => {
               batch: batch(`large-batch-${name}`, [inputRecord(`large-record-${name}`, input)]),
               expectedTailSequence: tail.lastSequence,
             }),
-          );
-        });
+          )
+        })
 
-        const input = "x".repeat(900_000);
+        const input = 'x'.repeat(900_000)
 
-        for (let index = 1; index <= 9; index++) yield* appendInput(String(index), input);
+        for (let index = 1; index <= 9; index++) yield* appendInput(String(index), input)
 
         // Exercise paged storage reads rather than the bounded append cache.
-        yield* invalidate(storage);
+        yield* invalidate(storage)
 
         const records = yield* store.read(ThreadRead.make({ threadId, limit: 1_024 })).pipe(
           Stream.mapEffect(
-            Effect.fn(function* (record) {
-              if (record.sequence === 1) yield* appendInput("during-read", "later");
+            Effect.fn(function*(record) {
+              if (record.sequence === 1) yield* appendInput('during-read', 'later')
 
-              return { sequence: record.sequence, offset: record.offset };
+              return { sequence: record.sequence, offset: record.offset }
             }),
           ),
           Stream.runCollect,
-        );
+        )
 
-        expect(records.map((record) => record.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        expect(records.map((record) => record.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
 
         const limited = yield* store
           .read(ThreadRead.make({ threadId, afterSequence: sequence(2), limit: 5 }))
           .pipe(
             Stream.map((record) => record.sequence),
             Stream.runCollect,
-          );
+          )
 
-        expect(limited).toEqual([3, 4, 5, 6, 7]);
+        expect(limited).toEqual([3, 4, 5, 6, 7])
 
         const observed = yield* store
           .observe(ThreadObservation.make({ threadId, afterOffset: records[3].offset }))
           .pipe(
             Stream.mapEffect(
-              Effect.fn(function* (record) {
-                if (record.sequence === 5) yield* appendInput("during-observe", "later again");
+              Effect.fn(function*(record) {
+                if (record.sequence === 5) yield* appendInput('during-observe', 'later again')
 
-                return record.sequence;
+                return record.sequence
               }),
             ),
             Stream.take(7),
             Stream.runCollect,
-          );
+          )
 
-        expect(observed).toEqual([5, 6, 7, 8, 9, 10, 11]);
+        expect(observed).toEqual([5, 6, 7, 8, 9, 10, 11])
 
-        yield* invalidate(storage);
+        yield* invalidate(storage)
 
         const changed = yield* store.read(ThreadRead.make({ threadId, limit: 9 })).pipe(
           Stream.tap((record) =>
             Effect.sync(() => {
               if (record.sequence === 1) {
                 storage.sql.exec(
-                  "UPDATE effect_agent_canonical_records SET payload_json = NULL WHERE thread_id = ? AND sequence = 9",
+                  'UPDATE effect_agent_canonical_records SET payload_json = NULL WHERE thread_id = ? AND sequence = 9',
                   threadId,
-                );
+                )
               }
-            }),
+            })
           ),
           Stream.runDrain,
           Effect.flip,
-        );
+        )
 
         expect(changed).toMatchObject({
-          _tag: "ThreadStoreError",
-          cause: { _tag: "DoStorageCorruptionError" },
-        });
-      }).pipe(Effect.provide(layer({ storage }))),
-    ));
+          _tag: 'ThreadStoreError',
+          cause: { _tag: 'DoStorageCorruptionError' },
+        })
+      }).pipe(Effect.provide(layer({ storage })))))
 
-  it("rejects an unsupported storage version without mutating its tables", () =>
-    withThreadStorage("wp1-store-unsupported-version", (storage) =>
-      Effect.gen(function* () {
-        const previousVersion = 17;
+  it('rejects an unsupported storage version without mutating its tables', () =>
+    withThreadStorage('wp1-store-unsupported-version', (storage) =>
+      Effect.gen(function*() {
+        const previousVersion = 17
 
         storage.sql.exec(`
           CREATE TABLE effect_agent_meta (
@@ -771,48 +750,47 @@ describe("DoThreadStore", () => {
           );
           INSERT INTO effect_agent_threads (thread_id)
           VALUES ('retained-thread');
-        `);
+        `)
 
         const opened = yield* ThreadStore.pipe(
           Effect.provide(layer({ storage, observationPollInterval: 1 })),
           Effect.exit,
-        );
+        )
 
-        expect(Exit.isFailure(opened)).toBe(true);
+        expect(Exit.isFailure(opened)).toBe(true)
         if (Exit.isFailure(opened)) {
-          const failure = Cause.findErrorOption(opened.cause);
+          const failure = Cause.findErrorOption(opened.cause)
 
-          expect(Option.isSome(failure)).toBe(true);
+          expect(Option.isSome(failure)).toBe(true)
           if (Option.isSome(failure)) {
-            expect(isDoStorageCompatibilityError(failure.value)).toBe(true);
+            expect(isDoStorageCompatibilityError(failure.value)).toBe(true)
             if (isDoStorageCompatibilityError(failure.value)) {
-              expect(failure.value.actualVersion).toBe(previousVersion);
-              expect(failure.value.supportedVersion).toBe(CurrentDoStorageVersion);
-              expect(failure.value.message).toContain("Keep the original store");
+              expect(failure.value.actualVersion).toBe(previousVersion)
+              expect(failure.value.supportedVersion).toBe(CurrentDoStorageVersion)
+              expect(failure.value.message).toContain('Keep the original store')
             }
           }
         }
 
         const rows = storage.sql
-          .exec<{ thread_id: string }>("SELECT thread_id FROM effect_agent_threads")
-          .toArray();
+          .exec<{ thread_id: string }>('SELECT thread_id FROM effect_agent_threads')
+          .toArray()
 
-        expect(rows).toEqual([{ thread_id: "retained-thread" }]);
-      }),
-    ));
+        expect(rows).toEqual([{ thread_id: 'retained-thread' }])
+      })))
 
-  it("refuses an over-bound canonical append typed before any write", () =>
-    withThreadStorage("wp1-store-value-bound", (storage) =>
-      Effect.gen(function* () {
-        const store = yield* ThreadStore;
-        const sql = yield* SqlClientService.SqlClient;
-        const threadId = "thread-value-bound";
+  it('refuses an over-bound canonical append typed before any write', () =>
+    withThreadStorage('wp1-store-value-bound', (storage) =>
+      Effect.gen(function*() {
+        const store = yield* ThreadStore
+        const sql = yield* SqlClientService.SqlClient
+        const threadId = 'thread-value-bound'
 
         yield* store.materialize(
           ThreadMaterialization.make({
             threadId: thread(threadId),
           }),
-        );
+        )
 
         // 2,048 bytes of record content against a 1,024-byte configured bound (the platform
         // analogue is ~1.9 MB under the 2 MB per-value limit; a small bound keeps the test
@@ -821,25 +799,25 @@ describe("DoThreadStore", () => {
           .append(
             AppendRequest.make({
               threadId: thread(threadId),
-              batch: batch("value-bound-batch", [
-                inputRecord("value-bound-record", "x".repeat(2_048)),
+              batch: batch('value-bound-batch', [
+                inputRecord('value-bound-record', 'x'.repeat(2_048)),
               ]),
               expectedTailSequence: sequence(0),
             }),
           )
-          .pipe(Effect.exit);
+          .pipe(Effect.exit)
 
-        expect(Exit.isFailure(exit)).toBe(true);
+        expect(Exit.isFailure(exit)).toBe(true)
         if (Exit.isFailure(exit)) {
-          const error = Cause.squash(exit.cause);
+          const error = Cause.squash(exit.cause)
 
-          expect(error).toBeInstanceOf(ThreadStoreError);
+          expect(error).toBeInstanceOf(ThreadStoreError)
           if (isThreadStoreError(error)) {
-            expect(error.cause).toBeInstanceOf(DoValueBoundExceeded);
+            expect(error.cause).toBeInstanceOf(DoValueBoundExceeded)
             if (isDoValueBoundExceeded(error.cause)) {
-              expect(error.cause.maxBytes).toBe(1_024);
-              expect(error.cause.actualBytes).toBeGreaterThan(1_024);
-              expect(error.cause.message).toContain("R2");
+              expect(error.cause.maxBytes).toBe(1_024)
+              expect(error.cause.actualBytes).toBeGreaterThan(1_024)
+              expect(error.cause.message).toContain('R2')
             }
           }
         }
@@ -847,15 +825,15 @@ describe("DoThreadStore", () => {
         // Nothing was written: the refusal happened BEFORE any durable mutation.
         const batchRows = yield* sql<Record<string, unknown>>`
           SELECT batch_id FROM effect_agent_canonical_batches
-        `;
+        `
 
-        expect(batchRows).toEqual([]);
+        expect(batchRows).toEqual([])
 
         const recordRows = yield* sql<Record<string, unknown>>`
           SELECT record_id FROM effect_agent_canonical_records
-        `;
+        `
 
-        expect(recordRows).toEqual([]);
+        expect(recordRows).toEqual([])
       }).pipe(
         Effect.provide(
           threadStoreLayer.pipe(
@@ -869,7 +847,6 @@ describe("DoThreadStore", () => {
             ),
           ),
         ),
-      ),
-    ));
-});
-import { SubmissionId } from "@yielded/agent/identifiers";
+      )))
+})
+import { SubmissionId } from '@systemfsoftware/agent/identifiers'

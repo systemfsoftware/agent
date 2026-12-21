@@ -1,35 +1,34 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schema } from 'effect'
 
-import { AccountId } from "../auth/account.ts";
-import { PlannerError, type PlannerSnapshot } from "../domain.ts";
+import { AccountId } from '../auth/account'
+import { PlannerError, type PlannerSnapshot } from '../domain'
 
 export const StorageOwner = Schema.String.check(
   Schema.isPattern(/^account-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/),
-);
+)
 
 export const plannerOwner = (subjectId: string) =>
   Schema.decodeEffect(AccountId)(subjectId).pipe(
     Effect.map((id) => `account-${id}`),
-    Effect.mapError(() => PlannerError.make({ code: "invalid", message: "Invalid account." })),
-  );
+    Effect.mapError(() => PlannerError.make({ code: 'invalid', message: 'Invalid account.' })),
+  )
 
 /** Internal object addresses must have a server-assigned owner; corrupt addresses fail closed. */
-export const ownerOfThread = (threadId: string): string =>
-  Schema.decodeSync(StorageOwner)(threadId.split("--", 1)[0]);
+export const ownerOfThread = (threadId: string): string => Schema.decodeSync(StorageOwner)(threadId.split('--', 1)[0])
 
 export const privateConversation = (owner: string, conversationId: string) =>
   Schema.decodeEffect(StorageOwner)(owner).pipe(
     Effect.flatMap((owner) =>
-      Schema.decodeEffect(Schema.String.check(Schema.makeFilter((id) => !id.includes("--"))))(
+      Schema.decodeEffect(Schema.String.check(Schema.makeFilter((id) => !id.includes('--'))))(
         conversationId,
-      ).pipe(Effect.map((id) => `${owner}--${id}`)),
+      ).pipe(Effect.map((id) => `${owner}--${id}`))
     ),
-    Effect.mapError(() => PlannerError.make({ code: "invalid", message: "Invalid conversation." })),
-  );
+    Effect.mapError(() => PlannerError.make({ code: 'invalid', message: 'Invalid conversation.' })),
+  )
 
 /** Namespace addresses stay server-owned; the browser sees only its original conversation IDs. */
 export const publicSnapshot = (owner: string, snapshot: PlannerSnapshot): PlannerSnapshot => {
-  const unqualify = (id: string) => id.slice(owner.length + 2);
+  const unqualify = (id: string) => id.slice(owner.length + 2)
 
   return {
     ...snapshot,
@@ -42,5 +41,5 @@ export const publicSnapshot = (owner: string, snapshot: PlannerSnapshot): Planne
       ...trip,
       conversationId: unqualify(trip.conversationId),
     })),
-  };
-};
+  }
+}

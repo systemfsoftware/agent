@@ -5,7 +5,7 @@ Streamdown, and the AI Elements composition patterns. Sandbox and Travel Planner
 consume the same components. It has no dependency on an agent runtime or transport.
 
 ```tsx
-import { Message, MessageResponse, Tool } from "@yielded/ui";
+import { Message, MessageResponse, Tool } from "@systemfsoftware/ui";
 
 <Message from="assistant">
   <MessageResponse streaming={pending}>{text}</MessageResponse>
@@ -22,7 +22,7 @@ Use Tailwind 4 in the application and include the package sources:
 
 ```css
 @import "tailwindcss";
-@source "../node_modules/@yielded/ui/src";
+@source "../node_modules/@systemfsoftware/ui/src";
 @source "../node_modules/streamdown/dist/*.js";
 
 @theme inline {

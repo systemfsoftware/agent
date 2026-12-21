@@ -1,60 +1,60 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { Schema } from "effect";
-import { build } from "esbuild";
-import { convertV4MiniflareOptions, Miniflare } from "miniflare";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { Schema } from 'effect'
+import { build } from 'esbuild'
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import { afterAll, beforeAll, expect, it } from 'vitest'
 
-import { type TripApp } from "../src/domain.ts";
+import { type TripApp } from '../src/domain'
 
 const app: TripApp = {
-  id: "a".repeat(32),
-  tripId: "lisbon",
+  id: 'a'.repeat(32),
+  tripId: 'lisbon',
   revision: 1,
-  url: "https://app.example",
-  repoName: "app-lisbon",
-  sourceCommit: "b".repeat(40),
+  url: 'https://app.example',
+  repoName: 'app-lisbon',
+  sourceCommit: 'b'.repeat(40),
   activeCommit: null,
-  pendingCommit: "b".repeat(40),
-  status: "building",
+  pendingCommit: 'b'.repeat(40),
+  status: 'building',
   error: null,
-  updatedAt: "2026-09-09T00:00:00Z",
+  updatedAt: '2026-09-09T00:00:00Z',
   versions: [],
-};
+}
 
-let directory: string;
-let script: string;
-let runtime: Miniflare;
+let directory: string
+let script: string
+let runtime: Miniflare
 
 const start = () =>
   new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
       script,
-      modulesRoot: "/",
-      compatibilityDate: "2026-07-01",
-      compatibilityFlags: ["nodejs_compat"],
-      durableObjects: { APPS: { className: "Apps", useSQLite: true } },
+      modulesRoot: '/',
+      compatibilityDate: '2026-07-01',
+      compatibilityFlags: ['nodejs_compat'],
+      durableObjects: { APPS: { className: 'Apps', useSQLite: true } },
       resourcePersistencePath: directory,
     }),
-  );
+  )
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), "trip-app-repository-"));
+  directory = await mkdtemp(join(tmpdir(), 'trip-app-repository-'))
 
   const bundle = await build({
     stdin: {
       resolveDir: import.meta.dirname,
-      loader: "ts",
+      loader: 'ts',
       contents: `
     import { DurableObject } from "cloudflare:workers";
     import { SqliteClient } from "@effect/sql-sqlite-do";
     import { Effect, Layer, Schema, Cause } from "effect";
     import { SqlClient } from "effect/sql/SqlClient";
-    import { AppRepository, AppRepositoryLive } from "../src/trip-app/repository.ts";
-    import { TripApp } from "../src/domain.ts";
+    import { AppRepository, AppRepositoryLive } from "../src/trip-app/repository";
+    import { TripApp } from "../src/domain";
     const Command = Schema.Struct({ kind: Schema.String, app: Schema.optionalKey(TripApp), expected: Schema.optionalKey(Schema.NullOr(Schema.Number)) });
     export class Apps extends DurableObject {
       async fetch(request) {
@@ -80,63 +80,63 @@ beforeAll(async () => {
     },
     bundle: true,
     write: false,
-    format: "esm",
-    target: "es2022",
-    platform: "browser",
-    conditions: ["workerd", "worker", "browser"],
-    external: ["cloudflare:*", "node:*"],
-    logLevel: "silent",
-  });
+    format: 'esm',
+    target: 'es2022',
+    platform: 'browser',
+    conditions: ['workerd', 'worker', 'browser'],
+    external: ['cloudflare:*', 'node:*'],
+    logLevel: 'silent',
+  })
 
-  const output = bundle.outputFiles[0];
+  const output = bundle.outputFiles[0]
 
-  if (!output) throw new Error("Missing fixture bundle");
-  script = output.text;
-  runtime = start();
-});
+  if (!output) throw new Error('Missing fixture bundle')
+  script = output.text
+  runtime = start()
+})
 afterAll(async () => {
-  await runtime?.dispose();
-  if (directory) await rm(directory, { recursive: true, force: true });
-});
+  await runtime?.dispose()
+  if (directory) await rm(directory, { recursive: true, force: true })
+})
 
 const Result = Schema.Union([
-  Schema.TaggedStruct("Success", { value: Schema.Unknown }),
-  Schema.TaggedStruct("Failure", { error: Schema.String }),
-]);
+  Schema.TaggedStruct('Success', { value: Schema.Unknown }),
+  Schema.TaggedStruct('Failure', { error: Schema.String }),
+])
 
 const call = async (owner: string, input: unknown) => {
   const response = await runtime.dispatchFetch(`http://fixture/${owner}`, {
-    method: "POST",
+    method: 'POST',
     body: JSON.stringify(input),
-  });
+  })
 
-  return Schema.decodeUnknownSync(Result)(await response.json());
-};
+  return Schema.decodeUnknownSync(Result)(await response.json())
+}
 
 const value = async (owner: string, input: unknown) => {
-  const result = await call(owner, input);
+  const result = await call(owner, input)
 
-  if (result._tag === "Failure") throw new Error(result.error);
+  if (result._tag === 'Failure') throw new Error(result.error)
 
-  return result.value;
-};
+  return result.value
+}
 
-it("keeps the latest revision across an old retry and object restart", async () => {
-  expect(await value("owner", { kind: "save", app, expected: null })).toEqual(app);
+it('keeps the latest revision across an old retry and object restart', async () => {
+  expect(await value('owner', { kind: 'save', app, expected: null })).toEqual(app)
 
   const ready: TripApp = {
     ...app,
     revision: 2,
-    status: "ready",
+    status: 'ready',
     activeCommit: app.sourceCommit,
     pendingCommit: null,
-  };
+  }
 
-  expect(await value("owner", { kind: "save", app: ready, expected: 1 })).toEqual(ready);
-  expect(await value("owner", { kind: "save", app, expected: null })).toEqual(app);
-  expect(await value("owner", { kind: "get" })).toEqual(ready);
-  await runtime.dispose();
-  runtime = start();
-  expect(await value("owner", { kind: "id" })).toEqual(ready);
-  expect(await value("owner", { kind: "rows" })).toHaveLength(2);
-}, 30_000);
+  expect(await value('owner', { kind: 'save', app: ready, expected: 1 })).toEqual(ready)
+  expect(await value('owner', { kind: 'save', app, expected: null })).toEqual(app)
+  expect(await value('owner', { kind: 'get' })).toEqual(ready)
+  await runtime.dispose()
+  runtime = start()
+  expect(await value('owner', { kind: 'id' })).toEqual(ready)
+  expect(await value('owner', { kind: 'rows' })).toHaveLength(2)
+}, 30_000)

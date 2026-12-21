@@ -1,47 +1,46 @@
-import { Effect, Layer, Redacted, Schema } from "effect";
-import { DurableObject } from "effect-cf";
-import { SqlClient } from "effect/sql/SqlClient";
+import { DurableObject } from '@systemfsoftware/effect-cf'
+import { Effect, Layer, Redacted, Schema } from 'effect'
+import { SqlClient } from 'effect/sql/SqlClient'
 
-import { PlannerError, TripSiteStore } from "../../src/domain.ts";
-import { makeTravelPlannerThread, plannerApplication } from "../../src/server/cloudflare.ts";
-import { credentialForOwner, credentialSourceLayer } from "../../src/server/credentials.ts";
-import { plannerOwner } from "../../src/server/tenancy.ts";
-import { FixtureBrowserLive } from "./browser.ts";
-import { ownerEmail, fixtureSubject } from "./identity.ts";
-import { FixtureModel } from "./models.ts";
-import fixtureWorker from "./worker.ts";
+import { PlannerError, TripSiteStore } from '../../src/domain'
+import { makeTravelPlannerThread, plannerApplication } from '../../src/server/cloudflare'
+import { credentialForOwner, credentialSourceLayer } from '../../src/server/credentials'
+import { plannerOwner } from '../../src/server/tenancy'
+import { FixtureBrowserLive } from './browser'
+import { fixtureSubject, ownerEmail } from './identity'
+import { FixtureModel } from './models'
+import fixtureWorker from './worker'
 
 const sites = Layer.succeed(TripSiteStore, {
-  publish: () =>
-    Effect.fail(PlannerError.make({ code: "publication", message: "Unused fixture publication." })),
+  publish: () => Effect.fail(PlannerError.make({ code: 'publication', message: 'Unused fixture publication.' })),
   load: () => Effect.succeed(null),
-});
+})
 
 /** The only raw-row access is in this isolated test bundle. */
 export class TravelPlannerThread extends makeTravelPlannerThread(
   sites,
-  plannerApplication(FixtureModel, "fixture-script-v1", "Test model", FixtureBrowserLive),
+  plannerApplication(FixtureModel, 'fixture-script-v1', 'Test model', FixtureBrowserLive),
 ) {
   fetch(request: Request): Promise<Response> {
     return this[DurableObject.RunSymbol](
-      Effect.gen(function* () {
-        const sql = yield* SqlClient;
+      Effect.gen(function*() {
+        const sql = yield* SqlClient
 
-        if (request.method === "PUT") {
-          const value = yield* Effect.promise(() => request.text());
+        if (request.method === 'PUT') {
+          const value = yield* Effect.promise(() => request.text())
 
           yield* sql`INSERT INTO travel_model_credentials (id, value) VALUES (1, ${value})
-          ON CONFLICT(id) DO UPDATE SET value = excluded.value`;
+          ON CONFLICT(id) DO UPDATE SET value = excluded.value`
         }
-        const rows = yield* sql`SELECT value FROM travel_model_credentials WHERE id = 1`;
+        const rows = yield* sql`SELECT value FROM travel_model_credentials WHERE id = 1`
 
         return Response.json(
           yield* Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ value: Schema.String })))(
             rows,
           ),
-        );
+        )
       }),
-    );
+    )
   }
 }
 
@@ -51,20 +50,21 @@ export default {
     env: Cloudflare.Env & { readonly PLANNER_TOKEN?: string },
     ctx: ExecutionContext,
   ) {
-    const url = new URL(request.url);
+    const url = new URL(request.url)
 
-    if (url.pathname === "/__test/credentials") {
+    if (url.pathname === '/__test/credentials') {
       if (
         !env.PLANNER_TOKEN ||
-        request.headers.get("authorization") !== `Bearer ${env.PLANNER_TOKEN}`
-      )
-        return new Response("Unauthorized", { status: 401 });
+        request.headers.get('authorization') !== `Bearer ${env.PLANNER_TOKEN}`
+      ) {
+        return new Response('Unauthorized', { status: 401 })
+      }
 
       const owner = await Effect.runPromise(
-        plannerOwner(fixtureSubject(request.headers.get("x-test-email") ?? ownerEmail)),
-      );
+        plannerOwner(fixtureSubject(request.headers.get('x-test-email') ?? ownerEmail)),
+      )
 
-      if (url.searchParams.has("resolve")) {
+      if (url.searchParams.has('resolve')) {
         const resolved = await Effect.runPromise(
           credentialForOwner(owner).pipe(
             Effect.provide(credentialSourceLayer(env)),
@@ -73,18 +73,18 @@ export default {
               onSuccess: (key) => ({ lastFour: Redacted.value(key).slice(-4) }),
             }),
           ),
-        );
+        )
 
-        return Response.json(resolved);
+        return Response.json(resolved)
       }
-      const response = await env.PLANNER_THREADS_V3.getByName(owner).fetch(request);
+      const response = await env.PLANNER_THREADS_V3.getByName(owner).fetch(request)
 
       return new Response(await response.arrayBuffer(), {
         status: response.status,
         headers: response.headers,
-      });
+      })
     }
 
-    return fixtureWorker.fetch(request, env, ctx);
+    return fixtureWorker.fetch(request, env, ctx)
   },
-};
+}

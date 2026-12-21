@@ -1,146 +1,146 @@
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it } from '@effect/vitest'
 import {
-  type BrowserRunViewport,
-  BrowserRunInteractiveBinding,
-  BrowserRunInteractiveHost,
-  BrowserRunInteractiveCheckpoint,
-  BrowserRunPageIdentity,
-  BrowserRunHandoffRequest,
-  browserRunInteractiveHostLayer,
-  browserRunInteractiveLayer,
   type BrowserRunCloudflareCommand,
+  BrowserRunHandoffRequest,
+  BrowserRunInteractiveBinding,
   type BrowserRunInteractiveBrowser,
   type BrowserRunInteractiveCdpSession,
+  BrowserRunInteractiveCheckpoint,
   type BrowserRunInteractiveContext,
+  BrowserRunInteractiveHost,
+  browserRunInteractiveHostLayer,
+  browserRunInteractiveLayer,
   type BrowserRunInteractivePage,
   type BrowserRunInteractiveRequest,
   type BrowserRunInteractiveRequestListener,
-} from "@yielded/agent-platform-cloudflare/interactive-browser";
-import * as FailureDiagnostic from "@yielded/agent/failure-diagnostic";
+  BrowserRunPageIdentity,
+  type BrowserRunViewport,
+} from '@systemfsoftware/agent-platform-cloudflare/interactive-browser'
+import * as FailureDiagnostic from '@systemfsoftware/agent/failure-diagnostic'
 import {
-  type InteractiveBrowserError,
   BrowserClickRequest,
+  type BrowserHandle,
   BrowserNavigateRequest,
   BrowserReadTextRequest,
   BrowserScreenshotRequest,
   BrowserScrollRequest,
   InteractiveBrowser,
-  InteractiveBrowserPolicy,
-  type BrowserHandle,
+  type InteractiveBrowserError,
   type InteractiveBrowserNetworkPolicy,
-} from "@yielded/agent/interactive-browser";
-import * as Cause from "effect/Cause";
-import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
-import * as TestClock from "effect/testing/TestClock";
+  InteractiveBrowserPolicy,
+} from '@systemfsoftware/agent/interactive-browser'
+import * as Cause from 'effect/Cause'
+import * as Deferred from 'effect/Deferred'
+import * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
+import * as Layer from 'effect/Layer'
+import * as Redacted from 'effect/Redacted'
+import * as Schema from 'effect/Schema'
+import * as TestClock from 'effect/testing/TestClock'
 
-import { BrowserRunBinding } from "../src/internal/browser-binding.ts";
-import { browserFailure } from "../src/internal/browser-failure.ts";
+import { BrowserRunBinding } from '../src/internal/browser-binding'
+import { browserFailure } from '../src/internal/browser-failure'
 
 type CloseTarget =
-  | "page"
-  | "context"
-  | "browser"
-  | "request-listener"
-  | "disconnect-listener"
-  | "cdp";
+  | 'page'
+  | 'context'
+  | 'browser'
+  | 'request-listener'
+  | 'disconnect-listener'
+  | 'cdp'
 
 interface RequestEmissionOptions {
-  readonly settlement?: "resolve" | "reject" | "throw";
-  readonly urlThrows?: boolean;
+  readonly settlement?: 'resolve' | 'reject' | 'throw'
+  readonly urlThrows?: boolean
 }
 
 interface FixtureControls {
-  readonly emitRequest: (url: string, options?: RequestEmissionOptions) => void;
-  readonly setUrl: (url: unknown) => void;
-  readonly disconnect: () => void;
+  readonly emitRequest: (url: string, options?: RequestEmissionOptions) => void
+  readonly setUrl: (url: unknown) => void
+  readonly disconnect: () => void
 }
 
 interface FixtureOptions {
-  readonly initialUrl?: unknown;
-  readonly missingTarget?: boolean;
-  readonly checkpointError?: unknown;
-  readonly detachError?: unknown;
-  readonly connected?: boolean;
-  readonly launchError?: unknown;
-  readonly createContextError?: unknown;
-  readonly newPageError?: unknown;
-  readonly setupError?: unknown;
-  readonly interceptionError?: unknown;
-  readonly connectionStateError?: unknown;
-  readonly urlError?: unknown;
-  readonly sessionId?: unknown;
-  readonly closeErrors?: ReadonlySet<CloseTarget>;
-  readonly enableInterception?: (controls: FixtureControls) => Promise<void>;
+  readonly initialUrl?: unknown
+  readonly missingTarget?: boolean
+  readonly checkpointError?: unknown
+  readonly detachError?: unknown
+  readonly connected?: boolean
+  readonly launchError?: unknown
+  readonly createContextError?: unknown
+  readonly newPageError?: unknown
+  readonly setupError?: unknown
+  readonly interceptionError?: unknown
+  readonly connectionStateError?: unknown
+  readonly urlError?: unknown
+  readonly sessionId?: unknown
+  readonly closeErrors?: ReadonlySet<CloseTarget>
+  readonly enableInterception?: (controls: FixtureControls) => Promise<void>
   readonly launch?: (
     browser: BrowserRunInteractiveBrowser,
-  ) => Promise<BrowserRunInteractiveBrowser>;
+  ) => Promise<BrowserRunInteractiveBrowser>
   readonly createContext?: (
     context: BrowserRunInteractiveContext,
-  ) => Promise<BrowserRunInteractiveContext>;
-  readonly newPage?: (page: BrowserRunInteractivePage) => Promise<BrowserRunInteractivePage>;
-  readonly goto?: (url: string, controls: FixtureControls) => Promise<void>;
-  readonly readText?: (selector: string | undefined, maximumBytes: number) => Promise<unknown>;
-  readonly fill?: (selector: string, value: string) => Promise<void>;
-  readonly click?: (selector: string) => Promise<void>;
-  readonly screenshot?: (fullPage: boolean) => Promise<unknown>;
-  readonly scroll?: (deltaX: number, deltaY: number) => Promise<void>;
-  readonly setViewport?: (viewport: BrowserRunViewport) => Promise<void>;
+  ) => Promise<BrowserRunInteractiveContext>
+  readonly newPage?: (page: BrowserRunInteractivePage) => Promise<BrowserRunInteractivePage>
+  readonly goto?: (url: string, controls: FixtureControls) => Promise<void>
+  readonly readText?: (selector: string | undefined, maximumBytes: number) => Promise<unknown>
+  readonly fill?: (selector: string, value: string) => Promise<void>
+  readonly click?: (selector: string) => Promise<void>
+  readonly screenshot?: (fullPage: boolean) => Promise<unknown>
+  readonly scroll?: (deltaX: number, deltaY: number) => Promise<void>
+  readonly setViewport?: (viewport: BrowserRunViewport) => Promise<void>
   readonly cdpSend?: (
     command: BrowserRunCloudflareCommand,
     parameters: unknown,
-  ) => Promise<unknown>;
+  ) => Promise<unknown>
   readonly createCdp?: (
     session: BrowserRunInteractiveCdpSession,
-  ) => Promise<BrowserRunInteractiveCdpSession>;
-  readonly remoteClose?: (target: "page" | "context" | "browser" | "cdp") => Promise<void>;
+  ) => Promise<BrowserRunInteractiveCdpSession>
+  readonly remoteClose?: (target: 'page' | 'context' | 'browser' | 'cdp') => Promise<void>
 }
 
 interface Fixture {
-  readonly binding: BrowserRunInteractiveBinding["Service"];
-  readonly browser: BrowserRunInteractiveBrowser;
-  readonly calls: Array<string>;
-  readonly keepAliveMillis: Array<number>;
-  readonly controls: FixtureControls;
+  readonly binding: BrowserRunInteractiveBinding['Service']
+  readonly browser: BrowserRunInteractiveBrowser
+  readonly calls: Array<string>
+  readonly keepAliveMillis: Array<number>
+  readonly controls: FixtureControls
 }
 
 interface Gate<A> {
-  readonly promise: Promise<A>;
-  readonly started: Promise<void>;
-  readonly markStarted: () => void;
-  readonly resolve: (value: A) => void;
+  readonly promise: Promise<A>
+  readonly started: Promise<void>
+  readonly markStarted: () => void
+  readonly resolve: (value: A) => void
 }
 
 const makeGate = <A>(): Gate<A> => {
-  let resolveValue: ((value: A | PromiseLike<A>) => void) | undefined;
-  let resolveStarted: (() => void) | undefined;
+  let resolveValue: ((value: A | PromiseLike<A>) => void) | undefined
+  let resolveStarted: (() => void) | undefined
 
   const promise = new Promise<A>((resolve) => {
-    resolveValue = resolve;
-  });
+    resolveValue = resolve
+  })
 
   const started = new Promise<void>((resolve) => {
-    resolveStarted = resolve;
-  });
+    resolveStarted = resolve
+  })
 
   return {
     promise,
     started,
     markStarted: () => {
-      if (resolveStarted === undefined) throw new Error("The started gate was not initialized");
-      resolveStarted();
+      if (resolveStarted === undefined) throw new Error('The started gate was not initialized')
+      resolveStarted()
     },
     resolve: (value) => {
-      if (resolveValue === undefined) throw new Error("The value gate was not initialized");
-      resolveValue(value);
+      if (resolveValue === undefined) throw new Error('The value gate was not initialized')
+      resolveValue(value)
     },
-  };
-};
+  }
+}
 
 const makeFixture = (options: FixtureOptions = {}): Fixture => {
   const observation = {
@@ -157,331 +157,329 @@ const makeFixture = (options: FixtureOptions = {}): Fixture => {
       pending: 0,
       settleTimedOut: false,
     },
-  };
+  }
 
-  const calls: Array<string> = [];
-  const keepAliveMillis: Array<number> = [];
-  let currentUrl: unknown = options.initialUrl ?? "https://example.com/";
-  let requestListener: BrowserRunInteractiveRequestListener | undefined;
-  let disconnectListener: (() => void) | undefined;
+  const calls: Array<string> = []
+  const keepAliveMillis: Array<number> = []
+  let currentUrl: unknown = options.initialUrl ?? 'https://example.com/'
+  let requestListener: BrowserRunInteractiveRequestListener | undefined
+  let disconnectListener: (() => void) | undefined
 
   const close = (target: CloseTarget): void => {
-    calls.push(`${target}.close`);
-    if (options.closeErrors?.has(target) === true) throw new Error(`private-${target}-failure`);
-  };
+    calls.push(`${target}.close`)
+    if (options.closeErrors?.has(target) === true) throw new Error(`private-${target}-failure`)
+  }
 
   const controls: FixtureControls = {
     emitRequest: (url, emissionOptions = {}) => {
-      if (requestListener === undefined) throw new Error("No request listener is installed");
+      if (requestListener === undefined) throw new Error('No request listener is installed')
 
       const settle = (): Promise<void> => {
-        if (emissionOptions.settlement === "throw") {
-          throw new Error("private-request-resolution-failure");
+        if (emissionOptions.settlement === 'throw') {
+          throw new Error('private-request-resolution-failure')
         }
 
-        return emissionOptions.settlement === "reject"
-          ? Promise.reject(new Error("private-request-resolution-failure"))
-          : Promise.resolve();
-      };
+        return emissionOptions.settlement === 'reject'
+          ? Promise.reject(new Error('private-request-resolution-failure'))
+          : Promise.resolve()
+      }
 
       const request: BrowserRunInteractiveRequest = {
         url: () => {
-          if (emissionOptions.urlThrows === true) throw new Error("private-url-failure");
+          if (emissionOptions.urlThrows === true) throw new Error('private-url-failure')
 
-          return url;
+          return url
         },
         abort: () => {
-          calls.push(`request.abort:${url}`);
+          calls.push(`request.abort:${url}`)
 
-          return settle();
+          return settle()
         },
         continue: () => {
-          calls.push(`request.continue:${url}`);
+          calls.push(`request.continue:${url}`)
 
-          return settle();
+          return settle()
         },
-      };
+      }
 
-      requestListener(request);
+      requestListener(request)
     },
     setUrl: (url) => {
-      currentUrl = url;
+      currentUrl = url
     },
     disconnect: () => {
-      disconnectListener?.();
+      disconnectListener?.()
     },
-  };
+  }
 
   const page: BrowserRunInteractivePage = {
     identity: async () => {
-      if (options.checkpointError !== undefined) throw options.checkpointError;
+      if (options.checkpointError !== undefined) throw options.checkpointError
 
-      return BrowserRunPageIdentity.make({ contextId: "context-id", targetId: "target-id" });
+      return BrowserRunPageIdentity.make({ contextId: 'context-id', targetId: 'target-id' })
     },
     close: async () => {
-      close("page");
-      await options.remoteClose?.("page");
+      close('page')
+      await options.remoteClose?.('page')
     },
     setBypassServiceWorker: async (enabled) => {
-      calls.push(`page.bypass:${String(enabled)}`);
-      if (options.setupError !== undefined) throw options.setupError;
+      calls.push(`page.bypass:${String(enabled)}`)
+      if (options.setupError !== undefined) throw options.setupError
     },
     setRequestInterception: async (enabled) => {
-      calls.push(`page.interception:${String(enabled)}`);
-      if (options.setupError !== undefined) throw options.setupError;
-      if (options.interceptionError !== undefined) throw options.interceptionError;
-      await options.enableInterception?.(controls);
+      calls.push(`page.interception:${String(enabled)}`)
+      if (options.setupError !== undefined) throw options.setupError
+      if (options.interceptionError !== undefined) throw options.interceptionError
+      await options.enableInterception?.(controls)
     },
     onRequest: (listener) => {
-      calls.push("request-listener.add");
-      requestListener = listener;
+      calls.push('request-listener.add')
+      requestListener = listener
     },
     offRequest: (listener) => {
-      calls.push("request-listener.close");
-      if (options.closeErrors?.has("request-listener") === true) {
-        throw new Error("private-request-listener-failure");
+      calls.push('request-listener.close')
+      if (options.closeErrors?.has('request-listener') === true) {
+        throw new Error('private-request-listener-failure')
       }
-      if (requestListener === listener) requestListener = undefined;
+      if (requestListener === listener) requestListener = undefined
     },
     goto: async (url) => {
-      calls.push(`page.goto:${url}`);
-      currentUrl = url;
-      await options.goto?.(url, controls);
+      calls.push(`page.goto:${url}`)
+      currentUrl = url
+      await options.goto?.(url, controls)
     },
     url: () => {
-      if (options.urlError !== undefined) throw options.urlError;
+      if (options.urlError !== undefined) throw options.urlError
 
-      return currentUrl;
+      return currentUrl
     },
     readText: async (selector, maximumBytes) => {
-      calls.push(`page.readText:${selector ?? "<body>"}:${String(maximumBytes)}`);
+      calls.push(`page.readText:${selector ?? '<body>'}:${String(maximumBytes)}`)
 
       return options.readText === undefined
-        ? { _tag: "Text", text: "Example Domain" }
-        : await options.readText(selector, maximumBytes);
+        ? { _tag: 'Text', text: 'Example Domain' }
+        : await options.readText(selector, maximumBytes)
     },
     fill: async (selector, value, _signal, onDispatch, onComplete) => {
-      calls.push(`page.fill:${selector}:${value}`);
-      onDispatch();
-      await options.fill?.(selector, value);
-      onComplete?.();
+      calls.push(`page.fill:${selector}:${value}`)
+      onDispatch()
+      await options.fill?.(selector, value)
+      onComplete?.()
 
-      return observation;
+      return observation
     },
     click: async (selector, _signal, onDispatch, onComplete) => {
-      calls.push(`page.click:${selector}`);
-      onDispatch();
-      await options.click?.(selector);
-      onComplete?.();
+      calls.push(`page.click:${selector}`)
+      onDispatch()
+      await options.click?.(selector)
+      onComplete?.()
 
-      return observation;
+      return observation
     },
     selectFile: async (_request, _signal, onDispatch) => {
-      onDispatch();
+      onDispatch()
 
-      return observation;
+      return observation
     },
     screenshot: async (fullPage) => {
-      calls.push(`page.screenshot:${String(fullPage)}`);
+      calls.push(`page.screenshot:${String(fullPage)}`)
 
       return options.screenshot === undefined
         ? new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-        : await options.screenshot(fullPage);
+        : await options.screenshot(fullPage)
     },
     scroll: async (deltaX, deltaY) => {
-      calls.push(`page.scroll:${String(deltaX)}:${String(deltaY)}`);
-      await options.scroll?.(deltaX, deltaY);
+      calls.push(`page.scroll:${String(deltaX)}:${String(deltaY)}`)
+      await options.scroll?.(deltaX, deltaY)
     },
     createCdpSession: async () => {
-      calls.push("page.createCdpSession");
+      calls.push('page.createCdpSession')
 
       const session: BrowserRunInteractiveCdpSession = {
         send: async (command, parameters) => {
-          calls.push(`cdp.send:${command}`);
-          if (options.cdpSend !== undefined) return options.cdpSend(command, parameters);
-          if (command === "Cloudflare.getLiveView") {
+          calls.push(`cdp.send:${command}`)
+          if (options.cdpSend !== undefined) return options.cdpSend(command, parameters)
+          if (command === 'Cloudflare.getLiveView') {
             return {
               devtoolsFrontendUrl:
-                "https://live.browser.run/ui/view?mode=tab&wss=live.browser.run/api/devtools/browser/session/page/target?jwt=secret",
-            };
+                'https://live.browser.run/ui/view?mode=tab&wss=live.browser.run/api/devtools/browser/session/page/target?jwt=secret',
+            }
           }
-          if (command === "Cloudflare.handoff") return { handoffId: "handoff-id" };
+          if (command === 'Cloudflare.handoff') return { handoffId: 'handoff-id' }
 
-          return { active: true, handoffId: "handoff-id", durationMs: 10 };
+          return { active: true, handoffId: 'handoff-id', durationMs: 10 }
         },
         detach: async () => {
-          close("cdp");
-          await options.remoteClose?.("cdp");
+          close('cdp')
+          await options.remoteClose?.('cdp')
         },
-      };
+      }
 
-      return options.createCdp === undefined ? session : options.createCdp(session);
+      return options.createCdp === undefined ? session : options.createCdp(session)
     },
     setViewport: async (viewport) => {
-      calls.push("page.setViewport");
-      await options.setViewport?.(viewport);
+      calls.push('page.setViewport')
+      await options.setViewport?.(viewport)
     },
-  };
+  }
 
   const context: BrowserRunInteractiveContext = {
     newPage: async () => {
-      calls.push("context.newPage");
-      if (options.newPageError !== undefined) throw options.newPageError;
+      calls.push('context.newPage')
+      if (options.newPageError !== undefined) throw options.newPageError
 
-      return options.newPage === undefined ? page : options.newPage(page);
+      return options.newPage === undefined ? page : options.newPage(page)
     },
     close: async () => {
-      close("context");
-      await options.remoteClose?.("context");
+      close('context')
+      await options.remoteClose?.('context')
     },
-  };
+  }
 
   const browser: BrowserRunInteractiveBrowser = {
     detach: async () => {
-      calls.push("browser.detach");
-      if (options.detachError !== undefined) throw options.detachError;
+      calls.push('browser.detach')
+      if (options.detachError !== undefined) throw options.detachError
     },
     reattach: async (identity) => {
-      calls.push(`browser.reattach:${identity.contextId}:${identity.targetId}`);
+      calls.push(`browser.reattach:${identity.contextId}:${identity.targetId}`)
 
-      return options.missingTarget === true ? undefined : { context, page };
+      return options.missingTarget === true ? undefined : { context, page }
     },
     createContext: async () => {
-      calls.push("browser.createContext");
-      if (options.createContextError !== undefined) throw options.createContextError;
+      calls.push('browser.createContext')
+      if (options.createContextError !== undefined) throw options.createContextError
 
-      return options.createContext === undefined ? context : options.createContext(context);
+      return options.createContext === undefined ? context : options.createContext(context)
     },
     close: async () => {
-      close("browser");
-      await options.remoteClose?.("browser");
+      close('browser')
+      await options.remoteClose?.('browser')
     },
-    sessionId: () => options.sessionId ?? "session-id",
+    sessionId: () => options.sessionId ?? 'session-id',
     isConnected: () => {
-      if (options.connectionStateError !== undefined) throw options.connectionStateError;
+      if (options.connectionStateError !== undefined) throw options.connectionStateError
 
-      return options.connected !== false;
+      return options.connected !== false
     },
     onDisconnected: (listener) => {
-      calls.push("disconnect-listener.add");
-      disconnectListener = listener;
+      calls.push('disconnect-listener.add')
+      disconnectListener = listener
     },
     offDisconnected: (listener) => {
-      calls.push("disconnect-listener.close");
-      if (options.closeErrors?.has("disconnect-listener") === true) {
-        throw new Error("private-disconnect-listener-failure");
+      calls.push('disconnect-listener.close')
+      if (options.closeErrors?.has('disconnect-listener') === true) {
+        throw new Error('private-disconnect-listener-failure')
       }
-      if (disconnectListener === listener) disconnectListener = undefined;
+      if (disconnectListener === listener) disconnectListener = undefined
     },
-  };
+  }
 
-  const binding: BrowserRunInteractiveBinding["Service"] = {
+  const binding: BrowserRunInteractiveBinding['Service'] = {
     acquire: async (keepAlive) => {
-      calls.push("binding.acquire");
-      keepAliveMillis.push(keepAlive);
-      if (options.launchError !== undefined) throw options.launchError;
+      calls.push('binding.acquire')
+      keepAliveMillis.push(keepAlive)
+      if (options.launchError !== undefined) throw options.launchError
 
-      return (options.launch === undefined ? browser : await options.launch(browser)).sessionId();
+      return (options.launch === undefined ? browser : await options.launch(browser)).sessionId()
     },
     connect: async () => browser,
     closeSession: (sessionId) =>
       Effect.sync(() => {
-        calls.push(`binding.terminate:${Redacted.value(sessionId)}`);
+        calls.push(`binding.terminate:${Redacted.value(sessionId)}`)
       }),
-  };
+  }
 
-  return { binding, browser, calls, keepAliveMillis, controls };
-};
+  return { binding, browser, calls, keepAliveMillis, controls }
+}
 
 const policy = (
   overrides: Partial<{
-    readonly network: InteractiveBrowserNetworkPolicy;
-    readonly allowedHosts: ReadonlyArray<string>;
-    readonly maxActions: number;
-    readonly maxElapsedMillis: number;
-    readonly maxReturnedBytes: number;
+    readonly network: InteractiveBrowserNetworkPolicy
+    readonly allowedHosts: ReadonlyArray<string>
+    readonly maxActions: number
+    readonly maxElapsedMillis: number
+    readonly maxReturnedBytes: number
   }> = {},
 ) =>
   InteractiveBrowserPolicy.make({
     network: overrides.network ?? {
-      _tag: "ExactHosts",
-      allowedHosts: overrides.allowedHosts ?? ["example.com"],
+      _tag: 'ExactHosts',
+      allowedHosts: overrides.allowedHosts ?? ['example.com'],
     },
     maxActions: overrides.maxActions ?? 8,
     maxElapsedMillis: overrides.maxElapsedMillis ?? 5_000,
     maxReturnedBytes: overrides.maxReturnedBytes ?? 1_024,
-  });
+  })
 
-const navigate = (url = "https://example.com/page") => BrowserNavigateRequest.make({ url });
+const navigate = (url = 'https://example.com/page') => BrowserNavigateRequest.make({ url })
 
-const readText = (selector?: string) =>
-  BrowserReadTextRequest.make(selector === undefined ? {} : { selector });
+const readText = (selector?: string) => BrowserReadTextRequest.make(selector === undefined ? {} : { selector })
 
-const click = () => BrowserClickRequest.make({ selector: "button[type=submit]" });
+const click = () => BrowserClickRequest.make({ selector: 'button[type=submit]' })
 
 const fixtureLayer = (fixture: Fixture): Layer.Layer<InteractiveBrowser> =>
   browserRunInteractiveLayer.pipe(
     Layer.provide(Layer.succeed(BrowserRunInteractiveBinding)(fixture.binding)),
-  );
+  )
 
 const fixtureHostLayer = (fixture: Fixture): Layer.Layer<BrowserRunInteractiveHost> =>
   browserRunInteractiveHostLayer.pipe(
     Layer.provide(Layer.succeed(BrowserRunInteractiveBinding)(fixture.binding)),
-  );
+  )
 
 const withBrowser = <A, E, R>(
   fixture: Fixture,
   use: (handle: BrowserHandle) => Effect.Effect<A, E, R>,
   browserPolicy = policy(),
 ) =>
-  Effect.gen(function* () {
-    const browser = yield* InteractiveBrowser;
-    const handle = yield* browser.open(browserPolicy);
+  Effect.gen(function*() {
+    const browser = yield* InteractiveBrowser
+    const handle = yield* browser.open(browserPolicy)
 
-    return yield* use(handle);
-  }).pipe(Effect.scoped, Effect.provide(fixtureLayer(fixture)));
+    return yield* use(handle)
+  }).pipe(Effect.scoped, Effect.provide(fixtureLayer(fixture)))
 
 const withHost = <A, E, R>(
   fixture: Fixture,
-  use: (host: BrowserRunInteractiveHost["Service"]) => Effect.Effect<A, E, R>,
+  use: (host: BrowserRunInteractiveHost['Service']) => Effect.Effect<A, E, R>,
 ) =>
-  Effect.gen(function* () {
-    return yield* use(yield* BrowserRunInteractiveHost);
-  }).pipe(Effect.scoped, Effect.provide(fixtureHostLayer(fixture)));
+  Effect.gen(function*() {
+    return yield* use(yield* BrowserRunInteractiveHost)
+  }).pipe(Effect.scoped, Effect.provide(fixtureHostLayer(fixture)))
 
 const closedResources = (fixture: Fixture): ReadonlyArray<string> =>
   fixture.calls.filter(
-    (call) => call === "page.close" || call === "context.close" || call === "browser.close",
-  );
+    (call) => call === 'page.close' || call === 'context.close' || call === 'browser.close',
+  )
 
-const awaitPromise = <A>(promise: Promise<A>): Effect.Effect<A> => Effect.promise(() => promise);
+const awaitPromise = <A>(promise: Promise<A>): Effect.Effect<A> => Effect.promise(() => promise)
 
-describe("Browser Run interactive browser adapter", () => {
+describe('Browser Run interactive browser adapter', () => {
   // https://github.com/yielded-dev/agent/commit/3b4e238f9c
-  it.effect("preserves provider diagnostics when classifying an acquisition capacity refusal", () =>
-    Effect.gen(function* () {
-      const original = browserFailure("interactive.acquire", {
+  it.effect('preserves provider diagnostics when classifying an acquisition capacity refusal', () =>
+    Effect.gen(function*() {
+      const original = browserFailure('interactive.acquire', {
         status: 429,
-        message: "Provider acquisition quota reached",
-      });
+        message: 'Provider acquisition quota reached',
+      })
 
-      const fixture = makeFixture({ launchError: original });
-      const error = yield* withBrowser(fixture, () => Effect.void).pipe(Effect.flip);
+      const fixture = makeFixture({ launchError: original })
+      const error = yield* withBrowser(fixture, () => Effect.void).pipe(Effect.flip)
 
-      expect(error._tag).toBe("InteractiveBrowserCapacityError");
+      expect(error._tag).toBe('InteractiveBrowserCapacityError')
       expect(JSON.stringify(FailureDiagnostic.capture(error))).toContain(
-        "Provider acquisition quota reached",
-      );
-      expect(JSON.stringify(error)).not.toContain("Provider acquisition quota reached");
-    }),
-  );
+        'Provider acquisition quota reached',
+      )
+      expect(JSON.stringify(error)).not.toContain('Provider acquisition quota reached')
+    }))
 
-  it.effect.each(["deadline", "interruption"])(
-    "retains a staged capacity refusal through interactive %s",
+  it.effect.each(['deadline', 'interruption'])(
+    'retains a staged capacity refusal through interactive %s',
     (stop) =>
-      Effect.gen(function* () {
-        const reading = yield* Deferred.make<void>();
-        const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
+      Effect.gen(function*() {
+        const reading = yield* Deferred.make<void>()
+        const runPromise = Effect.runPromiseWith(yield* Effect.context<never>())
 
         const nativeBinding = yield* BrowserRunBinding.pipe(
           Effect.provide(
@@ -491,7 +489,7 @@ describe("Browser Run interactive browser adapter", () => {
                   new ReadableStream(
                     {
                       async pull() {
-                        await runPromise(Deferred.succeed(reading, undefined));
+                        await runPromise(Deferred.succeed(reading, undefined))
                       },
                     },
                     { highWaterMark: 0 },
@@ -500,383 +498,373 @@ describe("Browser Run interactive browser adapter", () => {
                 ),
             }),
           ),
-        );
+        )
 
-        const fixture = makeFixture();
+        const fixture = makeFixture()
 
         const staged = {
           ...fixture,
           binding: {
             ...fixture.binding,
-            acquire: (keepAlive: number) => nativeBinding.acquire(keepAlive, "interactive.acquire"),
+            acquire: (keepAlive: number) => nativeBinding.acquire(keepAlive, 'interactive.acquire'),
           },
-        };
+        }
 
         const fiber = yield* withBrowser(
           staged,
           () => Effect.void,
           policy({ maxElapsedMillis: 500 }),
-        ).pipe(Effect.forkChild);
+        ).pipe(Effect.forkChild)
 
-        yield* Deferred.await(reading);
-        if (stop === "interruption") fiber.interruptUnsafe();
-        yield* TestClock.adjust(5000);
-        const exit = yield* Fiber.await(fiber);
-        const diagnostic = JSON.stringify(FailureDiagnostic.capture(exit));
+        yield* Deferred.await(reading)
+        if (stop === 'interruption') fiber.interruptUnsafe()
+        yield* TestClock.adjust(5000)
+        const exit = yield* Fiber.await(fiber)
+        const diagnostic = JSON.stringify(FailureDiagnostic.capture(exit))
 
-        expect(exit._tag).toBe("Failure");
-        expect(diagnostic).toContain('"status":429');
-        expect(diagnostic).toContain("InteractiveBrowserCapacityError");
-        if (stop === "interruption" && exit._tag === "Failure")
-          expect(Cause.hasInterrupts(exit.cause)).toBe(true);
+        expect(exit._tag).toBe('Failure')
+        expect(diagnostic).toContain('"status":429')
+        expect(diagnostic).toContain('InteractiveBrowserCapacityError')
+        if (stop === 'interruption' && exit._tag === 'Failure') {
+          expect(Cause.hasInterrupts(exit.cause)).toBe(true)
+        }
       }),
-  );
+  )
 
-  it.effect("installs the request listener before interception can emit a request", () =>
-    Effect.gen(function* () {
+  it.effect('installs the request listener before interception can emit a request', () =>
+    Effect.gen(function*() {
       const fixture = makeFixture({
         enableInterception: async (controls) => {
-          controls.emitRequest("https://example.com/interception-start");
+          controls.emitRequest('https://example.com/interception-start')
         },
-      });
+      })
 
-      yield* withBrowser(fixture, () => Effect.void);
+      yield* withBrowser(fixture, () => Effect.void)
 
-      expect(fixture.calls).toContain("request.continue:https://example.com/interception-start");
-      expect(fixture.calls.indexOf("request-listener.add")).toBeLessThan(
-        fixture.calls.indexOf("page.interception:true"),
-      );
-    }),
-  );
+      expect(fixture.calls).toContain('request.continue:https://example.com/interception-start')
+      expect(fixture.calls.indexOf('request-listener.add')).toBeLessThan(
+        fixture.calls.indexOf('page.interception:true'),
+      )
+    }))
 
-  it.effect("closes every remote resource that arrives after acquisition has timed out", () =>
-    Effect.gen(function* () {
-      const browserGate = makeGate<BrowserRunInteractiveBrowser>();
+  it.effect('closes every remote resource that arrives after acquisition has timed out', () =>
+    Effect.gen(function*() {
+      const browserGate = makeGate<BrowserRunInteractiveBrowser>()
 
       const browserFixture = makeFixture({
         launch: async () => {
-          browserGate.markStarted();
+          browserGate.markStarted()
 
-          return browserGate.promise;
+          return browserGate.promise
         },
-      });
+      })
 
       const opening = yield* withBrowser(
         browserFixture,
         () => Effect.void,
         policy({ maxElapsedMillis: 100 }),
-      ).pipe(Effect.forkChild);
+      ).pipe(Effect.forkChild)
 
-      yield* awaitPromise(browserGate.started);
-      yield* TestClock.adjust(Duration.millis(100));
-      const elapsed = yield* Fiber.join(opening).pipe(Effect.flip);
+      yield* awaitPromise(browserGate.started)
+      yield* TestClock.adjust(Duration.millis(100))
+      const elapsed = yield* Fiber.join(opening).pipe(Effect.flip)
 
       expect(elapsed).toMatchObject({
-        _tag: "InteractiveBrowserLimitError",
-        limit: "elapsed",
-      });
+        _tag: 'InteractiveBrowserLimitError',
+        limit: 'elapsed',
+      })
 
-      browserGate.resolve(browserFixture.browser);
-      yield* Effect.yieldNow;
-      yield* Effect.yieldNow;
-      expect(browserFixture.calls).toContain("binding.terminate:session-id");
-      expect(closedResources(browserFixture)).toEqual([]);
+      browserGate.resolve(browserFixture.browser)
+      yield* Effect.yieldNow
+      yield* Effect.yieldNow
+      expect(browserFixture.calls).toContain('binding.terminate:session-id')
+      expect(closedResources(browserFixture)).toEqual([])
 
-      const contextGate = makeGate<void>();
+      const contextGate = makeGate<void>()
 
       const contextFixture = makeFixture({
         createContext: async (context) => {
-          contextGate.markStarted();
-          await contextGate.promise;
+          contextGate.markStarted()
+          await contextGate.promise
 
-          return context;
+          return context
         },
-      });
+      })
 
       const creatingContext = yield* withBrowser(
         contextFixture,
         () => Effect.void,
         policy({ maxElapsedMillis: 100 }),
-      ).pipe(Effect.forkChild);
+      ).pipe(Effect.forkChild)
 
-      yield* awaitPromise(contextGate.started);
-      yield* TestClock.adjust(Duration.millis(100));
+      yield* awaitPromise(contextGate.started)
+      yield* TestClock.adjust(Duration.millis(100))
       expect(yield* Fiber.join(creatingContext).pipe(Effect.flip)).toMatchObject({
-        _tag: "InteractiveBrowserLimitError",
-        limit: "elapsed",
-      });
-      contextGate.resolve(undefined);
-      yield* Effect.yieldNow;
-      yield* Effect.yieldNow;
-      expect(contextFixture.calls.filter((call) => call === "context.close")).toHaveLength(1);
-      expect(contextFixture.calls.filter((call) => call === "browser.close")).toHaveLength(1);
+        _tag: 'InteractiveBrowserLimitError',
+        limit: 'elapsed',
+      })
+      contextGate.resolve(undefined)
+      yield* Effect.yieldNow
+      yield* Effect.yieldNow
+      expect(contextFixture.calls.filter((call) => call === 'context.close')).toHaveLength(1)
+      expect(contextFixture.calls.filter((call) => call === 'browser.close')).toHaveLength(1)
 
-      const pageGate = makeGate<void>();
+      const pageGate = makeGate<void>()
 
       const pageFixture = makeFixture({
         newPage: async (page) => {
-          pageGate.markStarted();
-          await pageGate.promise;
+          pageGate.markStarted()
+          await pageGate.promise
 
-          return page;
+          return page
         },
-      });
+      })
 
       const creatingPage = yield* withBrowser(
         pageFixture,
         () => Effect.void,
         policy({ maxElapsedMillis: 100 }),
-      ).pipe(Effect.forkChild);
+      ).pipe(Effect.forkChild)
 
-      yield* awaitPromise(pageGate.started);
-      yield* TestClock.adjust(Duration.millis(100));
+      yield* awaitPromise(pageGate.started)
+      yield* TestClock.adjust(Duration.millis(100))
       expect(yield* Fiber.join(creatingPage).pipe(Effect.flip)).toMatchObject({
-        _tag: "InteractiveBrowserLimitError",
-        limit: "elapsed",
-      });
-      pageGate.resolve(undefined);
-      yield* Effect.yieldNow;
-      yield* Effect.yieldNow;
-      expect(pageFixture.calls.filter((call) => call === "page.close")).toHaveLength(1);
-      expect(pageFixture.calls.filter((call) => call === "context.close")).toHaveLength(1);
-      expect(pageFixture.calls.filter((call) => call === "browser.close")).toHaveLength(1);
-    }),
-  );
+        _tag: 'InteractiveBrowserLimitError',
+        limit: 'elapsed',
+      })
+      pageGate.resolve(undefined)
+      yield* Effect.yieldNow
+      yield* Effect.yieldNow
+      expect(pageFixture.calls.filter((call) => call === 'page.close')).toHaveLength(1)
+      expect(pageFixture.calls.filter((call) => call === 'context.close')).toHaveLength(1)
+      expect(pageFixture.calls.filter((call) => call === 'browser.close')).toHaveLength(1)
+    }))
 
-  it.effect("does not let local teardown exceed the deadline or veto confirmed termination", () =>
-    Effect.gen(function* () {
-      const pageClose = makeGate<void>();
+  it.effect('does not let local teardown exceed the deadline or veto confirmed termination', () =>
+    Effect.gen(function*() {
+      const pageClose = makeGate<void>()
 
       const fixture = makeFixture({
         remoteClose: async (target) => {
-          if (target === "page") {
-            pageClose.markStarted();
-            await pageClose.promise;
+          if (target === 'page') {
+            pageClose.markStarted()
+            await pageClose.promise
           }
         },
-      });
+      })
 
       yield* withBrowser(fixture, (handle) =>
-        Effect.gen(function* () {
-          const closing = yield* handle.close.pipe(Effect.forkChild);
+        Effect.gen(function*() {
+          const closing = yield* handle.close.pipe(Effect.forkChild)
 
-          yield* awaitPromise(pageClose.started);
-          yield* TestClock.adjust(Duration.seconds(10));
-          yield* Fiber.join(closing);
-          expect(fixture.calls).toContain("binding.terminate:session-id");
-          pageClose.resolve(undefined);
-        }),
-      );
-      expect(fixture.calls.filter((call) => call === "page.close")).toHaveLength(1);
-    }),
-  );
+          yield* awaitPromise(pageClose.started)
+          yield* TestClock.adjust(Duration.seconds(10))
+          yield* Fiber.join(closing)
+          expect(fixture.calls).toContain('binding.terminate:session-id')
+          pageClose.resolve(undefined)
+        }))
+      expect(fixture.calls.filter((call) => call === 'page.close')).toHaveLength(1)
+    }))
 
-  it.effect("detaches a CDP session that arrives after the pass deadline", () =>
-    Effect.gen(function* () {
-      const gate = makeGate<BrowserRunInteractiveCdpSession>();
+  it.effect('detaches a CDP session that arrives after the pass deadline', () =>
+    Effect.gen(function*() {
+      const gate = makeGate<BrowserRunInteractiveCdpSession>()
 
       const fixture = makeFixture({
         createCdp: async () => {
-          gate.markStarted();
+          gate.markStarted()
 
-          return gate.promise;
+          return gate.promise
         },
-      });
+      })
 
       yield* withHost(fixture, (host) =>
-        Effect.gen(function* () {
-          const session = yield* host.open(policy({ maxElapsedMillis: 100 }));
-          const querying = yield* session.getHandoffState.pipe(Effect.forkChild);
+        Effect.gen(function*() {
+          const session = yield* host.open(policy({ maxElapsedMillis: 100 }))
+          const querying = yield* session.getHandoffState.pipe(Effect.forkChild)
 
-          yield* awaitPromise(gate.started);
-          yield* TestClock.adjust(Duration.millis(100));
+          yield* awaitPromise(gate.started)
+          yield* TestClock.adjust(Duration.millis(100))
           expect(yield* Fiber.join(querying).pipe(Effect.flip)).toMatchObject({
-            _tag: "InteractiveBrowserLimitError",
-            limit: "elapsed",
-          });
+            _tag: 'InteractiveBrowserLimitError',
+            limit: 'elapsed',
+          })
 
           const cdp: BrowserRunInteractiveCdpSession = {
             send: async () => ({ active: false }),
             detach: async () => {
-              fixture.calls.push("late-cdp.detach");
+              fixture.calls.push('late-cdp.detach')
             },
-          };
+          }
 
-          gate.resolve(cdp);
-          yield* Effect.yieldNow;
-          yield* Effect.yieldNow;
-        }),
-      );
-      expect(fixture.calls.filter((call) => call === "late-cdp.detach")).toHaveLength(1);
-    }),
-  );
+          gate.resolve(cdp)
+          yield* Effect.yieldNow
+          yield* Effect.yieldNow
+        }))
+      expect(fixture.calls.filter((call) => call === 'late-cdp.detach')).toHaveLength(1)
+    }))
 
   // https://github.com/yielded-dev/agent/commit/5f83df46d392b1d61e39cb2c74d9eebf36c52415
   it.effect.each([true])(
-    "resumes the same checkpoint without replay and preserves the input fence (%s)",
+    'resumes the same checkpoint without replay and preserves the input fence (%s)',
     (pendingInput) => {
-      const fixture = makeFixture();
-      let staleClose: Effect.Effect<void, InteractiveBrowserError> = Effect.void;
-      let staleHandleClose: Effect.Effect<void, InteractiveBrowserError> = Effect.void;
+      const fixture = makeFixture()
+      let staleClose: Effect.Effect<void, InteractiveBrowserError> = Effect.void
+      let staleHandleClose: Effect.Effect<void, InteractiveBrowserError> = Effect.void
 
-      return Effect.gen(function* () {
+      return Effect.gen(function*() {
         const checkpoint = yield* withHost(fixture, (host) =>
-          Effect.gen(function* () {
-            const session = yield* host.open(policy({ maxActions: 4 }));
+          Effect.gen(function*() {
+            const session = yield* host.open(policy({ maxActions: 4 }))
 
-            yield* session.handle.navigate(navigate());
-            const checkpoint = yield* session.checkpoint;
+            yield* session.handle.navigate(navigate())
+            const checkpoint = yield* session.checkpoint
 
-            staleClose = session.close;
-            staleHandleClose = session.handle.close;
+            staleClose = session.close
+            staleHandleClose = session.handle.close
 
-            yield* session.detach;
+            yield* session.detach
             expect(yield* session.handle.click(click()).pipe(Effect.flip)).toMatchObject({
-              _tag: "InteractiveBrowserExpiredError",
-            });
+              _tag: 'InteractiveBrowserExpiredError',
+            })
 
-            return checkpoint;
-          }),
-        );
+            return checkpoint
+          }))
 
-        expect(fixture.calls.some((call) => call.startsWith("binding.terminate:"))).toBe(false);
-        expect(checkpoint.consumedActions).toBe(1);
+        expect(fixture.calls.some((call) => call.startsWith('binding.terminate:'))).toBe(false)
+        expect(checkpoint.consumedActions).toBe(1)
         yield* withHost(fixture, (host) =>
-          Effect.gen(function* () {
+          Effect.gen(function*() {
             const persisted = yield* Schema.encodeEffect(BrowserRunInteractiveCheckpoint)(
               checkpoint,
-            );
+            )
 
-            const restored = yield* Schema.decodeEffect(BrowserRunInteractiveCheckpoint)(persisted);
-            const session = yield* host.resume(restored, { pendingInput });
+            const restored = yield* Schema.decodeEffect(BrowserRunInteractiveCheckpoint)(persisted)
+            const session = yield* host.resume(restored, { pendingInput })
 
-            yield* staleClose;
-            yield* staleHandleClose;
-            expect(fixture.calls.some((call) => call.startsWith("binding.terminate:"))).toBe(false);
+            yield* staleClose
+            yield* staleHandleClose
+            expect(fixture.calls.some((call) => call.startsWith('binding.terminate:'))).toBe(false)
 
-            expect((yield* session.checkpoint).startedAt).toBe(checkpoint.startedAt);
-            yield* session.handle.readText(readText());
+            expect((yield* session.checkpoint).startedAt).toBe(checkpoint.startedAt)
+            yield* session.handle.readText(readText())
             {
-              expect(yield* session.drainInput).toBe("unknown");
+              expect(yield* session.drainInput).toBe('unknown')
               expect(yield* session.handle.click(click()).pipe(Effect.flip)).toMatchObject({
-                _tag: "InteractiveBrowserBusyError",
-              });
+                _tag: 'InteractiveBrowserBusyError',
+              })
               expect(
                 yield* session
                   .handoff(
-                    BrowserRunHandoffRequest.make({ instructions: "Continue", timeout: 1_000 }),
+                    BrowserRunHandoffRequest.make({ instructions: 'Continue', timeout: 1_000 }),
                   )
                   .pipe(Effect.flip),
-              ).toMatchObject({ _tag: "InteractiveBrowserBusyError" });
-              yield* session.handle.screenshot(BrowserScreenshotRequest.make({ fullPage: false }));
+              ).toMatchObject({ _tag: 'InteractiveBrowserBusyError' })
+              yield* session.handle.screenshot(BrowserScreenshotRequest.make({ fullPage: false }))
             }
-          }),
-        );
-        expect(fixture.calls.filter((call) => call === "binding.acquire")).toHaveLength(1);
-        expect(fixture.calls.filter((call) => call === "context.newPage")).toHaveLength(1);
-        expect(fixture.calls.filter((call) => call.startsWith("page.goto:"))).toHaveLength(1);
+          }))
+        expect(fixture.calls.filter((call) => call === 'binding.acquire')).toHaveLength(1)
+        expect(fixture.calls.filter((call) => call === 'context.newPage')).toHaveLength(1)
+        expect(fixture.calls.filter((call) => call.startsWith('page.goto:'))).toHaveLength(1)
         expect(
-          fixture.calls.filter((call) => call === "browser.reattach:context-id:target-id"),
-        ).toHaveLength(1);
-      });
+          fixture.calls.filter((call) => call === 'browser.reattach:context-id:target-id'),
+        ).toHaveLength(1)
+      })
     },
-  );
+  )
 
   // https://github.com/yielded-dev/agent/commit/5f83df46d392b1d61e39cb2c74d9eebf36c52415
   it.effect(
-    "does not create or terminate a provider session when the exact checkpoint target is absent",
+    'does not create or terminate a provider session when the exact checkpoint target is absent',
     () => {
-      const fixture = makeFixture({ missingTarget: true });
+      const fixture = makeFixture({ missingTarget: true })
 
-      return Effect.gen(function* () {
+      return Effect.gen(function*() {
         const checkpoint = yield* withHost(fixture, (host) =>
-          Effect.gen(function* () {
-            const session = yield* host.open(policy());
-            const checkpoint = yield* session.checkpoint;
+          Effect.gen(function*() {
+            const session = yield* host.open(policy())
+            const checkpoint = yield* session.checkpoint
 
-            yield* session.detach;
+            yield* session.detach
 
-            return checkpoint;
-          }),
-        );
+            return checkpoint
+          }))
 
-        const error = yield* withHost(fixture, (host) =>
-          host.resume(checkpoint, { pendingInput: false }),
-        ).pipe(Effect.flip);
+        const error = yield* withHost(fixture, (host) => host.resume(checkpoint, { pendingInput: false })).pipe(
+          Effect.flip,
+        )
 
         expect(error).toMatchObject({
-          _tag: "InteractiveBrowserExpiredError",
-          evidence: { session: "lost" },
-        });
-        expect(fixture.calls.filter((call) => call === "context.newPage")).toHaveLength(1);
-        expect(fixture.calls.some((call) => call.startsWith("binding.terminate:"))).toBe(false);
-      });
+          _tag: 'InteractiveBrowserExpiredError',
+          evidence: { session: 'lost' },
+        })
+        expect(fixture.calls.filter((call) => call === 'context.newPage')).toHaveLength(1)
+        expect(fixture.calls.some((call) => call.startsWith('binding.terminate:'))).toBe(false)
+      })
     },
-  );
+  )
   // https://github.com/yielded-dev/agent/commit/5f83df46d392b1d61e39cb2c74d9eebf36c52415
   it.effect(
-    "fences unfinished SDK input after interruption while allowing reads, then drains without replay",
+    'fences unfinished SDK input after interruption while allowing reads, then drains without replay',
     () => {
-      const gate = makeGate<void>();
+      const gate = makeGate<void>()
 
       const fixture = makeFixture({
         click: async () => {
-          gate.markStarted();
-          await gate.promise;
+          gate.markStarted()
+          await gate.promise
         },
-      });
+      })
 
       return withHost(fixture, (host) =>
-        Effect.gen(function* () {
-          const session = yield* host.open(policy());
-          const checkpoint = yield* session.checkpoint;
+        Effect.gen(function*() {
+          const session = yield* host.open(policy())
+          const checkpoint = yield* session.checkpoint
 
           expect(
             yield* host.resume(checkpoint, { pendingInput: false }).pipe(Effect.flip),
-          ).toMatchObject({ _tag: "InteractiveBrowserBusyError" });
-          const action = yield* session.handle.click(click()).pipe(Effect.forkChild);
+          ).toMatchObject({ _tag: 'InteractiveBrowserBusyError' })
+          const action = yield* session.handle.click(click()).pipe(Effect.forkChild)
 
-          yield* awaitPromise(gate.started);
-          yield* Fiber.interrupt(action);
-          expect(yield* session.inputState).toBe("running");
-          yield* session.handle.readText(readText());
+          yield* awaitPromise(gate.started)
+          yield* Fiber.interrupt(action)
+          expect(yield* session.inputState).toBe('running')
+          yield* session.handle.readText(readText())
           expect(yield* session.handle.click(click()).pipe(Effect.flip)).toMatchObject({
-            _tag: "InteractiveBrowserBusyError",
-          });
+            _tag: 'InteractiveBrowserBusyError',
+          })
           expect(
             yield* session.resizeViewport({ width: 800, height: 600 }).pipe(Effect.flip),
-          ).toMatchObject({ _tag: "InteractiveBrowserBusyError" });
-          gate.resolve(undefined);
-          expect(yield* session.drainInput).toBe("idle");
-          yield* session.handle.scroll(BrowserScrollRequest.make({ deltaX: 0, deltaY: 10 }));
-          expect(fixture.calls.filter((call) => call.startsWith("page.click:"))).toHaveLength(1);
-        }),
-      );
+          ).toMatchObject({ _tag: 'InteractiveBrowserBusyError' })
+          gate.resolve(undefined)
+          expect(yield* session.drainInput).toBe('idle')
+          yield* session.handle.scroll(BrowserScrollRequest.make({ deltaX: 0, deltaY: 10 }))
+          expect(fixture.calls.filter((call) => call.startsWith('page.click:'))).toHaveLength(1)
+        }))
     },
-  );
+  )
   // https://github.com/yielded-dev/agent/commit/5f83df46d392b1d61e39cb2c74d9eebf36c52415
-  it.effect("keeps transport-timeout input fenced even after the local promise rejects", () => {
+  it.effect('keeps transport-timeout input fenced even after the local promise rejects', () => {
     const fixture = makeFixture({
       click: async () => {
-        const timeout = new Error("private timeout details");
+        const timeout = new Error('private timeout details')
 
-        timeout.name = "TimeoutError";
-        throw timeout;
+        timeout.name = 'TimeoutError'
+        throw timeout
       },
-    });
+    })
 
     return withHost(fixture, (host) =>
-      Effect.gen(function* () {
-        const session = yield* host.open(policy());
-        const error = yield* session.handle.click(click()).pipe(Effect.flip);
+      Effect.gen(function*() {
+        const session = yield* host.open(policy())
+        const error = yield* session.handle.click(click()).pipe(Effect.flip)
 
-        expect(error).toMatchObject({ evidence: { dispatch: "unknown", session: "attached" } });
-        expect(yield* session.drainInput).toBe("unknown");
-        yield* session.handle.readText(readText());
+        expect(error).toMatchObject({ evidence: { dispatch: 'unknown', session: 'attached' } })
+        expect(yield* session.drainInput).toBe('unknown')
+        yield* session.handle.readText(readText())
         expect(yield* session.handle.click(click()).pipe(Effect.flip)).toMatchObject({
-          _tag: "InteractiveBrowserBusyError",
-        });
-      }),
-    );
-  });
-});
+          _tag: 'InteractiveBrowserBusyError',
+        })
+      }))
+  })
+})

@@ -1,98 +1,97 @@
-import { Digest } from "@yielded/agent/records";
-import { compareScheduleNames } from "@yielded/agent/schedule-transition";
+import { Digest } from '@systemfsoftware/agent/records'
+import { compareScheduleNames } from '@systemfsoftware/agent/schedule-transition'
 import {
   AcceptedEvent,
-  DeliveryChange,
   defaultSubscriptionLimits,
-  SubscriptionChange,
+  DeliveryChange,
   SourcePartition,
+  SubscriptionChange,
   SubscriptionDelivery,
   SubscriptionDeliveryKey,
+  subscriptionDeliveryKeyString,
   SubscriptionError,
   SubscriptionFailpoint,
   SubscriptionKey,
+  subscriptionKeyString,
   SubscriptionLimits,
-  SubscriptionRetentionPolicy,
   SubscriptionName,
   SubscriptionRecord,
+  SubscriptionRetentionPolicy,
   SubscriptionScanCursors,
   SubscriptionStore,
-  subscriptionDeliveryKeyString,
-  subscriptionKeyString,
-} from "@yielded/agent/subscription";
+} from '@systemfsoftware/agent/subscription'
 import {
-  sameAcceptedEventIdentity,
-  applySubscriptionDeliveryChange,
   applySubscriptionChange,
-  validateEventRetention,
+  applySubscriptionDeliveryChange,
+  sameAcceptedEventIdentity,
   subscriptionCanSelect,
   subscriptionDeliveryCanSelect,
-  subscriptionUsesCapacity,
   subscriptionDeliveryUsesCapacity,
-} from "@yielded/agent/subscription-transition";
-import * as Clock from "effect/Clock";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
-import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
+  subscriptionUsesCapacity,
+  validateEventRetention,
+} from '@systemfsoftware/agent/subscription-transition'
+import * as Clock from 'effect/Clock'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Ref from 'effect/Ref'
+import * as Result from 'effect/Result'
+import * as Schema from 'effect/Schema'
 
 interface RegistrationCapacity {
-  readonly registrationExpiries: ReadonlyArray<number>;
-  readonly ownerRegistrationExpiries: ReadonlyMap<string, ReadonlyArray<number>>;
+  readonly registrationExpiries: ReadonlyArray<number>
+  readonly ownerRegistrationExpiries: ReadonlyMap<string, ReadonlyArray<number>>
 }
 
 interface MemorySubscriptionState extends RegistrationCapacity {
-  readonly sequence: number;
-  readonly retentionDeadline: number | null;
-  readonly tombstoneCount: number;
-  readonly eventKeys: ReadonlyArray<string>;
-  readonly deliveryKeys: ReadonlyArray<string>;
-  readonly maintenanceEvents: string;
-  readonly maintenanceDeliveries: string;
-  readonly recoveryCounts: ReadonlyMap<string, number>;
-  readonly eventDeliveryCounts: ReadonlyMap<string, number>;
-  readonly retentionHorizon: number | null;
-  readonly registrations: ReadonlyMap<string, string>;
-  readonly events: ReadonlyMap<string, string>;
-  readonly deliveries: ReadonlyMap<string, string>;
-  readonly registrationIndex: ReadonlyMap<string, RegistrationIndex>;
-  readonly candidateIndex: ReadonlyMap<string, ReadonlyArray<string>>;
-  readonly eventIndex: ReadonlyMap<string, EventIndex>;
-  readonly deliveryIndex: ReadonlyMap<string, DeliveryIndex>;
-  readonly ownerDeliveryCounts: ReadonlyMap<string, number>;
-  readonly liveDeliveryCount: number;
-  readonly pendingEventCount: number;
-  readonly scanCursors: SubscriptionScanCursors;
+  readonly sequence: number
+  readonly retentionDeadline: number | null
+  readonly tombstoneCount: number
+  readonly eventKeys: ReadonlyArray<string>
+  readonly deliveryKeys: ReadonlyArray<string>
+  readonly maintenanceEvents: string
+  readonly maintenanceDeliveries: string
+  readonly recoveryCounts: ReadonlyMap<string, number>
+  readonly eventDeliveryCounts: ReadonlyMap<string, number>
+  readonly retentionHorizon: number | null
+  readonly registrations: ReadonlyMap<string, string>
+  readonly events: ReadonlyMap<string, string>
+  readonly deliveries: ReadonlyMap<string, string>
+  readonly registrationIndex: ReadonlyMap<string, RegistrationIndex>
+  readonly candidateIndex: ReadonlyMap<string, ReadonlyArray<string>>
+  readonly eventIndex: ReadonlyMap<string, EventIndex>
+  readonly deliveryIndex: ReadonlyMap<string, DeliveryIndex>
+  readonly ownerDeliveryCounts: ReadonlyMap<string, number>
+  readonly liveDeliveryCount: number
+  readonly pendingEventCount: number
+  readonly scanCursors: SubscriptionScanCursors
 }
 
 interface RegistrationIndex {
-  readonly key: SubscriptionKey;
-  readonly ordinal: number;
-  readonly state: SubscriptionRecord["state"];
-  readonly recoveryKey: string | null;
-  readonly recoveryAt: number | null;
+  readonly key: SubscriptionKey
+  readonly ordinal: number
+  readonly state: SubscriptionRecord['state']
+  readonly recoveryKey: string | null
+  readonly recoveryAt: number | null
 }
 interface EventIndex {
-  readonly routingComplete: boolean;
-  readonly nextAttemptAtMillis: number;
+  readonly routingComplete: boolean
+  readonly nextAttemptAtMillis: number
 }
 interface DeliveryIndex {
-  readonly key: SubscriptionDeliveryKey;
-  readonly state: SubscriptionDelivery["state"];
-  readonly parked?: boolean;
-  readonly observeSettlement?: boolean;
-  readonly nextAttemptAtMillis: number;
+  readonly key: SubscriptionDeliveryKey
+  readonly state: SubscriptionDelivery['state']
+  readonly parked?: boolean
+  readonly observeSettlement?: boolean
+  readonly nextAttemptAtMillis: number
 }
 
-const error = (reason: SubscriptionError["reason"], code: string) =>
-  SubscriptionError.make({ reason, code });
+const error = (reason: SubscriptionError['reason'], code: string) => SubscriptionError.make({ reason, code })
 
 const samePartition = (left: SourcePartition, right: SourcePartition): boolean =>
-  left.tenantId === right.tenantId && left.address === right.address;
+  left.tenantId === right.tenantId && left.address === right.address
 
-const sameSource = (left: AcceptedEvent["source"], right: AcceptedEvent["source"]): boolean =>
-  left.name === right.name && left.version === right.version;
+const sameSource = (left: AcceptedEvent['source'], right: AcceptedEvent['source']): boolean =>
+  left.name === right.name && left.version === right.version
 
 const encode = <A, I>(
   schema: Schema.Codec<A, I>,
@@ -101,8 +100,8 @@ const encode = <A, I>(
 ): Result.Result<string, SubscriptionError> =>
   Result.try({
     try: () => Schema.encodeSync(Schema.fromJsonString(schema))(value),
-    catch: () => error("corrupt", code),
-  });
+    catch: () => error('corrupt', code),
+  })
 
 const decode = <A, I>(
   schema: Schema.Codec<A, I>,
@@ -111,17 +110,16 @@ const decode = <A, I>(
 ): Result.Result<A, SubscriptionError> =>
   Result.try({
     try: () => Schema.decodeSync(Schema.fromJsonString(schema))(value),
-    catch: () => error("corrupt", code),
-  });
+    catch: () => error('corrupt', code),
+  })
 
 const decodeEffect = <A, I>(schema: Schema.Codec<A, I>, value: string, code: string) =>
-  Effect.fromResult(decode(schema, value, code));
+  Effect.fromResult(decode(schema, value, code))
 
 const validate = <A, I>(schema: Schema.Codec<A, I>, value: unknown, code: string) =>
-  Schema.decodeUnknownEffect(schema)(value).pipe(Effect.mapError(() => error("validation", code)));
+  Schema.decodeUnknownEffect(schema)(value).pipe(Effect.mapError(() => error('validation', code)))
 
-const jsonBytes = (value: unknown): number =>
-  new TextEncoder().encode(JSON.stringify(value)).byteLength;
+const jsonBytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).byteLength
 
 const sameDeliveryIdentity = (left: SubscriptionDelivery, right: SubscriptionDelivery): boolean =>
   subscriptionDeliveryKeyString(left.key) === subscriptionDeliveryKeyString(right.key) &&
@@ -131,19 +129,19 @@ const sameDeliveryIdentity = (left: SubscriptionDelivery, right: SubscriptionDel
   left.threadId === right.threadId &&
   left.admissionKey === right.admissionKey &&
   left.subscriptionFingerprint === right.subscriptionFingerprint &&
-  left.eventDigest === right.eventDigest;
+  left.eventDigest === right.eventDigest
 
 const candidateIndexKey = (record: SubscriptionRecord): string =>
   JSON.stringify([
     record.configuration.source.name,
     record.configuration.source.version,
     record.configuration.matchingKey,
-  ]);
+  ])
 
 const eventCandidateIndexKey = (event: AcceptedEvent): string =>
-  JSON.stringify([event.source.name, event.source.version, event.matchingKey]);
+  JSON.stringify([event.source.name, event.source.version, event.matchingKey])
 
-const sameEventIdentity = sameAcceptedEventIdentity;
+const sameEventIdentity = sameAcceptedEventIdentity
 
 const deliveryBelongsTo = (
   delivery: SubscriptionDelivery,
@@ -152,77 +150,76 @@ const deliveryBelongsTo = (
 ): boolean =>
   subscriptionKeyString(delivery.key.subscription) === subscriptionKeyString(record.key) &&
   delivery.key.eventId === event.eventId &&
-  sameSource(delivery.source, event.source);
+  sameSource(delivery.source, event.source)
 
 // Ordered in-memory indexes allow bounded maintenance pages without scanning retained values.
 const removeKeys = (
   keys: ReadonlyArray<string>,
   removed: ReadonlySet<string>,
 ): ReadonlyArray<string> => {
-  if (removed.size === 0) return keys;
-  const result = [...keys];
+  if (removed.size === 0) return keys
+  const result = [...keys]
 
   for (const key of removed) {
-    const index = upperBound(result, key) - 1;
+    const index = upperBound(result, key) - 1
 
-    if (result[index] === key) result.splice(index, 1);
+    if (result[index] === key) result.splice(index, 1)
   }
 
-  return result;
-};
+  return result
+}
 
 const upperBound = (keys: ReadonlyArray<string>, after: string): number => {
-  let low = 0;
-  let high = keys.length;
+  let low = 0
+  let high = keys.length
 
   while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    const key = keys[middle];
+    const middle = Math.floor((low + high) / 2)
+    const key = keys[middle]
 
-    if (key !== undefined && compareScheduleNames(key, after) <= 0) low = middle + 1;
-    else high = middle;
+    if (key !== undefined && compareScheduleNames(key, after) <= 0) low = middle + 1
+    else high = middle
   }
 
-  return low;
-};
+  return low
+}
 
 const insertKey = (keys: ReadonlyArray<string>, key: string): ReadonlyArray<string> => {
-  const at = upperBound(keys, key);
+  const at = upperBound(keys, key)
 
-  if (at > 0 && keys[at - 1] === key) return keys;
+  if (at > 0 && keys[at - 1] === key) return keys
 
-  return [...keys.slice(0, at), key, ...keys.slice(at)];
-};
+  return [...keys.slice(0, at), key, ...keys.slice(at)]
+}
 
 // Count unexpired registrations without reading retained history. Keeping sorted expiry values
 // also makes clock changes safe; expiry alone never deletes or rewrites the canonical record.
 const expiryUpperBound = (expiries: ReadonlyArray<number>, nowMillis: number): number => {
-  let low = 0;
-  let high = expiries.length;
+  let low = 0
+  let high = expiries.length
 
   while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    const expiry = expiries[middle];
+    const middle = Math.floor((low + high) / 2)
+    const expiry = expiries[middle]
 
-    if (expiry !== undefined && expiry <= nowMillis) low = middle + 1;
-    else high = middle;
+    if (expiry !== undefined && expiry <= nowMillis) low = middle + 1
+    else high = middle
   }
 
-  return low;
-};
+  return low
+}
 
 const registrationCount = (
   current: MemorySubscriptionState,
   nowMillis: number,
   ownerId?: string,
 ): number => {
-  const expiries =
-    ownerId === undefined
-      ? current.registrationExpiries
-      : (current.ownerRegistrationExpiries.get(ownerId) ?? []);
+  const expiries = ownerId === undefined
+    ? current.registrationExpiries
+    : (current.ownerRegistrationExpiries.get(ownerId) ?? [])
 
-  return expiries.length - expiryUpperBound(expiries, nowMillis);
-};
+  return expiries.length - expiryUpperBound(expiries, nowMillis)
+}
 
 const registrationExpiriesAfter = (
   current: RegistrationCapacity,
@@ -230,56 +227,56 @@ const registrationExpiriesAfter = (
   after: SubscriptionRecord,
 ): RegistrationCapacity => {
   const expiry = (record: SubscriptionRecord | undefined) =>
-    record !== undefined && (record.state === "active" || record.state === "paused")
+    record !== undefined && (record.state === 'active' || record.state === 'paused')
       ? (record.configuration.expiresAtMillis ?? Number.POSITIVE_INFINITY)
-      : null;
+      : null
 
-  const previous = expiry(before);
-  const next = expiry(after);
+  const previous = expiry(before)
+  const next = expiry(after)
 
   const replace = (expiries: ReadonlyArray<number>): ReadonlyArray<number> => {
-    if (previous === next) return expiries;
-    const updated = [...expiries];
+    if (previous === next) return expiries
+    const updated = [...expiries]
 
-    if (previous !== null) updated.splice(expiryUpperBound(updated, previous) - 1, 1);
-    if (next !== null) updated.splice(expiryUpperBound(updated, next), 0, next);
+    if (previous !== null) updated.splice(expiryUpperBound(updated, previous) - 1, 1)
+    if (next !== null) updated.splice(expiryUpperBound(updated, next), 0, next)
 
-    return updated;
-  };
+    return updated
+  }
 
-  const owners = new Map(current.ownerRegistrationExpiries);
-  const expiries = replace(owners.get(after.key.ownerId) ?? []);
+  const owners = new Map(current.ownerRegistrationExpiries)
+  const expiries = replace(owners.get(after.key.ownerId) ?? [])
 
-  if (expiries.length === 0) owners.delete(after.key.ownerId);
-  else owners.set(after.key.ownerId, expiries);
+  if (expiries.length === 0) owners.delete(after.key.ownerId)
+  else owners.set(after.key.ownerId, expiries)
 
   return {
     registrationExpiries: replace(current.registrationExpiries),
     ownerRegistrationExpiries: owners,
-  };
-};
+  }
+}
 
 const recoveryCountsAfter = (
   current: MemorySubscriptionState,
   next: ReadonlyMap<string, RegistrationIndex>,
   keys: ReadonlyArray<string>,
 ): ReadonlyMap<string, number> => {
-  const counts = new Map(current.recoveryCounts);
+  const counts = new Map(current.recoveryCounts)
 
   for (const key of keys) {
-    const before = current.registrationIndex.get(key)?.recoveryKey;
-    const after = next.get(key)?.recoveryKey;
+    const before = current.registrationIndex.get(key)?.recoveryKey
+    const after = next.get(key)?.recoveryKey
 
-    if (before === after) continue;
-    if (before !== null && before !== undefined) counts.set(before, (counts.get(before) ?? 0) - 1);
-    if (after !== null && after !== undefined) counts.set(after, (counts.get(after) ?? 0) + 1);
+    if (before === after) continue
+    if (before !== null && before !== undefined) counts.set(before, (counts.get(before) ?? 0) - 1)
+    if (after !== null && after !== undefined) counts.set(after, (counts.get(after) ?? 0) + 1)
   }
 
-  return counts;
-};
+  return counts
+}
 
-const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition: SourcePartition) {
-  const partition = yield* validate(SourcePartition, ownedPartition, "partition");
+const makeMemorySubscriptionStore = Effect.fnUntraced(function*(ownedPartition: SourcePartition) {
+  const partition = yield* validate(SourcePartition, ownedPartition, 'partition')
 
   const state = yield* Ref.make<MemorySubscriptionState>({
     sequence: 0,
@@ -287,8 +284,8 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
     tombstoneCount: 0,
     eventKeys: [],
     deliveryKeys: [],
-    maintenanceEvents: "",
-    maintenanceDeliveries: "",
+    maintenanceEvents: '',
+    maintenanceDeliveries: '',
     recoveryCounts: new Map(),
     eventDeliveryCounts: new Map(),
     retentionHorizon: null,
@@ -304,10 +301,10 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
     ownerDeliveryCounts: new Map(),
     liveDeliveryCount: 0,
     pendingEventCount: 0,
-    scanCursors: { events: "", deliveries: "", recovery: 0 },
-  });
+    scanCursors: { events: '', deliveries: '', recovery: 0 },
+  })
 
-  const failpoint = yield* SubscriptionFailpoint;
+  const failpoint = yield* SubscriptionFailpoint
 
   const requirePartition = <A extends { readonly partition: SourcePartition }>(
     value: A,
@@ -315,21 +312,21 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
   ) =>
     samePartition(value.partition, partition)
       ? Effect.succeed(value)
-      : Effect.fail(error("validation", code));
+      : Effect.fail(error('validation', code))
 
   const requireKey = (key: SubscriptionKey, code: string) =>
     validate(SubscriptionKey, key, code).pipe(
       Effect.flatMap((decoded) => requirePartition(decoded, code)),
-    );
+    )
 
-  const register: SubscriptionStore["Service"]["register"] = Effect.fnUntraced(
-    function* (input, inputLimits) {
-      const record = yield* validate(SubscriptionRecord, input, "register-record");
-      const limits = yield* validate(SubscriptionLimits, inputLimits, "register-limits");
+  const register: SubscriptionStore['Service']['register'] = Effect.fnUntraced(
+    function*(input, inputLimits) {
+      const record = yield* validate(SubscriptionRecord, input, 'register-record')
+      const limits = yield* validate(SubscriptionLimits, inputLimits, 'register-limits')
 
-      yield* requirePartition(record.key, "register-partition");
-      yield* failpoint.hit("subscription:register:before");
-      const nowMillis = yield* Clock.currentTimeMillis;
+      yield* requirePartition(record.key, 'register-partition')
+      yield* failpoint.hit('subscription:register:before')
+      const nowMillis = yield* Clock.currentTimeMillis
 
       const result = yield* Effect.uninterruptible(
         Ref.modify(
@@ -340,47 +337,52 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
             Result.Result<SubscriptionRecord, SubscriptionError>,
             MemorySubscriptionState,
           ] => {
-            const key = subscriptionKeyString(record.key);
-            const existingText = current.registrations.get(key);
+            const key = subscriptionKeyString(record.key)
+            const existingText = current.registrations.get(key)
 
             if (existingText !== undefined) {
-              const existing = decode(SubscriptionRecord, existingText, "register-existing");
+              const existing = decode(SubscriptionRecord, existingText, 'register-existing')
 
-              if (Result.isFailure(existing)) return [Result.fail(existing.failure), current];
+              if (Result.isFailure(existing)) return [Result.fail(existing.failure), current]
 
               return existing.success.creationFingerprint === record.creationFingerprint
                 ? [Result.succeed(existing.success), current]
-                : [Result.fail(error("conflict", "registration-identity")), current];
+                : [Result.fail(error('conflict', 'registration-identity')), current]
             }
-            if (jsonBytes(record.configuration.context) > limits.maxContextBytes)
-              return [Result.fail(error("capacity", "context-bytes")), current];
-            if (jsonBytes(record.configuration.parameters) > limits.maxPayloadBytes)
-              return [Result.fail(error("capacity", "parameters-bytes")), current];
+            if (jsonBytes(record.configuration.context) > limits.maxContextBytes) {
+              return [Result.fail(error('capacity', 'context-bytes')), current]
+            }
+            if (jsonBytes(record.configuration.parameters) > limits.maxPayloadBytes) {
+              return [Result.fail(error('capacity', 'parameters-bytes')), current]
+            }
             if (
               record.configuration.expiresAtMillis !== null &&
               record.configuration.expiresAtMillis - record.createdAtMillis >
                 limits.maxLifetimeMillis
-            )
-              return [Result.fail(error("capacity", "lifetime")), current];
+            ) {
+              return [Result.fail(error('capacity', 'lifetime')), current]
+            }
             if (
               subscriptionUsesCapacity(record, nowMillis) &&
               registrationCount(current, nowMillis) >= limits.maxRegistrations
-            )
-              return [Result.fail(error("capacity", "registrations")), current];
+            ) {
+              return [Result.fail(error('capacity', 'registrations')), current]
+            }
             if (
               subscriptionUsesCapacity(record, nowMillis) &&
               registrationCount(current, nowMillis, record.key.ownerId) >=
                 limits.maxRegistrationsPerOwner
-            )
-              return [Result.fail(error("capacity", "owner-registrations")), current];
-            const assigned = { ...record, ordinal: current.sequence + 1 };
-            const encoded = encode(SubscriptionRecord, assigned, "register-encode");
+            ) {
+              return [Result.fail(error('capacity', 'owner-registrations')), current]
+            }
+            const assigned = { ...record, ordinal: current.sequence + 1 }
+            const encoded = encode(SubscriptionRecord, assigned, 'register-encode')
 
-            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current];
-            const registrations = new Map(current.registrations);
+            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current]
+            const registrations = new Map(current.registrations)
 
-            registrations.set(key, encoded.success);
-            const registrationIndex = new Map(current.registrationIndex);
+            registrations.set(key, encoded.success)
+            const registrationIndex = new Map(current.registrationIndex)
 
             registrationIndex.set(key, {
               key: assigned.key,
@@ -388,11 +390,11 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
               state: assigned.state,
               recoveryKey: assigned.recovery === null ? null : candidateIndexKey(assigned),
               recoveryAt: assigned.recovery?.nextAttemptAtMillis ?? null,
-            });
-            const candidateIndex = new Map(current.candidateIndex);
-            const candidateKey = candidateIndexKey(assigned);
+            })
+            const candidateIndex = new Map(current.candidateIndex)
+            const candidateKey = candidateIndexKey(assigned)
 
-            candidateIndex.set(candidateKey, [...(candidateIndex.get(candidateKey) ?? []), key]);
+            candidateIndex.set(candidateKey, [...(candidateIndex.get(candidateKey) ?? []), key])
 
             return [
               Result.succeed(assigned),
@@ -405,57 +407,58 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 candidateIndex,
                 ...registrationExpiriesAfter(current, undefined, assigned),
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
+      ).pipe(Effect.flatMap(Effect.fromResult))
 
-      yield* failpoint.hit("subscription:register:after");
+      yield* failpoint.hit('subscription:register:after')
 
-      return result;
+      return result
     },
-  );
+  )
 
-  const get: SubscriptionStore["Service"]["get"] = Effect.fnUntraced(function* (input) {
-    const key = yield* requireKey(input, "get-key");
-    const text = (yield* Ref.get(state)).registrations.get(subscriptionKeyString(key));
+  const get: SubscriptionStore['Service']['get'] = Effect.fnUntraced(function*(input) {
+    const key = yield* requireKey(input, 'get-key')
+    const text = (yield* Ref.get(state)).registrations.get(subscriptionKeyString(key))
 
-    return text === undefined ? null : yield* decodeEffect(SubscriptionRecord, text, "get-record");
-  });
+    return text === undefined ? null : yield* decodeEffect(SubscriptionRecord, text, 'get-record')
+  })
 
-  const list: SubscriptionStore["Service"]["list"] = Effect.fnUntraced(
-    function* (ownerId, after, limit) {
-      if (!Number.isSafeInteger(after) || after < 0 || !Number.isSafeInteger(limit) || limit <= 0)
-        return yield* error("validation", "list-page");
-      const current = yield* Ref.get(state);
-      const records: Array<SubscriptionRecord> = [];
+  const list: SubscriptionStore['Service']['list'] = Effect.fnUntraced(
+    function*(ownerId, after, limit) {
+      if (!Number.isSafeInteger(after) || after < 0 || !Number.isSafeInteger(limit) || limit <= 0) {
+        return yield* error('validation', 'list-page')
+      }
+      const current = yield* Ref.get(state)
+      const records: Array<SubscriptionRecord> = []
 
       for (const [storageKey, indexed] of current.registrationIndex) {
-        if (indexed.key.ownerId !== ownerId || indexed.ordinal <= after) continue;
-        const text = current.registrations.get(storageKey);
+        if (indexed.key.ownerId !== ownerId || indexed.ordinal <= after) continue
+        const text = current.registrations.get(storageKey)
 
-        if (text === undefined) return yield* error("corrupt", "list-index");
-        records.push(yield* decodeEffect(SubscriptionRecord, text, "list-record"));
+        if (text === undefined) return yield* error('corrupt', 'list-index')
+        records.push(yield* decodeEffect(SubscriptionRecord, text, 'list-record'))
       }
-      records.sort((a, b) => a.ordinal - b.ordinal);
+      records.sort((a, b) => a.ordinal - b.ordinal)
 
-      return records.slice(0, limit);
+      return records.slice(0, limit)
     },
-  );
+  )
 
-  const change: SubscriptionStore["Service"]["change"] = Effect.fnUntraced(function* (
+  const change: SubscriptionStore['Service']['change'] = Effect.fnUntraced(function*(
     input,
     expectedRevision,
     inputChange,
     inputLimits = defaultSubscriptionLimits,
   ) {
-    const key = yield* requireKey(input, "change-key");
-    const change = yield* validate(SubscriptionChange, inputChange, "change");
-    const limits = yield* validate(SubscriptionLimits, inputLimits, "change-limits");
+    const key = yield* requireKey(input, 'change-key')
+    const change = yield* validate(SubscriptionChange, inputChange, 'change')
+    const limits = yield* validate(SubscriptionLimits, inputLimits, 'change-limits')
 
-    yield* validate(Schema.Int.check(Schema.isGreaterThan(0)), expectedRevision, "revision");
-    yield* failpoint.hit("subscription:change:before");
-    const nowMillis = yield* Clock.currentTimeMillis;
+    yield* validate(Schema.Int.check(Schema.isGreaterThan(0)), expectedRevision, 'revision')
+    yield* failpoint.hit('subscription:change:before')
+    const nowMillis = yield* Clock.currentTimeMillis
 
     const updated = yield* Effect.uninterruptible(
       Ref.modify(
@@ -466,35 +469,37 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
           Result.Result<SubscriptionRecord, SubscriptionError>,
           MemorySubscriptionState,
         ] => {
-          const storageKey = subscriptionKeyString(key);
-          const text = current.registrations.get(storageKey);
+          const storageKey = subscriptionKeyString(key)
+          const text = current.registrations.get(storageKey)
 
-          if (text === undefined) return [Result.fail(error("not-found", "subscription")), current];
-          const existing = decode(SubscriptionRecord, text, "change-record");
+          if (text === undefined) return [Result.fail(error('not-found', 'subscription')), current]
+          const existing = decode(SubscriptionRecord, text, 'change-record')
 
-          if (Result.isFailure(existing)) return [existing, current];
-          const updated = applySubscriptionChange(existing.success, expectedRevision, change);
+          if (Result.isFailure(existing)) return [existing, current]
+          const updated = applySubscriptionChange(existing.success, expectedRevision, change)
 
-          if (Result.isFailure(updated)) return [updated, current];
+          if (Result.isFailure(updated)) return [updated, current]
           if (
             !subscriptionUsesCapacity(existing.success, nowMillis) &&
             subscriptionUsesCapacity(updated.success, nowMillis)
           ) {
-            if (registrationCount(current, nowMillis) >= limits.maxRegistrations)
-              return [Result.fail(error("capacity", "registrations")), current];
+            if (registrationCount(current, nowMillis) >= limits.maxRegistrations) {
+              return [Result.fail(error('capacity', 'registrations')), current]
+            }
             if (
               registrationCount(current, nowMillis, key.ownerId) >= limits.maxRegistrationsPerOwner
-            )
-              return [Result.fail(error("capacity", "owner-registrations")), current];
+            ) {
+              return [Result.fail(error('capacity', 'owner-registrations')), current]
+            }
           }
-          const revised = { ...updated.success, ordinal: current.sequence + 1 };
-          const encoded = encode(SubscriptionRecord, revised, "change-encode");
+          const revised = { ...updated.success, ordinal: current.sequence + 1 }
+          const encoded = encode(SubscriptionRecord, revised, 'change-encode')
 
-          if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current];
-          const registrations = new Map(current.registrations);
+          if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current]
+          const registrations = new Map(current.registrations)
 
-          registrations.set(storageKey, encoded.success);
-          const registrationIndex = new Map(current.registrationIndex);
+          registrations.set(storageKey, encoded.success)
+          const registrationIndex = new Map(current.registrationIndex)
 
           registrationIndex.set(storageKey, {
             key,
@@ -502,16 +507,16 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
             state: revised.state,
             recoveryKey: revised.recovery === null ? null : candidateIndexKey(revised),
             recoveryAt: revised.recovery?.nextAttemptAtMillis ?? null,
-          });
-          const candidateIndex = new Map(current.candidateIndex);
-          const oldKey = candidateIndexKey(existing.success);
-          const nextKey = candidateIndexKey(revised);
+          })
+          const candidateIndex = new Map(current.candidateIndex)
+          const oldKey = candidateIndexKey(existing.success)
+          const nextKey = candidateIndexKey(revised)
 
           {
             candidateIndex.set(
               oldKey,
               (candidateIndex.get(oldKey) ?? []).filter((key) => key !== storageKey),
-            );
+            )
             candidateIndex.set(
               nextKey,
               [...(candidateIndex.get(nextKey) ?? []), storageKey].sort(
@@ -519,7 +524,7 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                   (registrationIndex.get(a)?.ordinal ?? 0) -
                   (registrationIndex.get(b)?.ordinal ?? 0),
               ),
-            );
+            )
           }
 
           return [
@@ -533,21 +538,21 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
               ...registrationExpiriesAfter(current, existing.success, revised),
               recoveryCounts: recoveryCountsAfter(current, registrationIndex, [storageKey]),
             },
-          ];
+          ]
         },
       ),
-    ).pipe(Effect.flatMap(Effect.fromResult));
+    ).pipe(Effect.flatMap(Effect.fromResult))
 
-    yield* failpoint.hit("subscription:change:after");
+    yield* failpoint.hit('subscription:change:after')
 
-    return updated;
-  });
+    return updated
+  })
 
-  const cancel: SubscriptionStore["Service"]["cancel"] = Effect.fnUntraced(
-    function* (input, expectedRevision) {
-      const key = yield* requireKey(input, "cancel-key");
+  const cancel: SubscriptionStore['Service']['cancel'] = Effect.fnUntraced(
+    function*(input, expectedRevision) {
+      const key = yield* requireKey(input, 'cancel-key')
 
-      yield* failpoint.hit("subscription:cancel:before");
+      yield* failpoint.hit('subscription:cancel:before')
 
       const result = yield* Effect.uninterruptible(
         Ref.modify(
@@ -558,60 +563,64 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
             Result.Result<SubscriptionRecord, SubscriptionError>,
             MemorySubscriptionState,
           ] => {
-            const storageKey = subscriptionKeyString(key);
-            const text = current.registrations.get(storageKey);
+            const storageKey = subscriptionKeyString(key)
+            const text = current.registrations.get(storageKey)
 
-            if (text === undefined)
-              return [Result.fail(error("not-found", "subscription")), current];
-            const decoded = decode(SubscriptionRecord, text, "cancel-record");
+            if (text === undefined) {
+              return [Result.fail(error('not-found', 'subscription')), current]
+            }
+            const decoded = decode(SubscriptionRecord, text, 'cancel-record')
 
-            if (Result.isFailure(decoded)) return [decoded, current];
+            if (Result.isFailure(decoded)) return [decoded, current]
             if (
               expectedRevision !== undefined &&
               expectedRevision !== decoded.success.configurationRevision &&
               !(
-                decoded.success.state === "cancelled" &&
+                decoded.success.state === 'cancelled' &&
                 expectedRevision + 1 === decoded.success.configurationRevision
               )
-            )
+            ) {
               return [
                 Result.fail(
                   SubscriptionError.make({
-                    reason: "conflict",
-                    code: "configuration-revision",
+                    reason: 'conflict',
+                    code: 'configuration-revision',
                     currentRevision: decoded.success.configurationRevision,
                     currentState: decoded.success.state,
                   }),
                 ),
                 current,
-              ];
-            if (decoded.success.state === "cancelled")
-              return [Result.succeed(decoded.success), current];
+              ]
+            }
+            if (decoded.success.state === 'cancelled') {
+              return [Result.succeed(decoded.success), current]
+            }
 
             const cancelled = {
               ...decoded.success,
               configurationRevision: decoded.success.configurationRevision + 1,
-              state: "cancelled" as const,
+              state: 'cancelled' as const,
               recovery: null,
-            };
+            }
 
-            const encoded = encode(SubscriptionRecord, cancelled, "cancel-encode");
+            const encoded = encode(SubscriptionRecord, cancelled, 'cancel-encode')
 
-            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current];
-            const registrations = new Map(current.registrations);
+            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current]
+            const registrations = new Map(current.registrations)
 
-            registrations.set(storageKey, encoded.success);
-            const registrationIndex = new Map(current.registrationIndex);
-            const indexed = registrationIndex.get(storageKey);
+            registrations.set(storageKey, encoded.success)
+            const registrationIndex = new Map(current.registrationIndex)
+            const indexed = registrationIndex.get(storageKey)
 
-            if (indexed === undefined)
-              return [Result.fail(error("corrupt", "cancel-index")), current];
+            if (indexed === undefined) {
+              return [Result.fail(error('corrupt', 'cancel-index')), current]
+            }
             registrationIndex.set(storageKey, {
               ...indexed,
-              state: "cancelled",
+              state: 'cancelled',
               recoveryAt: null,
               recoveryKey: null,
-            });
+            })
 
             return [
               Result.succeed(cancelled),
@@ -622,25 +631,25 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 ...registrationExpiriesAfter(current, decoded.success, cancelled),
                 recoveryCounts: recoveryCountsAfter(current, registrationIndex, [storageKey]),
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
+      ).pipe(Effect.flatMap(Effect.fromResult))
 
-      yield* failpoint.hit("subscription:cancel:after");
+      yield* failpoint.hit('subscription:cancel:after')
 
-      return result;
+      return result
     },
-  );
+  )
 
-  const accept: SubscriptionStore["Service"]["accept"] = Effect.fnUntraced(
-    function* (input, inputLimits) {
-      const event = yield* validate(AcceptedEvent, input, "accept-event");
-      const currentTimeMillis = yield* Clock.currentTimeMillis;
-      const limits = yield* validate(SubscriptionLimits, inputLimits, "accept-limits");
+  const accept: SubscriptionStore['Service']['accept'] = Effect.fnUntraced(
+    function*(input, inputLimits) {
+      const event = yield* validate(AcceptedEvent, input, 'accept-event')
+      const currentTimeMillis = yield* Clock.currentTimeMillis
+      const limits = yield* validate(SubscriptionLimits, inputLimits, 'accept-limits')
 
-      yield* requirePartition(event, "accept-partition");
-      yield* failpoint.hit("subscription:accept:before");
+      yield* requirePartition(event, 'accept-partition')
+      yield* failpoint.hit('subscription:accept:before')
 
       const result = yield* Effect.uninterruptible(
         Ref.modify(
@@ -651,29 +660,32 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
             Result.Result<AcceptedEvent, SubscriptionError>,
             MemorySubscriptionState,
           ] => {
-            const existingText = current.events.get(event.eventId);
+            const existingText = current.events.get(event.eventId)
 
             if (existingText !== undefined) {
-              const existing = decode(AcceptedEvent, existingText, "accept-existing");
+              const existing = decode(AcceptedEvent, existingText, 'accept-existing')
 
-              if (Result.isFailure(existing)) return [Result.fail(existing.failure), current];
+              if (Result.isFailure(existing)) return [Result.fail(existing.failure), current]
 
               return sameEventIdentity(existing.success, event)
                 ? [Result.succeed(existing.success), current]
-                : [Result.fail(error("conflict", "event-identity")), current];
+                : [Result.fail(error('conflict', 'event-identity')), current]
             }
             if (
               current.retentionHorizon !== null &&
               current.retentionHorizon !== limits.retention?.replayHorizonMillis
-            )
-              return [Result.fail(error("conflict", "retention-horizon")), current];
-            const horizon = validateEventRetention(event, limits, currentTimeMillis);
+            ) {
+              return [Result.fail(error('conflict', 'retention-horizon')), current]
+            }
+            const horizon = validateEventRetention(event, limits, currentTimeMillis)
 
-            if (Result.isFailure(horizon)) return [Result.fail(horizon.failure), current];
-            if (jsonBytes(event.payload) > limits.maxPayloadBytes)
-              return [Result.fail(error("capacity", "payload-bytes")), current];
-            if (current.pendingEventCount >= limits.maxEvents)
-              return [Result.fail(error("capacity", "events")), current];
+            if (Result.isFailure(horizon)) return [Result.fail(horizon.failure), current]
+            if (jsonBytes(event.payload) > limits.maxPayloadBytes) {
+              return [Result.fail(error('capacity', 'payload-bytes')), current]
+            }
+            if (current.pendingEventCount >= limits.maxEvents) {
+              return [Result.fail(error('capacity', 'events')), current]
+            }
 
             const accepted: AcceptedEvent = {
               ...event,
@@ -681,20 +693,20 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
               cursor: 0,
               routingComplete: false,
               routingFailure: null,
-            };
+            }
 
-            const encoded = encode(AcceptedEvent, accepted, "accept-encode");
+            const encoded = encode(AcceptedEvent, accepted, 'accept-encode')
 
-            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current];
-            const events = new Map(current.events);
+            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current]
+            const events = new Map(current.events)
 
-            events.set(accepted.eventId, encoded.success);
-            const eventIndex = new Map(current.eventIndex);
+            events.set(accepted.eventId, encoded.success)
+            const eventIndex = new Map(current.eventIndex)
 
             eventIndex.set(accepted.eventId, {
               routingComplete: false,
               nextAttemptAtMillis: accepted.nextAttemptAtMillis,
-            });
+            })
 
             return [
               Result.succeed(accepted),
@@ -706,177 +718,187 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 pendingEventCount: current.pendingEventCount + 1,
                 eventKeys: insertKey(current.eventKeys, accepted.eventId),
                 retentionHorizon: limits.retention?.replayHorizonMillis ?? current.retentionHorizon,
-                retentionDeadline:
-                  limits.retention === undefined
-                    ? current.retentionDeadline
-                    : accepted.acceptedAtMillis,
+                retentionDeadline: limits.retention === undefined
+                  ? current.retentionDeadline
+                  : accepted.acceptedAtMillis,
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
+      ).pipe(Effect.flatMap(Effect.fromResult))
 
-      yield* failpoint.hit("subscription:accept:after");
+      yield* failpoint.hit('subscription:accept:after')
 
-      return result;
+      return result
     },
-  );
+  )
 
-  const event: SubscriptionStore["Service"]["event"] = Effect.fnUntraced(function* (eventId) {
-    const text = (yield* Ref.get(state)).events.get(eventId);
+  const event: SubscriptionStore['Service']['event'] = Effect.fnUntraced(function*(eventId) {
+    const text = (yield* Ref.get(state)).events.get(eventId)
 
-    return text === undefined ? null : yield* decodeEffect(AcceptedEvent, text, "event-record");
-  });
+    return text === undefined ? null : yield* decodeEffect(AcceptedEvent, text, 'event-record')
+  })
 
-  const pendingEvents: SubscriptionStore["Service"]["pendingEvents"] = Effect.fnUntraced(
-    function* (nowMillis, after, limit) {
-      const events: Array<string> = [];
+  const pendingEvents: SubscriptionStore['Service']['pendingEvents'] = Effect.fnUntraced(
+    function*(nowMillis, after, limit) {
+      const events: Array<string> = []
 
       for (const [eventId, indexed] of (yield* Ref.get(state)).eventIndex) {
         if (
           !indexed.routingComplete &&
           indexed.nextAttemptAtMillis <= nowMillis &&
           compareScheduleNames(eventId, after) > 0
-        )
-          events.push(eventId);
+        ) {
+          events.push(eventId)
+        }
       }
-      events.sort(compareScheduleNames);
+      events.sort(compareScheduleNames)
 
-      return events.slice(0, limit);
+      return events.slice(0, limit)
     },
-  );
+  )
 
-  const candidates: SubscriptionStore["Service"]["candidates"] = Effect.fnUntraced(
-    function* (input, limit) {
-      const accepted = yield* validate(AcceptedEvent, input, "candidates-event");
+  const candidates: SubscriptionStore['Service']['candidates'] = Effect.fnUntraced(
+    function*(input, limit) {
+      const accepted = yield* validate(AcceptedEvent, input, 'candidates-event')
 
-      yield* requirePartition(accepted, "candidates-partition");
-      const stored = yield* event(accepted.eventId);
+      yield* requirePartition(accepted, 'candidates-partition')
+      const stored = yield* event(accepted.eventId)
 
-      if (stored === null || !sameEventIdentity(stored, accepted))
-        return yield* error(stored === null ? "not-found" : "conflict", "event");
-      const current = yield* Ref.get(state);
-      const records: Array<SubscriptionRecord> = [];
+      if (stored === null || !sameEventIdentity(stored, accepted)) {
+        return yield* error(stored === null ? 'not-found' : 'conflict', 'event')
+      }
+      const current = yield* Ref.get(state)
+      const records: Array<SubscriptionRecord> = []
 
       for (const storageKey of current.candidateIndex.get(eventCandidateIndexKey(stored)) ?? []) {
-        const indexed = current.registrationIndex.get(storageKey);
+        const indexed = current.registrationIndex.get(storageKey)
 
-        if (indexed === undefined) return yield* error("corrupt", "candidate-index");
-        if (indexed.ordinal <= stored.cursor || indexed.ordinal > stored.cutoff) continue;
-        const text = current.registrations.get(storageKey);
+        if (indexed === undefined) return yield* error('corrupt', 'candidate-index')
+        if (indexed.ordinal <= stored.cursor || indexed.ordinal > stored.cutoff) continue
+        const text = current.registrations.get(storageKey)
 
-        if (text === undefined) return yield* error("corrupt", "candidate-record");
-        records.push(yield* decodeEffect(SubscriptionRecord, text, "candidate-record"));
+        if (text === undefined) return yield* error('corrupt', 'candidate-record')
+        records.push(yield* decodeEffect(SubscriptionRecord, text, 'candidate-record'))
       }
-      records.sort((a, b) => a.ordinal - b.ordinal);
+      records.sort((a, b) => a.ordinal - b.ordinal)
 
-      return records.slice(0, limit);
+      return records.slice(0, limit)
     },
-  );
+  )
 
-  const select: SubscriptionStore["Service"]["select"] = Effect.fnUntraced(
-    function* (inputEvent, inputDeliveries, cursor, complete, nowMillis, inputLimits) {
-      const suppliedEvent = yield* validate(AcceptedEvent, inputEvent, "select-event");
+  const select: SubscriptionStore['Service']['select'] = Effect.fnUntraced(
+    function*(inputEvent, inputDeliveries, cursor, complete, nowMillis, inputLimits) {
+      const suppliedEvent = yield* validate(AcceptedEvent, inputEvent, 'select-event')
 
       const deliveries = yield* validate(
         Schema.Array(SubscriptionDelivery),
         inputDeliveries,
-        "select-deliveries",
-      );
+        'select-deliveries',
+      )
 
       if (
         new Set(deliveries.map((delivery) => subscriptionDeliveryKeyString(delivery.key))).size !==
-        deliveries.length
-      )
-        return yield* error("validation", "duplicate-delivery");
-      const limits = yield* validate(SubscriptionLimits, inputLimits, "select-limits");
+          deliveries.length
+      ) {
+        return yield* error('validation', 'duplicate-delivery')
+      }
+      const limits = yield* validate(SubscriptionLimits, inputLimits, 'select-limits')
 
-      yield* requirePartition(suppliedEvent, "select-partition");
-      yield* failpoint.hit("subscription:select:before");
-      const effectiveNowMillis = Math.max(nowMillis, yield* Clock.currentTimeMillis);
+      yield* requirePartition(suppliedEvent, 'select-partition')
+      yield* failpoint.hit('subscription:select:before')
+      const effectiveNowMillis = Math.max(nowMillis, yield* Clock.currentTimeMillis)
 
       yield* Effect.uninterruptible(
         Ref.modify(
           state,
           (current): readonly [Result.Result<void, SubscriptionError>, MemorySubscriptionState] => {
-            const eventText = current.events.get(suppliedEvent.eventId);
+            const eventText = current.events.get(suppliedEvent.eventId)
 
-            if (eventText === undefined) return [Result.fail(error("not-found", "event")), current];
-            const decodedEvent = decode(AcceptedEvent, eventText, "select-event-record");
+            if (eventText === undefined) return [Result.fail(error('not-found', 'event')), current]
+            const decodedEvent = decode(AcceptedEvent, eventText, 'select-event-record')
 
-            if (Result.isFailure(decodedEvent)) return [Result.fail(decodedEvent.failure), current];
-            const accepted = decodedEvent.success;
+            if (Result.isFailure(decodedEvent)) return [Result.fail(decodedEvent.failure), current]
+            const accepted = decodedEvent.success
 
             if (
               !sameEventIdentity(accepted, suppliedEvent) ||
               suppliedEvent.cursor !== accepted.cursor
-            )
-              return [Result.fail(error("conflict", "event-cursor")), current];
-            if (accepted.routingComplete)
+            ) {
+              return [Result.fail(error('conflict', 'event-cursor')), current]
+            }
+            if (accepted.routingComplete) {
               return [
                 complete && cursor === accepted.cursor
                   ? Result.void
-                  : Result.fail(error("conflict", "routing-complete")),
+                  : Result.fail(error('conflict', 'routing-complete')),
                 current,
-              ];
+              ]
+            }
             if (
               !Number.isSafeInteger(cursor) ||
               cursor < accepted.cursor ||
               cursor > accepted.cutoff
-            )
-              return [Result.fail(error("validation", "cursor")), current];
+            ) {
+              return [Result.fail(error('validation', 'cursor')), current]
+            }
 
-            const additions: Array<readonly [string, string]> = [];
-            const updates: Array<readonly [string, string]> = [];
-            const additionIndex: Array<readonly [string, DeliveryIndex, string]> = [];
-            const registrationUpdates: Array<readonly [string, RegistrationIndex]> = [];
-            const owners = new Map(current.ownerDeliveryCounts);
+            const additions: Array<readonly [string, string]> = []
+            const updates: Array<readonly [string, string]> = []
+            const additionIndex: Array<readonly [string, DeliveryIndex, string]> = []
+            const registrationUpdates: Array<readonly [string, RegistrationIndex]> = []
+            const owners = new Map(current.ownerDeliveryCounts)
 
             let registrationCapacity: RegistrationCapacity = {
               registrationExpiries: current.registrationExpiries,
               ownerRegistrationExpiries: current.ownerRegistrationExpiries,
-            };
+            }
 
             for (const delivery of deliveries) {
               const recordText = current.registrations.get(
                 subscriptionKeyString(delivery.key.subscription),
-              );
+              )
 
-              if (recordText === undefined)
-                return [Result.fail(error("not-found", "subscription")), current];
-              const record = decode(SubscriptionRecord, recordText, "select-registration");
+              if (recordText === undefined) {
+                return [Result.fail(error('not-found', 'subscription')), current]
+              }
+              const record = decode(SubscriptionRecord, recordText, 'select-registration')
 
-              if (Result.isFailure(record)) return [Result.fail(record.failure), current];
+              if (Result.isFailure(record)) return [Result.fail(record.failure), current]
               if (
                 !deliveryBelongsTo(delivery, record.success, accepted) ||
                 !subscriptionDeliveryCanSelect(delivery, record.success, accepted) ||
                 record.success.ordinal <= accepted.cursor ||
                 record.success.ordinal > cursor
-              )
-                return [Result.fail(error("conflict", "selection")), current];
-              if (!subscriptionCanSelect(record.success, accepted, effectiveNowMillis, false))
-                continue;
-              const deliveryKey = subscriptionDeliveryKeyString(delivery.key);
-              const existingText = current.deliveries.get(deliveryKey);
+              ) {
+                return [Result.fail(error('conflict', 'selection')), current]
+              }
+              if (!subscriptionCanSelect(record.success, accepted, effectiveNowMillis, false)) {
+                continue
+              }
+              const deliveryKey = subscriptionDeliveryKeyString(delivery.key)
+              const existingText = current.deliveries.get(deliveryKey)
 
               if (existingText !== undefined) {
-                const existing = decode(SubscriptionDelivery, existingText, "select-existing");
+                const existing = decode(SubscriptionDelivery, existingText, 'select-existing')
 
-                if (Result.isFailure(existing)) return [Result.fail(existing.failure), current];
-                if (!sameDeliveryIdentity(existing.success, delivery))
-                  return [Result.fail(error("conflict", "delivery-identity")), current];
-                continue;
+                if (Result.isFailure(existing)) return [Result.fail(existing.failure), current]
+                if (!sameDeliveryIdentity(existing.success, delivery)) {
+                  return [Result.fail(error('conflict', 'delivery-identity')), current]
+                }
+                continue
               }
 
               const encodedDelivery = encode(
                 SubscriptionDelivery,
                 delivery,
-                "select-delivery-encode",
-              );
+                'select-delivery-encode',
+              )
 
-              if (Result.isFailure(encodedDelivery))
-                return [Result.fail(encodedDelivery.failure), current];
-              additions.push([deliveryKey, encodedDelivery.success]);
+              if (Result.isFailure(encodedDelivery)) {
+                return [Result.fail(encodedDelivery.failure), current]
+              }
+              additions.push([deliveryKey, encodedDelivery.success])
               additionIndex.push([
                 deliveryKey,
                 {
@@ -885,82 +907,86 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                   nextAttemptAtMillis: delivery.retry.nextAttemptAtMillis,
                 },
                 record.success.key.ownerId,
-              ]);
-              const ownerId = record.success.key.ownerId;
+              ])
+              const ownerId = record.success.key.ownerId
 
-              owners.set(ownerId, (owners.get(ownerId) ?? 0) + 1);
-              if ((owners.get(ownerId) ?? 0) > limits.maxDeliveriesPerOwner)
-                return [Result.fail(error("capacity", "owner-deliveries")), current];
-              if (record.success.configuration.mode === "once") {
-                const consumed = { ...record.success, state: "consumed" as const, recovery: null };
+              owners.set(ownerId, (owners.get(ownerId) ?? 0) + 1)
+              if ((owners.get(ownerId) ?? 0) > limits.maxDeliveriesPerOwner) {
+                return [Result.fail(error('capacity', 'owner-deliveries')), current]
+              }
+              if (record.success.configuration.mode === 'once') {
+                const consumed = { ...record.success, state: 'consumed' as const, recovery: null }
 
                 const encodedRecord = encode(
                   SubscriptionRecord,
                   consumed,
-                  "select-registration-encode",
-                );
+                  'select-registration-encode',
+                )
 
-                if (Result.isFailure(encodedRecord))
-                  return [Result.fail(encodedRecord.failure), current];
-                const consumedKey = subscriptionKeyString(consumed.key);
+                if (Result.isFailure(encodedRecord)) {
+                  return [Result.fail(encodedRecord.failure), current]
+                }
+                const consumedKey = subscriptionKeyString(consumed.key)
 
-                updates.push([consumedKey, encodedRecord.success]);
-                const indexed = current.registrationIndex.get(consumedKey);
+                updates.push([consumedKey, encodedRecord.success])
+                const indexed = current.registrationIndex.get(consumedKey)
 
-                if (indexed === undefined)
-                  return [Result.fail(error("corrupt", "selection-index")), current];
+                if (indexed === undefined) {
+                  return [Result.fail(error('corrupt', 'selection-index')), current]
+                }
                 registrationUpdates.push([
                   consumedKey,
-                  { ...indexed, state: "consumed", recoveryAt: null, recoveryKey: null },
-                ]);
+                  { ...indexed, state: 'consumed', recoveryAt: null, recoveryKey: null },
+                ])
                 registrationCapacity = registrationExpiriesAfter(
                   registrationCapacity,
                   record.success,
                   consumed,
-                );
+                )
               }
             }
-            if (current.liveDeliveryCount + additions.length > limits.maxDeliveries)
-              return [Result.fail(error("capacity", "deliveries")), current];
-            const registrations = new Map(current.registrations);
+            if (current.liveDeliveryCount + additions.length > limits.maxDeliveries) {
+              return [Result.fail(error('capacity', 'deliveries')), current]
+            }
+            const registrations = new Map(current.registrations)
 
-            for (const [key, value] of updates) registrations.set(key, value);
-            const nextDeliveries = new Map(current.deliveries);
+            for (const [key, value] of updates) registrations.set(key, value)
+            const nextDeliveries = new Map(current.deliveries)
 
-            for (const [key, value] of additions) nextDeliveries.set(key, value);
-            const deliveryIndex = new Map(current.deliveryIndex);
+            for (const [key, value] of additions) nextDeliveries.set(key, value)
+            const deliveryIndex = new Map(current.deliveryIndex)
 
-            for (const [key, value] of additionIndex) deliveryIndex.set(key, value);
-            const registrationIndex = new Map(current.registrationIndex);
+            for (const [key, value] of additionIndex) deliveryIndex.set(key, value)
+            const registrationIndex = new Map(current.registrationIndex)
 
-            for (const [key, value] of registrationUpdates) registrationIndex.set(key, value);
+            for (const [key, value] of registrationUpdates) registrationIndex.set(key, value)
 
-            const eventDeliveryCounts = new Map(current.eventDeliveryCounts);
+            const eventDeliveryCounts = new Map(current.eventDeliveryCounts)
 
             eventDeliveryCounts.set(
               accepted.eventId,
               (eventDeliveryCounts.get(accepted.eventId) ?? 0) + additions.length,
-            );
+            )
 
             const nextEvent: AcceptedEvent = {
               ...accepted,
               cursor,
               routingComplete: complete,
               routingFailure: null,
-            };
+            }
 
-            const encodedEvent = encode(AcceptedEvent, nextEvent, "select-event-encode");
+            const encodedEvent = encode(AcceptedEvent, nextEvent, 'select-event-encode')
 
-            if (Result.isFailure(encodedEvent)) return [Result.fail(encodedEvent.failure), current];
-            const events = new Map(current.events);
+            if (Result.isFailure(encodedEvent)) return [Result.fail(encodedEvent.failure), current]
+            const events = new Map(current.events)
 
-            events.set(nextEvent.eventId, encodedEvent.success);
-            const eventIndex = new Map(current.eventIndex);
+            events.set(nextEvent.eventId, encodedEvent.success)
+            const eventIndex = new Map(current.eventIndex)
 
             eventIndex.set(nextEvent.eventId, {
               routingComplete: nextEvent.routingComplete,
               nextAttemptAtMillis: nextEvent.nextAttemptAtMillis,
-            });
+            })
 
             return [
               Result.void,
@@ -987,125 +1013,133 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 ownerDeliveryCounts: owners,
                 ...registrationCapacity,
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
-      yield* failpoint.hit("subscription:select:after");
+      ).pipe(Effect.flatMap(Effect.fromResult))
+      yield* failpoint.hit('subscription:select:after')
     },
-  );
+  )
 
-  const catchUp: SubscriptionStore["Service"]["catchUp"] = Effect.fnUntraced(
-    function* (inputEvent, inputDelivery, nowMillis, inputLimits) {
-      const suppliedEvent = yield* validate(AcceptedEvent, inputEvent, "catch-up-event");
-      const delivery = yield* validate(SubscriptionDelivery, inputDelivery, "catch-up-delivery");
-      const limits = yield* validate(SubscriptionLimits, inputLimits, "catch-up-limits");
+  const catchUp: SubscriptionStore['Service']['catchUp'] = Effect.fnUntraced(
+    function*(inputEvent, inputDelivery, nowMillis, inputLimits) {
+      const suppliedEvent = yield* validate(AcceptedEvent, inputEvent, 'catch-up-event')
+      const delivery = yield* validate(SubscriptionDelivery, inputDelivery, 'catch-up-delivery')
+      const limits = yield* validate(SubscriptionLimits, inputLimits, 'catch-up-limits')
 
-      yield* requirePartition(suppliedEvent, "catch-up-partition");
-      yield* failpoint.hit("subscription:catch-up:before");
-      const effectiveNowMillis = Math.max(nowMillis, yield* Clock.currentTimeMillis);
+      yield* requirePartition(suppliedEvent, 'catch-up-partition')
+      yield* failpoint.hit('subscription:catch-up:before')
+      const effectiveNowMillis = Math.max(nowMillis, yield* Clock.currentTimeMillis)
 
       yield* Effect.uninterruptible(
         Ref.modify(
           state,
           (current): readonly [Result.Result<void, SubscriptionError>, MemorySubscriptionState] => {
-            const eventText = current.events.get(suppliedEvent.eventId);
+            const eventText = current.events.get(suppliedEvent.eventId)
 
             const recordText = current.registrations.get(
               subscriptionKeyString(delivery.key.subscription),
-            );
+            )
 
-            if (eventText === undefined || recordText === undefined)
+            if (eventText === undefined || recordText === undefined) {
               return [
-                Result.fail(error("not-found", eventText === undefined ? "event" : "subscription")),
+                Result.fail(error('not-found', eventText === undefined ? 'event' : 'subscription')),
                 current,
-              ];
-            const accepted = decode(AcceptedEvent, eventText, "catch-up-event-record");
+              ]
+            }
+            const accepted = decode(AcceptedEvent, eventText, 'catch-up-event-record')
 
-            if (Result.isFailure(accepted)) return [Result.fail(accepted.failure), current];
-            const record = decode(SubscriptionRecord, recordText, "catch-up-registration");
+            if (Result.isFailure(accepted)) return [Result.fail(accepted.failure), current]
+            const record = decode(SubscriptionRecord, recordText, 'catch-up-registration')
 
-            if (Result.isFailure(record)) return [Result.fail(record.failure), current];
+            if (Result.isFailure(record)) return [Result.fail(record.failure), current]
             if (
               !sameEventIdentity(accepted.success, suppliedEvent) ||
               !deliveryBelongsTo(delivery, record.success, accepted.success) ||
               !subscriptionDeliveryCanSelect(delivery, record.success, accepted.success) ||
-              record.success.configuration.mode !== "once"
-            )
-              return [Result.fail(error("conflict", "catch-up-identity")), current];
-            const key = subscriptionDeliveryKeyString(delivery.key);
-            const existingText = current.deliveries.get(key);
+              record.success.configuration.mode !== 'once'
+            ) {
+              return [Result.fail(error('conflict', 'catch-up-identity')), current]
+            }
+            const key = subscriptionDeliveryKeyString(delivery.key)
+            const existingText = current.deliveries.get(key)
 
             if (existingText !== undefined) {
-              const existing = decode(SubscriptionDelivery, existingText, "catch-up-existing");
+              const existing = decode(SubscriptionDelivery, existingText, 'catch-up-existing')
 
-              if (Result.isFailure(existing)) return [Result.fail(existing.failure), current];
+              if (Result.isFailure(existing)) return [Result.fail(existing.failure), current]
 
               return sameDeliveryIdentity(existing.success, delivery)
                 ? [Result.void, current]
-                : [Result.fail(error("conflict", "delivery-identity")), current];
+                : [Result.fail(error('conflict', 'delivery-identity')), current]
             }
-            if (!subscriptionCanSelect(record.success, accepted.success, effectiveNowMillis, true))
-              return [Result.fail(error("conflict", "catch-up-eligibility")), current];
-            if (current.liveDeliveryCount >= limits.maxDeliveries)
-              return [Result.fail(error("capacity", "deliveries")), current];
-            const ownerCount = current.ownerDeliveryCounts.get(record.success.key.ownerId) ?? 0;
+            if (!subscriptionCanSelect(record.success, accepted.success, effectiveNowMillis, true)) {
+              return [Result.fail(error('conflict', 'catch-up-eligibility')), current]
+            }
+            if (current.liveDeliveryCount >= limits.maxDeliveries) {
+              return [Result.fail(error('capacity', 'deliveries')), current]
+            }
+            const ownerCount = current.ownerDeliveryCounts.get(record.success.key.ownerId) ?? 0
 
-            if (ownerCount >= limits.maxDeliveriesPerOwner)
-              return [Result.fail(error("capacity", "owner-deliveries")), current];
+            if (ownerCount >= limits.maxDeliveriesPerOwner) {
+              return [Result.fail(error('capacity', 'owner-deliveries')), current]
+            }
 
             const encodedDelivery = encode(
               SubscriptionDelivery,
               delivery,
-              "catch-up-delivery-encode",
-            );
+              'catch-up-delivery-encode',
+            )
 
-            if (Result.isFailure(encodedDelivery))
-              return [Result.fail(encodedDelivery.failure), current];
-            const consumed = { ...record.success, state: "consumed" as const, recovery: null };
+            if (Result.isFailure(encodedDelivery)) {
+              return [Result.fail(encodedDelivery.failure), current]
+            }
+            const consumed = { ...record.success, state: 'consumed' as const, recovery: null }
 
             const encodedRecord = encode(
               SubscriptionRecord,
               consumed,
-              "catch-up-registration-encode",
-            );
+              'catch-up-registration-encode',
+            )
 
-            if (Result.isFailure(encodedRecord))
-              return [Result.fail(encodedRecord.failure), current];
-            const deliveries = new Map(current.deliveries);
+            if (Result.isFailure(encodedRecord)) {
+              return [Result.fail(encodedRecord.failure), current]
+            }
+            const deliveries = new Map(current.deliveries)
 
-            deliveries.set(key, encodedDelivery.success);
-            const registrations = new Map(current.registrations);
-            const consumedKey = subscriptionKeyString(consumed.key);
+            deliveries.set(key, encodedDelivery.success)
+            const registrations = new Map(current.registrations)
+            const consumedKey = subscriptionKeyString(consumed.key)
 
-            registrations.set(consumedKey, encodedRecord.success);
-            const registrationIndex = new Map(current.registrationIndex);
-            const indexed = registrationIndex.get(consumedKey);
+            registrations.set(consumedKey, encodedRecord.success)
+            const registrationIndex = new Map(current.registrationIndex)
+            const indexed = registrationIndex.get(consumedKey)
 
-            if (indexed === undefined)
-              return [Result.fail(error("corrupt", "catch-up-index")), current];
+            if (indexed === undefined) {
+              return [Result.fail(error('corrupt', 'catch-up-index')), current]
+            }
             registrationIndex.set(consumedKey, {
               ...indexed,
-              state: "consumed",
+              state: 'consumed',
               recoveryAt: null,
               recoveryKey: null,
-            });
-            const deliveryIndex = new Map(current.deliveryIndex);
+            })
+            const deliveryIndex = new Map(current.deliveryIndex)
 
             deliveryIndex.set(key, {
               key: delivery.key,
               state: delivery.state,
               nextAttemptAtMillis: delivery.retry.nextAttemptAtMillis,
-            });
-            const ownerDeliveryCounts = new Map(current.ownerDeliveryCounts);
-            const eventDeliveryCounts = new Map(current.eventDeliveryCounts);
+            })
+            const ownerDeliveryCounts = new Map(current.ownerDeliveryCounts)
+            const eventDeliveryCounts = new Map(current.eventDeliveryCounts)
 
             eventDeliveryCounts.set(
               accepted.success.eventId,
               (eventDeliveryCounts.get(accepted.success.eventId) ?? 0) + 1,
-            );
+            )
 
-            ownerDeliveryCounts.set(consumed.key.ownerId, ownerCount + 1);
+            ownerDeliveryCounts.set(consumed.key.ownerId, ownerCount + 1)
 
             return [
               Result.void,
@@ -1122,126 +1156,125 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 recoveryCounts: recoveryCountsAfter(current, registrationIndex, [consumedKey]),
                 eventDeliveryCounts,
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
-      yield* failpoint.hit("subscription:catch-up:after");
+      ).pipe(Effect.flatMap(Effect.fromResult))
+      yield* failpoint.hit('subscription:catch-up:after')
     },
-  );
+  )
 
-  const deferEvent: SubscriptionStore["Service"]["deferEvent"] = Effect.fnUntraced(
-    function* (eventId, nextAttemptAtMillis, code) {
-      const routingFailure =
-        code === undefined
-          ? "routing-failed"
-          : yield* validate(SubscriptionName, code, "routing-failure");
+  const deferEvent: SubscriptionStore['Service']['deferEvent'] = Effect.fnUntraced(
+    function*(eventId, nextAttemptAtMillis, code) {
+      const routingFailure = code === undefined
+        ? 'routing-failed'
+        : yield* validate(SubscriptionName, code, 'routing-failure')
 
-      yield* failpoint.hit("subscription:defer-event:before");
+      yield* failpoint.hit('subscription:defer-event:before')
       yield* Effect.uninterruptible(
         Ref.modify(
           state,
           (current): readonly [Result.Result<void, SubscriptionError>, MemorySubscriptionState] => {
-            const text = current.events.get(eventId);
+            const text = current.events.get(eventId)
 
-            if (text === undefined) return [Result.fail(error("not-found", "event")), current];
-            const accepted = decode(AcceptedEvent, text, "defer-event-record");
+            if (text === undefined) return [Result.fail(error('not-found', 'event')), current]
+            const accepted = decode(AcceptedEvent, text, 'defer-event-record')
 
-            if (Result.isFailure(accepted)) return [Result.fail(accepted.failure), current];
-            const updated = { ...accepted.success, nextAttemptAtMillis, routingFailure };
-            const encoded = encode(AcceptedEvent, updated, "defer-event-encode");
+            if (Result.isFailure(accepted)) return [Result.fail(accepted.failure), current]
+            const updated = { ...accepted.success, nextAttemptAtMillis, routingFailure }
+            const encoded = encode(AcceptedEvent, updated, 'defer-event-encode')
 
-            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current];
-            const events = new Map(current.events);
+            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current]
+            const events = new Map(current.events)
 
-            events.set(eventId, encoded.success);
-            const eventIndex = new Map(current.eventIndex);
-            const indexed = eventIndex.get(eventId);
+            events.set(eventId, encoded.success)
+            const eventIndex = new Map(current.eventIndex)
+            const indexed = eventIndex.get(eventId)
 
-            if (indexed === undefined)
-              return [Result.fail(error("corrupt", "defer-event-index")), current];
-            eventIndex.set(eventId, { ...indexed, nextAttemptAtMillis });
+            if (indexed === undefined) {
+              return [Result.fail(error('corrupt', 'defer-event-index')), current]
+            }
+            eventIndex.set(eventId, { ...indexed, nextAttemptAtMillis })
 
-            return [Result.void, { ...current, events, eventIndex }];
+            return [Result.void, { ...current, events, eventIndex }]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
-      yield* failpoint.hit("subscription:defer-event:after");
+      ).pipe(Effect.flatMap(Effect.fromResult))
+      yield* failpoint.hit('subscription:defer-event:after')
     },
-  );
+  )
 
-  const delivery: SubscriptionStore["Service"]["delivery"] = Effect.fnUntraced(function* (input) {
-    const key = yield* validate(SubscriptionDeliveryKey, input, "delivery-key");
+  const delivery: SubscriptionStore['Service']['delivery'] = Effect.fnUntraced(function*(input) {
+    const key = yield* validate(SubscriptionDeliveryKey, input, 'delivery-key')
 
-    yield* requirePartition(key.subscription, "delivery-partition");
-    const text = (yield* Ref.get(state)).deliveries.get(subscriptionDeliveryKeyString(key));
+    yield* requirePartition(key.subscription, 'delivery-partition')
+    const text = (yield* Ref.get(state)).deliveries.get(subscriptionDeliveryKeyString(key))
 
     return text === undefined
       ? null
-      : yield* decodeEffect(SubscriptionDelivery, text, "delivery-record");
-  });
+      : yield* decodeEffect(SubscriptionDelivery, text, 'delivery-record')
+  })
 
-  const pendingDeliveries: SubscriptionStore["Service"]["pendingDeliveries"] = Effect.fnUntraced(
-    function* (nowMillis, after, limit) {
-      const items: Array<SubscriptionDeliveryKey> = [];
+  const pendingDeliveries: SubscriptionStore['Service']['pendingDeliveries'] = Effect.fnUntraced(
+    function*(nowMillis, after, limit) {
+      const items: Array<SubscriptionDeliveryKey> = []
 
       for (const [storageKey, item] of (yield* Ref.get(state)).deliveryIndex) {
         if (
-          ((item.state !== "delivered" && item.state !== "refused" && item.parked !== true) ||
-            (item.state === "delivered" && item.observeSettlement === true)) &&
+          ((item.state !== 'delivered' && item.state !== 'refused' && item.parked !== true) ||
+            (item.state === 'delivered' && item.observeSettlement === true)) &&
           item.nextAttemptAtMillis <= nowMillis &&
           compareScheduleNames(storageKey, after) > 0
-        )
-          items.push(item.key);
+        ) {
+          items.push(item.key)
+        }
       }
-      items.sort((a, b) =>
-        compareScheduleNames(subscriptionDeliveryKeyString(a), subscriptionDeliveryKeyString(b)),
-      );
+      items.sort((a, b) => compareScheduleNames(subscriptionDeliveryKeyString(a), subscriptionDeliveryKeyString(b)))
 
-      return items.slice(0, limit);
+      return items.slice(0, limit)
     },
-  );
+  )
 
-  const listDeliveries: SubscriptionStore["Service"]["listDeliveries"] = Effect.fnUntraced(
-    function* (input, after, limit) {
-      const key = yield* requireKey(input, "list-deliveries-key");
-      const items: Array<SubscriptionDelivery> = [];
+  const listDeliveries: SubscriptionStore['Service']['listDeliveries'] = Effect.fnUntraced(
+    function*(input, after, limit) {
+      const key = yield* requireKey(input, 'list-deliveries-key')
+      const items: Array<SubscriptionDelivery> = []
 
       for (const text of (yield* Ref.get(state)).deliveries.values()) {
-        const item = yield* decodeEffect(SubscriptionDelivery, text, "list-delivery");
-        const itemKey = subscriptionDeliveryKeyString(item.key);
+        const item = yield* decodeEffect(SubscriptionDelivery, text, 'list-delivery')
+        const itemKey = subscriptionDeliveryKeyString(item.key)
 
         if (
           subscriptionKeyString(item.key.subscription) === subscriptionKeyString(key) &&
           compareScheduleNames(itemKey, after) > 0
-        )
-          items.push(item);
+        ) {
+          items.push(item)
+        }
       }
       items.sort((a, b) =>
         compareScheduleNames(
           subscriptionDeliveryKeyString(a.key),
           subscriptionDeliveryKeyString(b.key),
-        ),
-      );
+        )
+      )
 
-      return items.slice(0, limit);
+      return items.slice(0, limit)
     },
-  );
+  )
 
-  const changeDelivery: SubscriptionStore["Service"]["changeDelivery"] = Effect.fnUntraced(
-    function* (inputKey, inputDeliveryId, inputChange, inputLimits = defaultSubscriptionLimits) {
-      const key = yield* validate(SubscriptionDeliveryKey, inputKey, "change-delivery-key");
-      const deliveryId = yield* validate(Digest, inputDeliveryId, "change-delivery-id");
-      const change = yield* validate(DeliveryChange, inputChange, "change-delivery-change");
-      const limits = yield* validate(SubscriptionLimits, inputLimits, "change-delivery-limits");
+  const changeDelivery: SubscriptionStore['Service']['changeDelivery'] = Effect.fnUntraced(
+    function*(inputKey, inputDeliveryId, inputChange, inputLimits = defaultSubscriptionLimits) {
+      const key = yield* validate(SubscriptionDeliveryKey, inputKey, 'change-delivery-key')
+      const deliveryId = yield* validate(Digest, inputDeliveryId, 'change-delivery-id')
+      const change = yield* validate(DeliveryChange, inputChange, 'change-delivery-change')
+      const limits = yield* validate(SubscriptionLimits, inputLimits, 'change-delivery-limits')
 
-      yield* requirePartition(key.subscription, "change-delivery-partition");
-      yield* failpoint.hit(`subscription:delivery-${change._tag.toLowerCase()}:before`);
+      yield* requirePartition(key.subscription, 'change-delivery-partition')
+      yield* failpoint.hit(`subscription:delivery-${change._tag.toLowerCase()}:before`)
 
-      const effectiveChange =
-        change._tag === "Prepare"
-          ? { ...change, nowMillis: Math.max(change.nowMillis, yield* Clock.currentTimeMillis) }
-          : change;
+      const effectiveChange = change._tag === 'Prepare'
+        ? { ...change, nowMillis: Math.max(change.nowMillis, yield* Clock.currentTimeMillis) }
+        : change
 
       const result = yield* Effect.uninterruptible(
         Ref.modify(
@@ -1252,76 +1285,80 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
             Result.Result<SubscriptionDelivery, SubscriptionError>,
             MemorySubscriptionState,
           ] => {
-            const storageKey = subscriptionDeliveryKeyString(key);
-            const text = current.deliveries.get(storageKey);
+            const storageKey = subscriptionDeliveryKeyString(key)
+            const text = current.deliveries.get(storageKey)
 
-            if (text === undefined) return [Result.fail(error("not-found", "delivery")), current];
-            const decoded = decode(SubscriptionDelivery, text, "change-delivery-record");
+            if (text === undefined) return [Result.fail(error('not-found', 'delivery')), current]
+            const decoded = decode(SubscriptionDelivery, text, 'change-delivery-record')
 
-            if (Result.isFailure(decoded)) return [decoded, current];
+            if (Result.isFailure(decoded)) return [decoded, current]
 
             const registrationText = current.registrations.get(
               subscriptionKeyString(key.subscription),
-            );
+            )
 
-            if (registrationText === undefined)
-              return [Result.fail(error("corrupt", "delivery-registration")), current];
+            if (registrationText === undefined) {
+              return [Result.fail(error('corrupt', 'delivery-registration')), current]
+            }
 
             const registration = decode(
               SubscriptionRecord,
               registrationText,
-              "delivery-registration",
-            );
+              'delivery-registration',
+            )
 
-            if (Result.isFailure(registration)) return [Result.fail(registration.failure), current];
+            if (Result.isFailure(registration)) return [Result.fail(registration.failure), current]
 
             const transition = applySubscriptionDeliveryChange(
               decoded.success,
               registration.success,
               deliveryId,
               effectiveChange,
-            );
+            )
 
-            if (Result.isFailure(transition)) return [Result.fail(transition.failure), current];
-            if (transition.success === decoded.success)
-              return [Result.succeed(decoded.success), current];
-            const updated = transition.success;
+            if (Result.isFailure(transition)) return [Result.fail(transition.failure), current]
+            if (transition.success === decoded.success) {
+              return [Result.succeed(decoded.success), current]
+            }
+            const updated = transition.success
 
-            const capacityDelta =
-              Number(subscriptionDeliveryUsesCapacity(updated)) -
-              Number(subscriptionDeliveryUsesCapacity(decoded.success));
+            const capacityDelta = Number(subscriptionDeliveryUsesCapacity(updated)) -
+              Number(subscriptionDeliveryUsesCapacity(decoded.success))
 
-            const ownerId = key.subscription.ownerId;
-            const ownerCount = current.ownerDeliveryCounts.get(ownerId) ?? 0;
+            const ownerId = key.subscription.ownerId
+            const ownerCount = current.ownerDeliveryCounts.get(ownerId) ?? 0
 
             if (capacityDelta > 0) {
-              if (current.liveDeliveryCount >= limits.maxDeliveries)
-                return [Result.fail(error("capacity", "deliveries")), current];
-              if (ownerCount >= limits.maxDeliveriesPerOwner)
-                return [Result.fail(error("capacity", "owner-deliveries")), current];
+              if (current.liveDeliveryCount >= limits.maxDeliveries) {
+                return [Result.fail(error('capacity', 'deliveries')), current]
+              }
+              if (ownerCount >= limits.maxDeliveriesPerOwner) {
+                return [Result.fail(error('capacity', 'owner-deliveries')), current]
+              }
             }
-            const encoded = encode(SubscriptionDelivery, updated, "change-delivery-encode");
+            const encoded = encode(SubscriptionDelivery, updated, 'change-delivery-encode')
 
-            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current];
-            const deliveries = new Map(current.deliveries);
+            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current]
+            const deliveries = new Map(current.deliveries)
 
-            deliveries.set(storageKey, encoded.success);
-            const deliveryIndex = new Map(current.deliveryIndex);
-            const indexed = deliveryIndex.get(storageKey);
+            deliveries.set(storageKey, encoded.success)
+            const deliveryIndex = new Map(current.deliveryIndex)
+            const indexed = deliveryIndex.get(storageKey)
 
-            if (indexed === undefined)
-              return [Result.fail(error("corrupt", "delivery-index")), current];
+            if (indexed === undefined) {
+              return [Result.fail(error('corrupt', 'delivery-index')), current]
+            }
             deliveryIndex.set(storageKey, {
               ...indexed,
               state: updated.state,
               parked: updated.retry.parked ?? false,
               observeSettlement: updated.observeSettlement ?? false,
               nextAttemptAtMillis: updated.retry.nextAttemptAtMillis,
-            });
-            const ownerDeliveryCounts = new Map(current.ownerDeliveryCounts);
+            })
+            const ownerDeliveryCounts = new Map(current.ownerDeliveryCounts)
 
-            if (ownerCount + capacityDelta === 0) ownerDeliveryCounts.delete(ownerId);
-            else ownerDeliveryCounts.set(ownerId, ownerCount + capacityDelta);
+            if (ownerCount + capacityDelta === 0) ownerDeliveryCounts.delete(ownerId)
+            else ownerDeliveryCounts.set(ownerId, ownerCount + capacityDelta)
 
             return [
               Result.succeed(updated),
@@ -1332,81 +1369,84 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 ownerDeliveryCounts,
                 liveDeliveryCount: current.liveDeliveryCount + capacityDelta,
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
+      ).pipe(Effect.flatMap(Effect.fromResult))
 
-      yield* failpoint.hit(`subscription:delivery-${change._tag.toLowerCase()}:after`);
+      yield* failpoint.hit(`subscription:delivery-${change._tag.toLowerCase()}:after`)
 
-      return result;
+      return result
     },
-  );
+  )
 
-  const recovering: SubscriptionStore["Service"]["recovering"] = Effect.fnUntraced(
-    function* (nowMillis, after, limit) {
-      const records: Array<{ readonly key: SubscriptionKey; readonly ordinal: number }> = [];
+  const recovering: SubscriptionStore['Service']['recovering'] = Effect.fnUntraced(
+    function*(nowMillis, after, limit) {
+      const records: Array<{ readonly key: SubscriptionKey; readonly ordinal: number }> = []
 
       for (const item of (yield* Ref.get(state)).registrationIndex.values()) {
         if (
           item.ordinal > after &&
-          item.state === "active" &&
+          item.state === 'active' &&
           item.recoveryAt !== null &&
           item.recoveryAt <= nowMillis
-        )
-          records.push({ key: item.key, ordinal: item.ordinal });
+        ) {
+          records.push({ key: item.key, ordinal: item.ordinal })
+        }
       }
-      records.sort((a, b) => a.ordinal - b.ordinal);
+      records.sort((a, b) => a.ordinal - b.ordinal)
 
-      return records.slice(0, limit);
+      return records.slice(0, limit)
     },
-  );
+  )
 
-  const deferRecovery: SubscriptionStore["Service"]["deferRecovery"] = Effect.fnUntraced(
-    function* (input, expectedRevision, recovery) {
-      const key = yield* requireKey(input, "defer-recovery-key");
+  const deferRecovery: SubscriptionStore['Service']['deferRecovery'] = Effect.fnUntraced(
+    function*(input, expectedRevision, recovery) {
+      const key = yield* requireKey(input, 'defer-recovery-key')
 
-      yield* failpoint.hit("subscription:defer-recovery:before");
+      yield* failpoint.hit('subscription:defer-recovery:before')
       yield* Effect.uninterruptible(
         Ref.modify(
           state,
           (current): readonly [Result.Result<void, SubscriptionError>, MemorySubscriptionState] => {
-            const storageKey = subscriptionKeyString(key);
-            const text = current.registrations.get(storageKey);
+            const storageKey = subscriptionKeyString(key)
+            const text = current.registrations.get(storageKey)
 
-            if (text === undefined)
-              return [Result.fail(error("not-found", "subscription")), current];
-            const record = decode(SubscriptionRecord, text, "defer-recovery-record");
+            if (text === undefined) {
+              return [Result.fail(error('not-found', 'subscription')), current]
+            }
+            const record = decode(SubscriptionRecord, text, 'defer-recovery-record')
 
-            if (Result.isFailure(record)) return [Result.fail(record.failure), current];
+            if (Result.isFailure(record)) return [Result.fail(record.failure), current]
 
-            if (record.success.configurationRevision !== expectedRevision)
-              return [Result.void, current];
+            if (record.success.configurationRevision !== expectedRevision) {
+              return [Result.void, current]
+            }
 
             const updated = {
               ...record.success,
-              recovery:
-                record.success.state === "active" || record.success.state === "paused"
-                  ? recovery
-                  : null,
-            };
+              recovery: record.success.state === 'active' || record.success.state === 'paused'
+                ? recovery
+                : null,
+            }
 
-            const encoded = encode(SubscriptionRecord, updated, "defer-recovery-encode");
+            const encoded = encode(SubscriptionRecord, updated, 'defer-recovery-encode')
 
-            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current];
-            const registrations = new Map(current.registrations);
+            if (Result.isFailure(encoded)) return [Result.fail(encoded.failure), current]
+            const registrations = new Map(current.registrations)
 
-            registrations.set(storageKey, encoded.success);
-            const registrationIndex = new Map(current.registrationIndex);
-            const indexed = registrationIndex.get(storageKey);
+            registrations.set(storageKey, encoded.success)
+            const registrationIndex = new Map(current.registrationIndex)
+            const indexed = registrationIndex.get(storageKey)
 
-            if (indexed === undefined)
-              return [Result.fail(error("corrupt", "recovery-index")), current];
+            if (indexed === undefined) {
+              return [Result.fail(error('corrupt', 'recovery-index')), current]
+            }
             registrationIndex.set(storageKey, {
               ...indexed,
               recoveryKey: updated.recovery === null ? null : candidateIndexKey(updated),
               recoveryAt: updated.recovery?.nextAttemptAtMillis ?? null,
-            });
+            })
 
             return [
               Result.void,
@@ -1416,73 +1456,78 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 registrationIndex,
                 recoveryCounts: recoveryCountsAfter(current, registrationIndex, [storageKey]),
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
-      yield* failpoint.hit("subscription:defer-recovery:after");
+      ).pipe(Effect.flatMap(Effect.fromResult))
+      yield* failpoint.hit('subscription:defer-recovery:after')
     },
-  );
+  )
 
-  const readScanCursors: SubscriptionStore["Service"]["readScanCursors"] = Ref.get(state).pipe(
+  const readScanCursors: SubscriptionStore['Service']['readScanCursors'] = Ref.get(state).pipe(
     Effect.map((current) => current.scanCursors),
-  );
+  )
 
-  const advanceScanCursors: SubscriptionStore["Service"]["advanceScanCursors"] = Effect.fnUntraced(
-    function* (input) {
-      const cursors = yield* validate(SubscriptionScanCursors, input, "scan-cursors");
+  const advanceScanCursors: SubscriptionStore['Service']['advanceScanCursors'] = Effect.fnUntraced(
+    function*(input) {
+      const cursors = yield* validate(SubscriptionScanCursors, input, 'scan-cursors')
 
-      yield* failpoint.hit("subscription:advance-scan-cursors:before");
+      yield* failpoint.hit('subscription:advance-scan-cursors:before')
       yield* Effect.uninterruptible(
         Ref.update(state, (current) => ({ ...current, scanCursors: cursors })),
-      );
-      yield* failpoint.hit("subscription:advance-scan-cursors:after");
+      )
+      yield* failpoint.hit('subscription:advance-scan-cursors:after')
     },
-  );
+  )
 
-  const nextDeadline = Effect.gen(function* () {
-    let deadline: number | null = null;
-    const current = yield* Ref.get(state);
+  const nextDeadline = Effect.gen(function*() {
+    let deadline: number | null = null
+    const current = yield* Ref.get(state)
 
     if (
-      current.scanCursors.events !== "" ||
-      current.scanCursors.deliveries !== "" ||
+      current.scanCursors.events !== '' ||
+      current.scanCursors.deliveries !== '' ||
       current.scanCursors.recovery !== 0
-    )
-      return 0;
+    ) {
+      return 0
+    }
 
     const consider = (value: number) => {
-      if (deadline === null || value < deadline) deadline = value;
-    };
+      if (deadline === null || value < deadline) deadline = value
+    }
 
-    if (current.retentionDeadline !== null) consider(current.retentionDeadline);
-    for (const accepted of current.eventIndex.values())
-      if (!accepted.routingComplete) consider(accepted.nextAttemptAtMillis);
-    for (const item of current.deliveryIndex.values())
+    if (current.retentionDeadline !== null) consider(current.retentionDeadline)
+    for (const accepted of current.eventIndex.values()) {
+      if (!accepted.routingComplete) consider(accepted.nextAttemptAtMillis)
+    }
+    for (const item of current.deliveryIndex.values()) {
       if (
-        (item.state !== "delivered" && item.state !== "refused" && item.parked !== true) ||
-        (item.state === "delivered" && item.observeSettlement === true)
-      )
-        consider(item.nextAttemptAtMillis);
-    for (const record of current.registrationIndex.values())
-      if (record.state === "active" && record.recoveryAt !== null) consider(record.recoveryAt);
+        (item.state !== 'delivered' && item.state !== 'refused' && item.parked !== true) ||
+        (item.state === 'delivered' && item.observeSettlement === true)
+      ) {
+        consider(item.nextAttemptAtMillis)
+      }
+    }
+    for (const record of current.registrationIndex.values()) {
+      if (record.state === 'active' && record.recoveryAt !== null) consider(record.recoveryAt)
+    }
 
-    return deadline;
-  });
+    return deadline
+  })
 
-  const compact: SubscriptionStore["Service"]["compact"] = Effect.fnUntraced(
-    function* (nowMillis, inputPolicy, requestedLimit) {
-      nowMillis = Math.min(nowMillis, yield* Clock.currentTimeMillis);
-      const policy = yield* validate(SubscriptionRetentionPolicy, inputPolicy, "retention-policy");
+  const compact: SubscriptionStore['Service']['compact'] = Effect.fnUntraced(
+    function*(nowMillis, inputPolicy, requestedLimit) {
+      nowMillis = Math.min(nowMillis, yield* Clock.currentTimeMillis)
+      const policy = yield* validate(SubscriptionRetentionPolicy, inputPolicy, 'retention-policy')
 
       const limit = yield* validate(
         Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
         requestedLimit,
-        "maintenance-limit",
-      );
+        'maintenance-limit',
+      )
 
-      yield* failpoint.hit("subscription:compact:before");
-      let corruptCandidates = 0;
+      yield* failpoint.hit('subscription:compact:before')
+      let corruptCandidates = 0
 
       const result = yield* Effect.uninterruptible(
         Ref.modify(
@@ -1493,81 +1538,84 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
             if (
               current.retentionHorizon !== null &&
               current.retentionHorizon !== policy.replayHorizonMillis
-            )
-              return [Result.fail(error("conflict", "retention-horizon")), current];
-            const events = new Map(current.events);
-            const eventIndex = new Map(current.eventIndex);
-            const deliveries = new Map(current.deliveries);
-            const deliveryIndex = new Map(current.deliveryIndex);
-            const eventDeliveryCounts = new Map(current.eventDeliveryCounts);
-            const ownerDeliveryCounts = new Map(current.ownerDeliveryCounts);
-            let liveDeliveryCount = current.liveDeliveryCount;
+            ) {
+              return [Result.fail(error('conflict', 'retention-horizon')), current]
+            }
+            const events = new Map(current.events)
+            const eventIndex = new Map(current.eventIndex)
+            const deliveries = new Map(current.deliveries)
+            const deliveryIndex = new Map(current.deliveryIndex)
+            const eventDeliveryCounts = new Map(current.eventDeliveryCounts)
+            const ownerDeliveryCounts = new Map(current.ownerDeliveryCounts)
+            let liveDeliveryCount = current.liveDeliveryCount
 
             // Page indexes before decoding. Each pass reads at most 2 * limit event values and
             // limit delivery values; relationship checks use maintained reference counts.
             const deliveryPage = current.deliveryKeys.slice(
               upperBound(current.deliveryKeys, current.maintenanceDeliveries),
               upperBound(current.deliveryKeys, current.maintenanceDeliveries) + limit,
-            );
+            )
 
             const eventPage = current.eventKeys.slice(
               upperBound(current.eventKeys, current.maintenanceEvents),
               upperBound(current.eventKeys, current.maintenanceEvents) + limit,
-            );
+            )
 
-            const cutoff = nowMillis - policy.completedRetentionMillis;
-            let removed = 0;
-            const removedEvents = new Set<string>();
-            const removedDeliveries = new Set<string>();
+            const cutoff = nowMillis - policy.completedRetentionMillis
+            let removed = 0
+            const removedEvents = new Set<string>()
+            const removedDeliveries = new Set<string>()
 
             for (const key of deliveryPage) {
-              const text = deliveries.get(key);
+              const text = deliveries.get(key)
 
-              if (text === undefined) continue;
-              const decoded = decode(SubscriptionDelivery, text, "compact-delivery");
+              if (text === undefined) continue
+              const decoded = decode(SubscriptionDelivery, text, 'compact-delivery')
 
               if (Result.isFailure(decoded)) {
-                corruptCandidates++;
-                continue;
+                corruptCandidates++
+                continue
               }
-              const delivery = decoded.success;
+              const delivery = decoded.success
 
               if (
                 subscriptionDeliveryKeyString(delivery.key) !== key ||
                 !samePartition(delivery.key.subscription.partition, partition)
               ) {
-                corruptCandidates++;
-                continue;
+                corruptCandidates++
+                continue
               }
 
               if (
-                delivery.state !== "refused" &&
-                (delivery.state !== "delivered" || delivery.settledAtMillis === undefined)
-              )
-                continue;
+                delivery.state !== 'refused' &&
+                (delivery.state !== 'delivered' || delivery.settledAtMillis === undefined)
+              ) {
+                continue
+              }
               if (
                 (delivery.settledAtMillis ??
                   delivery.completedAtMillis ??
                   delivery.selectedAtMillis) > cutoff
-              )
-                continue;
-              const eventText = events.get(delivery.key.eventId);
+              ) {
+                continue
+              }
+              const eventText = events.get(delivery.key.eventId)
 
-              if (eventText === undefined) continue;
-              const accepted = decode(AcceptedEvent, eventText, "compact-delivery-event");
+              if (eventText === undefined) continue
+              const accepted = decode(AcceptedEvent, eventText, 'compact-delivery-event')
 
               if (Result.isFailure(accepted)) {
-                corruptCandidates++;
-                continue;
+                corruptCandidates++
+                continue
               }
-              const event = accepted.success;
+              const event = accepted.success
 
               if (
                 event.eventId !== delivery.key.eventId ||
                 !samePartition(event.partition, partition)
               ) {
-                corruptCandidates++;
-                continue;
+                corruptCandidates++
+                continue
               }
 
               if (
@@ -1575,73 +1623,75 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 event.occurredAtMillis === undefined ||
                 event.acceptedAtMillis > cutoff ||
                 (current.recoveryCounts.get(eventCandidateIndexKey(event)) ?? 0) > 0
-              )
-                continue;
-              deliveries.delete(key);
-              removedDeliveries.add(key);
-              deliveryIndex.delete(key);
+              ) {
+                continue
+              }
+              deliveries.delete(key)
+              removedDeliveries.add(key)
+              deliveryIndex.delete(key)
               eventDeliveryCounts.set(
                 event.eventId,
                 (eventDeliveryCounts.get(event.eventId) ?? 1) - 1,
-              );
+              )
               if (subscriptionDeliveryUsesCapacity(delivery)) {
-                liveDeliveryCount--;
-                const owner = delivery.key.subscription.ownerId;
-                const count = (ownerDeliveryCounts.get(owner) ?? 1) - 1;
+                liveDeliveryCount--
+                const owner = delivery.key.subscription.ownerId
+                const count = (ownerDeliveryCounts.get(owner) ?? 1) - 1
 
-                if (count === 0) ownerDeliveryCounts.delete(owner);
-                else ownerDeliveryCounts.set(owner, count);
+                if (count === 0) ownerDeliveryCounts.delete(owner)
+                else ownerDeliveryCounts.set(owner, count)
               }
             }
-            let tombstones = current.tombstoneCount;
+            let tombstones = current.tombstoneCount
 
             for (const key of eventPage) {
-              const text = events.get(key);
+              const text = events.get(key)
 
-              if (text === undefined) continue;
-              const decoded = decode(AcceptedEvent, text, "compact-event");
+              if (text === undefined) continue
+              const decoded = decode(AcceptedEvent, text, 'compact-event')
 
               if (Result.isFailure(decoded)) {
-                corruptCandidates++;
-                continue;
+                corruptCandidates++
+                continue
               }
-              const event = decoded.success;
+              const event = decoded.success
 
               if (event.eventId !== key || !samePartition(event.partition, partition)) {
-                corruptCandidates++;
-                continue;
+                corruptCandidates++
+                continue
               }
 
-              if (!event.routingComplete || event.occurredAtMillis === undefined) continue;
-              const expired = event.occurredAtMillis <= nowMillis - policy.replayHorizonMillis;
+              if (!event.routingComplete || event.occurredAtMillis === undefined) continue
+              const expired = event.occurredAtMillis <= nowMillis - policy.replayHorizonMillis
 
-              if (event.tombstone === true && !expired) continue;
+              if (event.tombstone === true && !expired) continue
               if (
                 event.acceptedAtMillis > cutoff ||
                 (eventDeliveryCounts.get(key) ?? 0) > 0 ||
                 (current.recoveryCounts.get(eventCandidateIndexKey(event)) ?? 0) > 0
-              )
-                continue;
+              ) {
+                continue
+              }
               if (expired) {
-                events.delete(key);
-                removedEvents.add(key);
-                eventIndex.delete(key);
-                eventDeliveryCounts.delete(key);
-                if (event.tombstone === true) tombstones--;
+                events.delete(key)
+                removedEvents.add(key)
+                eventIndex.delete(key)
+                eventDeliveryCounts.delete(key)
+                if (event.tombstone === true) tombstones--
               } else {
-                if (tombstones >= policy.maxTombstones) continue;
+                if (tombstones >= policy.maxTombstones) continue
 
                 const encoded = encode(
                   AcceptedEvent,
                   { ...event, payload: null, tombstone: true },
-                  "compact-tombstone",
-                );
+                  'compact-tombstone',
+                )
 
-                if (Result.isFailure(encoded)) continue;
-                events.set(key, encoded.success);
-                tombstones++;
+                if (Result.isFailure(encoded)) continue
+                events.set(key, encoded.success)
+                tombstones++
               }
-              removed++;
+              removed++
             }
 
             return [
@@ -1658,26 +1708,26 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
                 eventKeys: removeKeys(current.eventKeys, removedEvents),
                 deliveryKeys: removeKeys(current.deliveryKeys, removedDeliveries),
                 tombstoneCount: tombstones,
-                maintenanceEvents: eventPage.length < limit ? "" : (eventPage.at(-1) ?? ""),
-                maintenanceDeliveries:
-                  deliveryPage.length < limit ? "" : (deliveryPage.at(-1) ?? ""),
+                maintenanceEvents: eventPage.length < limit ? '' : (eventPage.at(-1) ?? ''),
+                maintenanceDeliveries: deliveryPage.length < limit ? '' : (deliveryPage.at(-1) ?? ''),
                 retentionHorizon: policy.replayHorizonMillis,
                 retentionDeadline: events.size === 0 ? null : nowMillis + 60_000,
               },
-            ];
+            ]
           },
         ),
-      ).pipe(Effect.flatMap(Effect.fromResult));
+      ).pipe(Effect.flatMap(Effect.fromResult))
 
-      if (corruptCandidates > 0)
-        yield* Effect.logWarning("Subscription retention preserved corrupt candidates", {
+      if (corruptCandidates > 0) {
+        yield* Effect.logWarning('Subscription retention preserved corrupt candidates', {
           count: corruptCandidates,
-        });
-      yield* failpoint.hit("subscription:compact:after");
+        })
+      }
+      yield* failpoint.hit('subscription:compact:after')
 
-      return result;
+      return result
     },
-  );
+  )
 
   return SubscriptionStore.of({
     partition,
@@ -1703,10 +1753,10 @@ const makeMemorySubscriptionStore = Effect.fnUntraced(function* (ownedPartition:
     readScanCursors,
     advanceScanCursors,
     nextDeadline,
-  });
-});
+  })
+})
 
 export const memorySubscriptionStoreLayer = (
   partition: SourcePartition,
 ): Layer.Layer<SubscriptionStore, SubscriptionError> =>
-  Layer.effect(SubscriptionStore, makeMemorySubscriptionStore(partition));
+  Layer.effect(SubscriptionStore, makeMemorySubscriptionStore(partition))

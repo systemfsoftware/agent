@@ -1,60 +1,56 @@
-import * as BrowserCrypto from "@effect/platform-browser/BrowserCrypto";
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
+import * as BrowserCrypto from '@effect/platform-browser/BrowserCrypto'
+import * as SqliteClient from '@effect/sql-sqlite-do/SqliteClient'
 import {
   decodeAbortFact,
   decodeAdmissionFact,
   decodeApprovalFact,
   decodeResolutionFact,
-} from "@yielded/agent-storage-sql/sql-admission-facts";
+} from '@systemfsoftware/agent-storage-sql/sql-admission-facts'
 import {
   definitionJson,
   makeCanonicalStorage,
   recordBatchId,
   runKey,
-} from "@yielded/agent-storage-sql/sql-canonical-storage";
+} from '@systemfsoftware/agent-storage-sql/sql-canonical-storage'
 import {
   SqlStorageProgress,
   type SqlStorageProgressKind,
-} from "@yielded/agent-storage-sql/sql-storage-progress";
+} from '@systemfsoftware/agent-storage-sql/sql-storage-progress'
 import {
   BoundedIdentifier,
   BoundedTimestamp,
   makeSubmissionRowFields,
-} from "@yielded/agent-storage-sql/sql-submission-rows";
-import { canonicalRecordJson } from "@yielded/agent-storage-sql/sql-thread-archive-range";
-import type { LifecyclePublicationFact } from "@yielded/agent/lifecycle-publication";
-import { InputMessage } from "@yielded/agent/messaging";
+} from '@systemfsoftware/agent-storage-sql/sql-submission-rows'
+import { canonicalRecordJson } from '@systemfsoftware/agent-storage-sql/sql-thread-archive-range'
+import type { LifecyclePublicationFact } from '@systemfsoftware/agent/lifecycle-publication'
+import { InputMessage } from '@systemfsoftware/agent/messaging'
 import {
   CanonicalSequence,
   DefinitionDigests,
   PersistedJson,
-  WorkerAdmission,
   RecordEnvelope,
   SettlementOutcome,
-} from "@yielded/agent/records";
-import { runIdForSubmission } from "@yielded/agent/run-journal";
-import { StorageOwner } from "@yielded/agent/run-storage";
+  WorkerAdmission,
+} from '@systemfsoftware/agent/records'
+import { runIdForSubmission } from '@systemfsoftware/agent/run-journal'
+import { StorageOwner } from '@systemfsoftware/agent/run-storage'
 import {
   SettlementPublicationResult,
   SettlementPublisher,
-  validatePublication,
   validateCanonicalSettlement,
   validateJoinedSettlement,
-} from "@yielded/agent/settlement-publisher";
+  validatePublication,
+} from '@systemfsoftware/agent/settlement-publisher'
 import {
   AbortCommand,
-  WorkerStopCommand,
-  WorkerLedgerState,
-  workerTerminalFromRecord,
   AbortIntent,
   AbortIntentRequest,
   AdmissionAdmitted,
   AdmissionConflict,
   AdmissionFence,
-  AdmissionPolicyError,
   AdmissionNotAdmitted,
+  AdmissionPolicyError,
   AdmissionRequest,
-  SubmissionAdmissionFence,
   AdmissionResult,
   ApprovalConflict,
   ApprovalDecisionCommand,
@@ -67,13 +63,16 @@ import {
   ChildBudgetReservationSnapshot,
   ChildReservationConflict,
   ChildSettledNotification,
+  type ChildSettledOutcome,
   Claim,
   ClaimJoiningRequest,
   ClaimRequest,
+  FundingOwner,
+  FundingOwnerRequest,
   InputAppliedMarker,
-  JoinSnapshot,
   JoinedToHost,
   JoiningClaim,
+  JoinSnapshot,
   LedgerCapabilities,
   LedgerError,
   MarkInputAppliedRequest,
@@ -88,18 +87,24 @@ import {
   ReleaseChildBudgetRequest,
   ReservedChildBudget,
   RevertJoiningRequest,
+  RunSettings,
   Settlement,
   SettlementConflict,
+  settlementFailureFromRecord,
   SettlementFinalization,
+  submissionAbortRecordId,
+  SubmissionAdmissionFence,
+  submissionInputBatchId,
+  submissionInputRecordId,
   SubmissionLedger,
   SubmissionLookup,
   SubmissionLookupByKey,
+  submissionSettlementBatchId,
+  submissionSettlementRecordId,
   SubmissionSnapshot,
-  FundingOwnerRequest,
-  FundingOwner,
   SubmissionWorkItem,
-  settlementFailureFromRecord,
   SuspendRequest,
+  type SuspensionOutcome,
   SuspensionReason,
   SuspensionSnapshot,
   UnknownResolution,
@@ -108,78 +113,74 @@ import {
   UnknownResolutionIntent,
   unknownResolutionKind,
   unknownResolutionMatchesResult,
-  submissionInputRecordId,
-  submissionInputBatchId,
-  submissionAbortRecordId,
-  submissionSettlementRecordId,
-  submissionSettlementBatchId,
-  type ChildSettledOutcome,
-  type SuspensionOutcome,
-} from "@yielded/agent/submission-ledger";
+  WorkerLedgerState,
+  WorkerStopCommand,
+  workerTerminalFromRecord,
+} from '@systemfsoftware/agent/submission-ledger'
 import {
-  makeTransferFactCheck,
   AppendConflict,
+  makeTransferFactCheck,
   ThreadNotMaterialized,
   ThreadStoreDiagnostic,
   ThreadStoreError,
-} from "@yielded/agent/thread-store";
-import { AssignmentTerminal } from "@yielded/agent/worker";
-import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
-import * as CryptoDigest from "effect/crypto/Digest";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as SqlClientService from "effect/sql/SqlClient";
-import type * as SqlError from "effect/sql/SqlError";
-import * as Stream from "effect/Stream";
+} from '@systemfsoftware/agent/thread-store'
+import { AssignmentTerminal } from '@systemfsoftware/agent/worker'
+import * as Cause from 'effect/Cause'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
+import * as CryptoDigest from 'effect/crypto/Digest'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
+import * as DateTime from 'effect/DateTime'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import * as SqlClientService from 'effect/sql/SqlClient'
+import type * as SqlError from 'effect/sql/SqlError'
+import * as Stream from 'effect/Stream'
 
-import { DoStorageConfig } from "./DoStorageConfig.ts";
+import { DoStorageConfig } from './DoStorageConfig'
 import {
   DoLedgerError,
   DoStorageCorruptionError,
   DoStorageError,
   type DoStorageFailpointLocation,
-} from "./DoStorageError.ts";
-import { DoStorageFailpoint } from "./DoStorageFailpoint.ts";
+} from './DoStorageError'
+import { DoStorageFailpoint } from './DoStorageFailpoint'
 import {
-  storageConfigLayer,
-  storageFailpointLayer,
   type DoStorageInitializationError,
   type DoStorageOptions,
-} from "./DoThreadStore.ts";
-import { prepareCanonicalAppend } from "./internal/canonical-append.ts";
-import { decodeRows, initializeDoJournal } from "./internal/do-journal.ts";
-import { ownedRows } from "./internal/owned-state.ts";
+  storageConfigLayer,
+  storageFailpointLayer,
+} from './DoThreadStore'
+import { prepareCanonicalAppend } from './internal/canonical-append'
+import { decodeRows, initializeDoJournal } from './internal/do-journal'
+import { ownedRows } from './internal/owned-state'
 
-type SubmissionId = SubmissionSnapshot["submissionId"];
+type SubmissionId = SubmissionSnapshot['submissionId']
 
 /**
  * Static decode-side ceiling; writes are bounded in bytes by the configured
  * `maxStoredValueBytes` (see do-journal.ts).
  */
-const BoundedStoredText = Schema.String.check(Schema.isMaxLength(2_000_000));
+const BoundedStoredText = Schema.String.check(Schema.isMaxLength(2_000_000))
 
 const rowFields = makeSubmissionRowFields({
   storedText: BoundedStoredText,
   queueSequence: QueueSequence,
   canonicalSequence: CanonicalSequence,
-});
+})
 
-const SCAN_PAGE_SIZE = 256;
-const admissionFitsTransfer = makeTransferFactCheck(AdmissionRequest);
-const RESUME_IMMEDIATELY: SuspensionOutcome = "resume-immediately";
-const SUSPENDED: SuspensionOutcome = "suspended";
-const NOT_WAITING: ChildSettledOutcome = "not-waiting";
-const STILL_WAITING: ChildSettledOutcome = "still-waiting";
-const WOKEN: ChildSettledOutcome = "woken";
-const MAX_IDENTIFIER_LENGTH = 1_024;
+const SCAN_PAGE_SIZE = 256
+const admissionFitsTransfer = makeTransferFactCheck(AdmissionRequest)
+const RESUME_IMMEDIATELY: SuspensionOutcome = 'resume-immediately'
+const SUSPENDED: SuspensionOutcome = 'suspended'
+const NOT_WAITING: ChildSettledOutcome = 'not-waiting'
+const STILL_WAITING: ChildSettledOutcome = 'still-waiting'
+const WOKEN: ChildSettledOutcome = 'woken'
+const MAX_IDENTIFIER_LENGTH = 1_024
 
-class SubmissionRow extends Schema.Class<SubmissionRow>("SubmissionRow")(rowFields.submission) {}
+class SubmissionRow extends Schema.Class<SubmissionRow>('SubmissionRow')(rowFields.submission) {}
 
 // Discovery retains identity and state, never every queued input payload.
 const SubmissionWorkRow = Schema.Struct({
@@ -191,14 +192,14 @@ const SubmissionWorkRow = Schema.Struct({
   deployment_id: SubmissionRow.fields.deployment_id,
   receipt_id: SubmissionRow.fields.receipt_id,
   state: SubmissionRow.fields.state,
-});
+})
 
-class ChildReservationRow extends Schema.Class<ChildReservationRow>("ChildReservationRow")(
+class ChildReservationRow extends Schema.Class<ChildReservationRow>('ChildReservationRow')(
   rowFields.childReservation,
 ) {}
 
 class ChildSettlementMarkerRow extends Schema.Class<ChildSettlementMarkerRow>(
-  "ChildSettlementMarkerRow",
+  'ChildSettlementMarkerRow',
 )({
   parent_submission_id: BoundedIdentifier,
   child_submission_id: BoundedIdentifier,
@@ -206,24 +207,24 @@ class ChildSettlementMarkerRow extends Schema.Class<ChildSettlementMarkerRow>(
   recorded_at: BoundedTimestamp,
 }) {}
 
-class ApprovalDecisionRow extends Schema.Class<ApprovalDecisionRow>("ApprovalDecisionRow")(
+class ApprovalDecisionRow extends Schema.Class<ApprovalDecisionRow>('ApprovalDecisionRow')(
   rowFields.approvalDecision,
 ) {}
 
-class UnknownResolutionRow extends Schema.Class<UnknownResolutionRow>("UnknownResolutionRow")(
+class UnknownResolutionRow extends Schema.Class<UnknownResolutionRow>('UnknownResolutionRow')(
   rowFields.unknownResolution,
 ) {}
 
-class AbortIntentRow extends Schema.Class<AbortIntentRow>("AbortIntentRow")(
+class AbortIntentRow extends Schema.Class<AbortIntentRow>('AbortIntentRow')(
   rowFields.abortIntent,
 ) {}
 
-class WorkerStopRow extends Schema.Class<WorkerStopRow>("WorkerStopRow")({
+class WorkerStopRow extends Schema.Class<WorkerStopRow>('WorkerStopRow')({
   thread_id: BoundedIdentifier,
   terminal: Schema.NullOr(AssignmentTerminal),
 }) {}
 
-class MaxQueueSequenceRow extends Schema.Class<MaxQueueSequenceRow>("MaxQueueSequenceRow")({
+class MaxQueueSequenceRow extends Schema.Class<MaxQueueSequenceRow>('MaxQueueSequenceRow')({
   max_queue_sequence: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 }) {}
 
@@ -256,8 +257,9 @@ const SUBMISSION_COLUMNS = `
   admission_group,
   admission_fence_json,
   worker_admission_json,
-  message_admission_json
-`;
+  message_admission_json,
+  run_settings_json
+`
 
 const CHILD_RESERVATION_COLUMNS = `
   reservation_id,
@@ -271,71 +273,73 @@ const CHILD_RESERVATION_COLUMNS = `
   reserved_at,
   release_began_at,
   released_at
-`;
+`
 
 /** The branded ToolCallId schema, reached through the thread port so no core import is needed. */
-const ToolCallIdSchema = ApprovalDecisionCommand.fields.toolCallId;
-const ToolCallIdList = Schema.Array(ToolCallIdSchema);
+const ToolCallIdSchema = ApprovalDecisionCommand.fields.toolCallId
+const ToolCallIdList = Schema.Array(ToolCallIdSchema)
 
-const encodePersistedJsonText = Schema.encodeEffect(Schema.fromJsonString(PersistedJson));
-const encodeDefinitionDigestsText = Schema.encodeEffect(Schema.fromJsonString(DefinitionDigests));
-const decodeRecordEnvelopeText = Schema.decodeEffect(Schema.fromJsonString(RecordEnvelope));
-const encodeSuspensionReasonText = Schema.encodeEffect(Schema.fromJsonString(SuspensionReason));
-const encodeUnknownResolutionText = Schema.encodeEffect(Schema.fromJsonString(UnknownResolution));
-const encodeToolCallIdsText = Schema.encodeEffect(Schema.fromJsonString(ToolCallIdList));
-const decodeToolCallIdsText = Schema.decodeEffect(Schema.fromJsonString(ToolCallIdList));
-const parseStoredJsonText = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
-const decodeAdmissionResult = Schema.decodeUnknownEffect(AdmissionResult);
-const decodeClaim = Schema.decodeUnknownEffect(Claim);
-const decodeSettlement = Schema.decodeUnknownEffect(Settlement);
-const decodeAbortIntent = Schema.decodeUnknownEffect(AbortIntent);
-const decodeInputAppliedMarker = Schema.decodeUnknownEffect(InputAppliedMarker);
+const encodePersistedJsonText = Schema.encodeEffect(Schema.fromJsonString(PersistedJson))
+const encodeDefinitionDigestsText = Schema.encodeEffect(Schema.fromJsonString(DefinitionDigests))
+const decodeRecordEnvelopeText = Schema.decodeEffect(Schema.fromJsonString(RecordEnvelope))
+const encodeSuspensionReasonText = Schema.encodeEffect(Schema.fromJsonString(SuspensionReason))
+const encodeUnknownResolutionText = Schema.encodeEffect(Schema.fromJsonString(UnknownResolution))
+const encodeToolCallIdsText = Schema.encodeEffect(Schema.fromJsonString(ToolCallIdList))
+const decodeToolCallIdsText = Schema.decodeEffect(Schema.fromJsonString(ToolCallIdList))
+const parseStoredJsonText = Schema.decodeEffect(Schema.fromJsonString(Schema.Json))
+const decodeAdmissionResult = Schema.decodeUnknownEffect(AdmissionResult)
+const decodeClaim = Schema.decodeUnknownEffect(Claim)
+const decodeSettlement = Schema.decodeUnknownEffect(Settlement)
+const decodeAbortIntent = Schema.decodeUnknownEffect(AbortIntent)
+const decodeInputAppliedMarker = Schema.decodeUnknownEffect(InputAppliedMarker)
 
 const decodeSubmissionSnapshotType = (input: SubmissionSnapshot) =>
   SubmissionSnapshot.makeEffect(input).pipe(
     Effect.mapError((issue) => new Schema.SchemaError(issue)),
-  );
+  )
 
-const decodeSubmissionId = Schema.decodeUnknownEffect(SubmissionSnapshot.fields.submissionId);
-const decodeQueueSequence = Schema.decodeUnknownEffect(QueueSequence);
-const decodeUtcInstant = Schema.decodeUnknownEffect(Schema.DateTimeUtcFromString);
-const decodeJoiningClaim = Schema.decodeUnknownEffect(JoiningClaim);
-const decodeJoinSnapshot = Schema.decodeUnknownEffect(JoinSnapshot);
-const decodeSuspensionSnapshot = Schema.decodeUnknownEffect(SuspensionSnapshot);
-const decodeApprovalDecisionIntent = Schema.decodeUnknownEffect(ApprovalDecisionIntent);
-const decodeUnknownResolutionIntent = Schema.decodeUnknownEffect(UnknownResolutionIntent);
-const decodeParentLinkage = Schema.decodeUnknownEffect(ParentLinkage);
+const decodeSubmissionId = Schema.decodeUnknownEffect(SubmissionSnapshot.fields.submissionId)
+const encodeRunSettingsJson = Schema.encodeEffect(Schema.fromJsonString(RunSettings))
+const decodeRunSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(RunSettings))
+const decodeQueueSequence = Schema.decodeUnknownEffect(QueueSequence)
+const decodeUtcInstant = Schema.decodeUnknownEffect(Schema.DateTimeUtcFromString)
+const decodeJoiningClaim = Schema.decodeUnknownEffect(JoiningClaim)
+const decodeJoinSnapshot = Schema.decodeUnknownEffect(JoinSnapshot)
+const decodeSuspensionSnapshot = Schema.decodeUnknownEffect(SuspensionSnapshot)
+const decodeApprovalDecisionIntent = Schema.decodeUnknownEffect(ApprovalDecisionIntent)
+const decodeUnknownResolutionIntent = Schema.decodeUnknownEffect(UnknownResolutionIntent)
+const decodeParentLinkage = Schema.decodeUnknownEffect(ParentLinkage)
 
 const decodeChildReservationSnapshotUnknown = Schema.decodeUnknownEffect(
   ChildBudgetReservationSnapshot,
-);
+)
 
-const decodeChildAttachmentSnapshot = Schema.decodeUnknownEffect(ChildAttachmentSnapshot);
-const equivalentPersistedJson = Schema.toEquivalence(PersistedJson);
-const equivalentUnknownResolution = Schema.toEquivalence(UnknownResolution);
-const decodeAdmissionRequestType = Schema.decodeEffect(Schema.toType(AdmissionRequest));
-const decodeSubmissionLookupType = Schema.decodeEffect(Schema.toType(SubmissionLookup));
-const decodeClaimRequestType = Schema.decodeEffect(Schema.toType(ClaimRequest));
+const decodeChildAttachmentSnapshot = Schema.decodeUnknownEffect(ChildAttachmentSnapshot)
+const equivalentPersistedJson = Schema.toEquivalence(PersistedJson)
+const equivalentUnknownResolution = Schema.toEquivalence(UnknownResolution)
+const decodeAdmissionRequestType = Schema.decodeEffect(Schema.toType(AdmissionRequest))
+const decodeSubmissionLookupType = Schema.decodeEffect(Schema.toType(SubmissionLookup))
+const decodeClaimRequestType = Schema.decodeEffect(Schema.toType(ClaimRequest))
 
 const decodeMarkInputAppliedRequestType = Schema.decodeEffect(
   Schema.toType(MarkInputAppliedRequest),
-);
+)
 
-const decodeSettlementFinalizationType = Schema.decodeEffect(Schema.toType(SettlementFinalization));
-const decodeClaimJoiningRequestType = Schema.decodeEffect(Schema.toType(ClaimJoiningRequest));
+const decodeSettlementFinalizationType = Schema.decodeEffect(Schema.toType(SettlementFinalization))
+const decodeClaimJoiningRequestType = Schema.decodeEffect(Schema.toType(ClaimJoiningRequest))
 
-const decodeAbortIntentRequestType = Schema.decodeEffect(Schema.toType(AbortIntentRequest));
+const decodeAbortIntentRequestType = Schema.decodeEffect(Schema.toType(AbortIntentRequest))
 
 const decodeRecoverySnapshotRequestType = Schema.decodeEffect(
   Schema.toType(RecoverySnapshotRequest),
-);
+)
 
-const SubmissionRows = Schema.Array(SubmissionRow);
-const ChildReservationRows = Schema.Array(ChildReservationRow);
-const MaxQueueSequenceRows = Schema.Array(MaxQueueSequenceRow);
-const SubmissionWorkItems = Schema.Array(SubmissionWorkItem);
-const decodeSubmissionWorkItems = Schema.decodeEffect(SubmissionWorkItems);
-const equivalentWorkerOrigin = Schema.toEquivalence(Schema.optional(WorkerAdmission.fields.origin));
+const SubmissionRows = Schema.Array(SubmissionRow)
+const ChildReservationRows = Schema.Array(ChildReservationRow)
+const MaxQueueSequenceRows = Schema.Array(MaxQueueSequenceRow)
+const SubmissionWorkItems = Schema.Array(SubmissionWorkItem)
+const decodeSubmissionWorkItems = Schema.decodeEffect(SubmissionWorkItems)
+const equivalentWorkerOrigin = Schema.toEquivalence(Schema.optional(WorkerAdmission.fields.origin))
 
 const decodeFirstWorkerAdmissions = Schema.decodeUnknownEffect(
   Schema.Array(
@@ -343,7 +347,7 @@ const decodeFirstWorkerAdmissions = Schema.decodeUnknownEffect(
       worker_admission_json: Schema.NullOr(BoundedStoredText),
     }),
   ),
-);
+)
 
 const CanonicalSettlementRows = Schema.Array(
   Schema.Struct({
@@ -351,111 +355,109 @@ const CanonicalSettlementRows = Schema.Array(
     record_id: Schema.fromJsonString(BoundedIdentifier),
     record_json: BoundedStoredText,
   }),
-);
+)
 
-const isDoStorageError = Schema.is(DoStorageError);
+const isDoStorageError = Schema.is(DoStorageError)
 
 /** Wrap an adapter-internal failure into the port's LedgerError without erasing its tag. */
-const internalFailure =
-  (operation: string) =>
-  (error: { readonly message: string }): LedgerError =>
-    LedgerError.make({ operation, message: error.message, cause: error });
+const internalFailure = (operation: string) => (error: { readonly message: string }): LedgerError =>
+  LedgerError.make({ operation, message: error.message, cause: error })
 
 /**
  * Classify raw SQL failures. Within one Durable Object there is exactly one writer, so the
  * Node adapter's retryable `SqliteWriteContention` classification has no analogue: every raw
  * failure is a `DoLedgerError` preserved as the LedgerError's cause.
  */
-const sqlFailure =
-  (operation: string) =>
-  (error: SqlError.SqlError): LedgerError =>
-    internalFailure(operation)(
-      DoLedgerError.make({
-        cause: error,
-        operation,
-        message: error.message,
-      }),
-    );
+const sqlFailure = (operation: string) => (error: SqlError.SqlError): LedgerError =>
+  internalFailure(operation)(
+    DoLedgerError.make({
+      cause: error,
+      operation,
+      message: error.message,
+    }),
+  )
 
 const corruptionFailure = (operation: string, table: string, rowKey: string, message: string) =>
-  internalFailure(operation)(DoStorageCorruptionError.make({ table, rowKey, message }));
+  internalFailure(operation)(DoStorageCorruptionError.make({ table, rowKey, message }))
 
 const submissionsRows = ownedRows(
   SubmissionRow,
-  "effect_agent_submissions",
+  'effect_agent_submissions',
   (row) => row.submission_id,
-  "submission_id",
-  [["thread_id", "principal", "idempotency_key"]],
+  'submission_id',
+  [['thread_id', 'principal', 'idempotency_key']],
   (sql) => sql`*, ${definitionJson(sql)} AS agent_digests_json`,
-);
+)
 
 const abortsRows = ownedRows(
   AbortIntentRow,
-  "effect_agent_abort_intents",
+  'effect_agent_abort_intents',
   (row) => row.submission_id,
-  "submission_id",
-);
+  'submission_id',
+)
 
-const approvalsRows = ownedRows(ApprovalDecisionRow, "effect_agent_approval_decisions", (row) =>
-  JSON.stringify([row.submission_id, row.tool_call_id]),
-);
+const approvalsRows = ownedRows(
+  ApprovalDecisionRow,
+  'effect_agent_approval_decisions',
+  (row) => JSON.stringify([row.submission_id, row.tool_call_id]),
+)
 
-const resolutionsRows = ownedRows(UnknownResolutionRow, "effect_agent_unknown_resolutions", (row) =>
-  JSON.stringify([row.submission_id, row.tool_call_id, row.resolution_kind]),
-);
+const resolutionsRows = ownedRows(
+  UnknownResolutionRow,
+  'effect_agent_unknown_resolutions',
+  (row) => JSON.stringify([row.submission_id, row.tool_call_id, row.resolution_kind]),
+)
 
 const childSettlementsRows = ownedRows(
   ChildSettlementMarkerRow,
-  "effect_agent_child_settlements",
+  'effect_agent_child_settlements',
   (row) => JSON.stringify([row.parent_submission_id, row.child_submission_id]),
-);
+)
 
 const childReservationsRows = ownedRows(
   ChildReservationRow,
-  "effect_agent_child_reservations",
+  'effect_agent_child_reservations',
   (row) => row.reservation_id,
-  "reservation_id",
-);
+  'reservation_id',
+)
 
 const workerStopsRows = ownedRows(
   WorkerStopRow,
-  "effect_agent_worker_stops",
+  'effect_agent_worker_stops',
   (row) => row.thread_id,
-  "thread_id",
-);
+  'thread_id',
+)
 
 const submissionWorkRows = ownedRows(
   SubmissionWorkRow,
-  "effect_agent_submissions",
+  'effect_agent_submissions',
   (row) => row.submission_id,
-);
+)
 
-const makeServices = Effect.fnUntraced(function* () {
-  const progress = yield* SqlStorageProgress;
+const makeServices = Effect.fnUntraced(function*() {
+  const progress = yield* SqlStorageProgress
 
   const recordProgress = (kind: SqlStorageProgressKind, operation: string) =>
     progress
       .committed(kind)
       .pipe(
-        Effect.catchCause((cause) =>
-          Effect.failCause(Cause.map(cause, internalFailure(operation))),
-        ),
-      );
+        Effect.catchCause((cause) => Effect.failCause(Cause.map(cause, internalFailure(operation)))),
+      )
 
-  const config = yield* DoStorageConfig;
-  const failpoint = yield* DoStorageFailpoint;
-  const sql = yield* SqlClientService.SqlClient;
-  const crypto = yield* CryptoDigest.Digest;
-  const random = yield* SecureRandom.SecureRandom;
-  const physical = yield* makeCanonicalStorage();
-  const submissionColumns = sql`${sql.literal(SUBMISSION_COLUMNS)}, ${definitionJson(sql)} AS agent_digests_json`;
-  const admissionFence = yield* SubmissionAdmissionFence;
-  const journal = yield* initializeDoJournal(sql, failpoint.hit, config.maxStoredValueBytes);
-  const lifecycle = journal.lifecycle;
-  const state = journal.state;
-  const owner = state.owner;
-  const submissionViews = submissionsRows(state, sql);
-  const workRows = submissionWorkRows(state, sql);
+  const config = yield* DoStorageConfig
+  const failpoint = yield* DoStorageFailpoint
+  const sql = yield* SqlClientService.SqlClient
+  const crypto = yield* CryptoDigest.Digest
+  const random = yield* SecureRandom.SecureRandom
+  const physical = yield* makeCanonicalStorage()
+  const submissionColumns = sql`${sql.literal(SUBMISSION_COLUMNS)}, ${definitionJson(sql)} AS agent_digests_json`
+  const admissionFence = yield* SubmissionAdmissionFence
+  const journal = yield* initializeDoJournal(sql, failpoint.hit, config.maxStoredValueBytes)
+  const lifecycle = journal.lifecycle
+  const state = journal.state
+  const owner = state.owner
+  const submissionViews = submissionsRows(state, sql)
+  const workRows = submissionWorkRows(state, sql)
 
   const rows = {
     submissions: {
@@ -475,82 +477,82 @@ const makeServices = Effect.fnUntraced(function* () {
     childReservations: childReservationsRows(state, sql),
     threads: journal.threads,
     workerStops: workerStopsRows(state, sql),
-  };
+  }
 
   const cached = <A>(
     effect: Effect.Effect<A, SqlError.SqlError | DoStorageCorruptionError>,
     operation: string,
-  ) => effect.pipe(Effect.mapError(internalFailure(operation)));
+  ) => effect.pipe(Effect.mapError(internalFailure(operation)))
 
-  const byKey = Effect.fnUntraced(function* (
-    request: Pick<SubmissionLookupByKey, "threadId" | "principal" | "idempotencyKey">,
+  const byKey = Effect.fnUntraced(function*(
+    request: Pick<SubmissionLookupByKey, 'threadId' | 'principal' | 'idempotencyKey'>,
     operation: string,
   ) {
     return yield* cached(
       rows.submissions.byFields([
-        ["thread_id", request.threadId],
-        ["principal", request.principal],
-        ["idempotency_key", request.idempotencyKey],
+        ['thread_id', request.threadId],
+        ['principal', request.principal],
+        ['idempotency_key', request.idempotencyKey],
       ]),
       operation,
-    );
-  }, state.read);
+    )
+  }, state.read)
 
   const retainLifecycle = (submission: SubmissionRow, fact: LifecyclePublicationFact) =>
     lifecycle === undefined
       ? Effect.void
-      : Effect.gen(function* () {
-          const ownerThreadId = yield* Schema.decodeEffect(SubmissionSnapshot.fields.threadId)(
-            submission.thread_id,
-          ).pipe(Effect.mapError(internalFailure("lifecycle owner")));
+      : Effect.gen(function*() {
+        const ownerThreadId = yield* Schema.decodeEffect(SubmissionSnapshot.fields.threadId)(
+          submission.thread_id,
+        ).pipe(Effect.mapError(internalFailure('lifecycle owner')))
 
-          yield* lifecycle
-            .retain({ ownerThreadId, createdAt: yield* DateTime.now, fact })
-            .pipe(Effect.mapError(internalFailure("retain lifecycle publication")));
-        });
+        yield* lifecycle
+          .retain({ ownerThreadId, createdAt: yield* DateTime.now, fact })
+          .pipe(Effect.mapError(internalFailure('retain lifecycle publication')))
+      })
 
   const retainWorkerSeal = (
     threadId: string,
-    terminal: Extract<LifecyclePublicationFact, { readonly _tag: "WorkerInboxSealed" }>["terminal"],
+    terminal: Extract<LifecyclePublicationFact, { readonly _tag: 'WorkerInboxSealed' }>['terminal'],
   ) =>
     lifecycle === undefined
       ? Effect.void
-      : Effect.gen(function* () {
-          const operation = "retain worker inbox seal";
+      : Effect.gen(function*() {
+        const operation = 'retain worker inbox seal'
 
-          const ownerThreadId = yield* Schema.decodeEffect(SubmissionSnapshot.fields.threadId)(
-            threadId,
-          ).pipe(Effect.mapError(internalFailure(operation)));
+        const ownerThreadId = yield* Schema.decodeEffect(SubmissionSnapshot.fields.threadId)(
+          threadId,
+        ).pipe(Effect.mapError(internalFailure(operation)))
 
-          const active =
-            yield* sql`SELECT submission_id FROM effect_agent_submissions WHERE thread_id = ${threadId} AND state <> 'settled' ORDER BY queue_sequence`.pipe(
+        const active =
+          yield* sql`SELECT submission_id FROM effect_agent_submissions WHERE thread_id = ${threadId} AND state <> 'settled' ORDER BY queue_sequence`
+            .pipe(
               Effect.mapError(sqlFailure(operation)),
-            );
+            )
 
-          const activeSubmissionIds = yield* Effect.forEach(active, (row) =>
-            decodeSubmissionId(row.submission_id).pipe(Effect.mapError(internalFailure(operation))),
-          );
+        const activeSubmissionIds = yield* Effect.forEach(active, (row) =>
+          decodeSubmissionId(row.submission_id).pipe(Effect.mapError(internalFailure(operation))))
 
-          yield* lifecycle
-            .retain({
-              id: JSON.stringify([threadId, "inbox-sealed"]),
-              ownerThreadId,
-              createdAt: yield* DateTime.now,
-              fact: {
-                _tag: "WorkerInboxSealed",
-                threadId: ownerThreadId,
-                activeSubmissionIds,
-                terminal,
-              },
-            })
-            .pipe(Effect.mapError(internalFailure(operation)));
-        });
+        yield* lifecycle
+          .retain({
+            id: JSON.stringify([threadId, 'inbox-sealed']),
+            ownerThreadId,
+            createdAt: yield* DateTime.now,
+            fact: {
+              _tag: 'WorkerInboxSealed',
+              threadId: ownerThreadId,
+              activeSubmissionIds,
+              terminal,
+            },
+          })
+          .pipe(Effect.mapError(internalFailure(operation)))
+      })
 
   const hitFailpoint = (
     location: DoStorageFailpointLocation,
     operation: string,
   ): Effect.Effect<void, LedgerError> =>
-    failpoint.hit(location).pipe(Effect.mapError((error) => internalFailure(operation)(error)));
+    failpoint.hit(location).pipe(Effect.mapError((error) => internalFailure(operation)(error)))
 
   /**
    * Run one ledger mutation under the journal's Durable Object storage-backed transaction so
@@ -580,195 +582,198 @@ const makeServices = Effect.fnUntraced(function* () {
         expected,
       )(effect)
       .pipe(
-        Effect.mapError((error) =>
-          isDoStorageError(error) ? internalFailure(operation)(error) : error,
-        ),
-      );
+        Effect.mapError((error) => isDoStorageError(error) ? internalFailure(operation)(error) : error),
+      )
 
-  const mintUuid = () => random.uuidV7();
+  const mintUuid = () => random.uuidV7()
 
   const currentInstant = Effect.map(Clock.currentTimeMillis, (millis) => ({
     millis,
     iso: new Date(millis).toISOString(),
-  }));
+  }))
 
   const decodeSubmissionRows = (operation: string, rowKey: string, rows: unknown) =>
-    decodeRows(SubmissionRows, "effect_agent_submissions", rowKey, rows).pipe(
+    decodeRows(SubmissionRows, 'effect_agent_submissions', rowKey, rows).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-  const readSubmission = Effect.fnUntraced(function* (
+  const readSubmission = Effect.fnUntraced(function*(
     operation: string,
     submissionId: string,
   ): Effect.fn.Return<Option.Option<SubmissionRow>, LedgerError> {
-    const found = yield* cached(rows.submissions.by("submission_id", submissionId), operation);
+    const found = yield* cached(rows.submissions.by('submission_id', submissionId), operation)
 
-    return Option.fromUndefinedOr(found[0]);
-  });
+    return Option.fromUndefinedOr(found[0])
+  })
 
-  const requireSubmission = Effect.fnUntraced(function* (
+  const requireSubmission = Effect.fnUntraced(function*(
     operation: string,
     submissionId: string,
   ): Effect.fn.Return<SubmissionRow, LedgerError> {
-    const submission = yield* readSubmission(operation, submissionId);
+    const submission = yield* readSubmission(operation, submissionId)
 
     if (Option.isNone(submission)) {
       return yield* LedgerError.make({
         operation,
         message: `Unknown submission ${submissionId}.`,
-      });
+      })
     }
 
-    return submission.value;
-  });
+    return submission.value
+  })
 
-  const requireOwner = Effect.fnUntraced(function* (
+  const requireOwner = Effect.fnUntraced(function*(
     operation: string,
     submission: SubmissionRow,
   ): Effect.fn.Return<void, OwnershipLost | LedgerError> {
-    if (owner.hasOwner(submission.thread_id, submission.submission_id)) return;
+    if (owner.hasOwner(submission.thread_id, submission.submission_id)) return
 
     const submissionId = yield* decodeSubmissionId(submission.submission_id).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    return yield* OwnershipLost.make({ submissionId });
-  });
+    return yield* OwnershipLost.make({ submissionId })
+  })
 
-  const submissions = new WeakMap<SubmissionRow, SubmissionSnapshot>();
+  const submissions = new WeakMap<SubmissionRow, SubmissionSnapshot>()
 
-  const decodeSubmissionSnapshot = Effect.fnUntraced(function* (
+  const decodeSubmissionSnapshot = Effect.fnUntraced(function*(
     operation: string,
     row: SubmissionRow,
   ): Effect.fn.Return<SubmissionSnapshot, LedgerError> {
-    const existing = submissions.get(row);
+    const existing = submissions.get(row)
 
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) return existing
 
     const decodeFailure = (error: Schema.SchemaError) =>
       internalFailure(operation)(
         DoStorageCorruptionError.make({
-          table: "effect_agent_submissions",
+          table: 'effect_agent_submissions',
           rowKey: row.submission_id,
-          message: "Stored submission does not satisfy the ledger schema",
+          message: 'Stored submission does not satisfy the ledger schema',
           diagnostic: ThreadStoreDiagnostic.make({
             causeTag: error._tag,
             operation,
-            decoder: "SubmissionSnapshot",
+            decoder: 'SubmissionSnapshot',
             issueTag: error.issue._tag,
           }),
         }),
-      );
+      )
 
     if ((row.parent_submission_id === null) !== (row.parent_tool_call_id === null)) {
       return yield* corruptionFailure(
         operation,
-        "effect_agent_submissions",
+        'effect_agent_submissions',
         row.submission_id,
-        "A parent linkage must record both the parent Submission and the parent Tool Call.",
-      );
+        'A parent linkage must record both the parent Submission and the parent Tool Call.',
+      )
     }
 
-    const admission = yield* decodeAdmissionFact(row).pipe(Effect.mapError(decodeFailure));
+    const admission = yield* decodeAdmissionFact(row).pipe(Effect.mapError(decodeFailure))
 
-    const settledAt =
-      row.finalized_at === null
-        ? undefined
-        : yield* decodeUtcInstant(row.finalized_at).pipe(Effect.mapError(decodeFailure));
+    const settledAt = row.finalized_at === null
+      ? undefined
+      : yield* decodeUtcInstant(row.finalized_at).pipe(Effect.mapError(decodeFailure))
 
-    const readyAt =
-      row.ready_at === null
-        ? undefined
-        : yield* decodeUtcInstant(row.ready_at).pipe(Effect.mapError(decodeFailure));
+    const readyAt = row.ready_at === null
+      ? undefined
+      : yield* decodeUtcInstant(row.ready_at).pipe(Effect.mapError(decodeFailure))
+
+    const runSettings = row.run_settings_json === null
+      ? undefined
+      : yield* decodeRunSettingsJson(row.run_settings_json).pipe(Effect.mapError(decodeFailure))
 
     const snapshot = yield* decodeSubmissionSnapshotType({
       ...admission,
+      ...(runSettings === undefined ? {} : { runSettings }),
       state: row.state,
       ...(row.settled_outcome === null ? {} : { settledOutcome: row.settled_outcome }),
       ...(settledAt === undefined ? {} : { settledAt }),
       ...(row.settled_record_id === null ? {} : { settledRecordId: row.settled_record_id }),
       ...(readyAt === undefined ? {} : { readyAt }),
-    }).pipe(Effect.mapError(decodeFailure));
+    }).pipe(Effect.mapError(decodeFailure))
 
-    submissions.set(row, snapshot);
+    submissions.set(row, snapshot)
 
-    return snapshot;
-  });
+    return snapshot
+  })
 
-  const readCanonicalSettlement = Effect.fnUntraced(function* (
+  const readCanonicalSettlement = Effect.fnUntraced(function*(
     operation: string,
     submission: SubmissionRow,
   ) {
-    const expected = yield* decodeSubmissionSnapshot(operation, submission);
-    const recordId = submissionSettlementRecordId(expected.submissionId);
+    const expected = yield* decodeSubmissionSnapshot(operation, submission)
+    const recordId = submissionSettlementRecordId(expected.submissionId)
 
-    const found =
-      yield* sql`SELECT ${recordBatchId(sql)} AS batch_id, record_id, ${canonicalRecordJson(sql)} AS record_json
+    const found = yield* sql`SELECT ${recordBatchId(sql)} AS batch_id, record_id, ${
+      canonicalRecordJson(sql)
+    } AS record_json
       FROM effect_agent_canonical_records WHERE thread_id = ${submission.thread_id}
-      AND record_id = ${JSON.stringify(recordId)}`.pipe(Effect.mapError(sqlFailure(operation)));
+      AND record_id = ${JSON.stringify(recordId)}`.pipe(Effect.mapError(sqlFailure(operation)))
 
     const decoded = yield* decodeRows(
       CanonicalSettlementRows,
-      "effect_agent_canonical_records",
+      'effect_agent_canonical_records',
       recordId,
       found,
-    ).pipe(Effect.mapError(internalFailure(operation)));
+    ).pipe(Effect.mapError(internalFailure(operation)))
 
-    if (decoded.length === 0) return undefined;
-    const row = decoded[0];
+    if (decoded.length === 0) return undefined
+    const row = decoded[0]
 
     if (
       decoded.length !== 1 ||
       row.batch_id !== submissionSettlementBatchId(expected.submissionId) ||
       row.record_id !== recordId
-    )
+    ) {
       return yield* corruptionFailure(
         operation,
-        "effect_agent_canonical_records",
+        'effect_agent_canonical_records',
         recordId,
-        "Canonical settlement identity is inconsistent.",
-      );
+        'Canonical settlement identity is inconsistent.',
+      )
+    }
 
     const record = yield* decodeRecordEnvelopeText(row.record_json).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    const settlement = yield* validateCanonicalSettlement(record, expected);
+    const settlement = yield* validateCanonicalSettlement(record, expected)
 
-    return { record, settlement };
-  });
+    return { record, settlement }
+  })
 
-  const readAbortIntent = Effect.fnUntraced(function* (
+  const readAbortIntent = Effect.fnUntraced(function*(
     operation: string,
     submissionId: string,
   ): Effect.fn.Return<Option.Option<AbortIntentRow>, LedgerError> {
-    const found = yield* cached(rows.aborts.by("submission_id", submissionId), operation);
+    const found = yield* cached(rows.aborts.by('submission_id', submissionId), operation)
 
-    return Option.fromUndefinedOr(found[0]);
-  });
+    return Option.fromUndefinedOr(found[0])
+  })
 
   /**
    * Read the durable cross-store child-settlement markers recorded against one parent
    * Submission (the DC realization of the port's "cross-store adapters record a durable
    * notification marker" contract).
    */
-  const readChildSettlementMarkers = Effect.fnUntraced(function* (
+  const readChildSettlementMarkers = Effect.fnUntraced(function*(
     operation: string,
     parentSubmissionId: string,
   ): Effect.fn.Return<ReadonlyArray<ChildSettlementMarkerRow>, LedgerError> {
     const found = yield* cached(
-      rows.childSettlements.by("parent_submission_id", parentSubmissionId),
+      rows.childSettlements.by('parent_submission_id', parentSubmissionId),
       operation,
-    );
+    )
 
     return found.toSorted((a, b) =>
       a.child_submission_id < b.child_submission_id
         ? -1
         : a.child_submission_id > b.child_submission_id
-          ? 1
-          : 0,
-    );
-  });
+        ? 1
+        : 0
+    )
+  })
 
   /**
    * Whether one listed child is provably settled from THIS store: either its own row lives
@@ -776,26 +781,26 @@ const makeServices = Effect.fnUntraced(function* () {
    * cross-store notification marker was recorded for it (the child's row lives in another
    * Durable Object and its owner reported the settlement through `recordChildSettled`).
    */
-  const childProvablySettled = Effect.fnUntraced(function* (
+  const childProvablySettled = Effect.fnUntraced(function*(
     operation: string,
     markerChildren: ReadonlySet<string>,
     childSubmissionId: string,
   ): Effect.fn.Return<boolean, LedgerError> {
-    if (markerChildren.has(childSubmissionId)) return true;
-    const childRow = yield* readSubmission(operation, childSubmissionId);
+    if (markerChildren.has(childSubmissionId)) return true
+    const childRow = yield* readSubmission(operation, childSubmissionId)
 
     return (
       Option.isSome(childRow) &&
       (yield* readCanonicalSettlement(operation, childRow.value)) !== undefined
-    );
-  });
+    )
+  })
 
   const decodeChildReservationRows = (operation: string, rowKey: string, rows: unknown) =>
-    decodeRows(ChildReservationRows, "effect_agent_child_reservations", rowKey, rows).pipe(
+    decodeRows(ChildReservationRows, 'effect_agent_child_reservations', rowKey, rows).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-  const readChildReservation = Effect.fnUntraced(function* (
+  const readChildReservation = Effect.fnUntraced(function*(
     operation: string,
     reservationId: string,
   ): Effect.fn.Return<Option.Option<ChildReservationRow>, LedgerError> {
@@ -803,23 +808,23 @@ const makeServices = Effect.fnUntraced(function* () {
       SELECT ${sql.literal(CHILD_RESERVATION_COLUMNS)}
       FROM effect_agent_child_reservations
       WHERE reservation_id = ${reservationId}
-    `.pipe(Effect.mapError(sqlFailure(operation)));
+    `.pipe(Effect.mapError(sqlFailure(operation)))
 
-    const decoded = yield* decodeChildReservationRows(operation, reservationId, rows);
+    const decoded = yield* decodeChildReservationRows(operation, reservationId, rows)
 
     if (decoded.length > 1) {
       return yield* corruptionFailure(
         operation,
-        "effect_agent_child_reservations",
+        'effect_agent_child_reservations',
         reservationId,
-        "A child reservation primary key returned more than one row.",
-      );
+        'A child reservation primary key returned more than one row.',
+      )
     }
 
-    return decoded.length === 0 ? Option.none() : Option.some(decoded[0]);
-  });
+    return decoded.length === 0 ? Option.none() : Option.some(decoded[0])
+  })
 
-  const readChildReservationForCall = Effect.fnUntraced(function* (
+  const readChildReservationForCall = Effect.fnUntraced(function*(
     operation: string,
     parentSubmissionId: string,
     parentToolCallId: string,
@@ -829,46 +834,45 @@ const makeServices = Effect.fnUntraced(function* () {
         FROM effect_agent_child_reservations
         WHERE parent_submission_id = ${parentSubmissionId}
           AND parent_tool_call_id = ${parentToolCallId}
-      `.pipe(Effect.mapError(sqlFailure(operation)));
+      `.pipe(Effect.mapError(sqlFailure(operation)))
 
     const decoded = yield* decodeChildReservationRows(
       operation,
       `${parentSubmissionId}/${parentToolCallId}`,
       rows,
-    );
+    )
 
     if (decoded.length > 1) {
       return yield* corruptionFailure(
         operation,
-        "effect_agent_child_reservations",
+        'effect_agent_child_reservations',
         `${parentSubmissionId}/${parentToolCallId}`,
-        "A parent Tool Call returned more than one child reservation.",
-      );
+        'A parent Tool Call returned more than one child reservation.',
+      )
     }
 
-    return decoded.length === 0 ? Option.none() : Option.some(decoded[0]);
-  });
+    return decoded.length === 0 ? Option.none() : Option.some(decoded[0])
+  })
 
-  const childReservationSnapshotFromRow = Effect.fnUntraced(function* (
+  const childReservationSnapshotFromRow = Effect.fnUntraced(function*(
     operation: string,
     row: ChildReservationRow,
   ): Effect.fn.Return<ChildBudgetReservationSnapshot, LedgerError> {
     const rowFailure = (error: { readonly message: string }) =>
       corruptionFailure(
         operation,
-        "effect_agent_child_reservations",
+        'effect_agent_child_reservations',
         row.reservation_id,
         error.message,
-      );
+      )
 
     const allocation = yield* parseStoredJsonText(row.allocation_json).pipe(
       Effect.mapError(rowFailure),
-    );
+    )
 
-    const accounting =
-      row.accounting_json === null
-        ? undefined
-        : yield* parseStoredJsonText(row.accounting_json).pipe(Effect.mapError(rowFailure));
+    const accounting = row.accounting_json === null
+      ? undefined
+      : yield* parseStoredJsonText(row.accounting_json).pipe(Effect.mapError(rowFailure))
 
     return yield* decodeChildReservationSnapshotUnknown({
       reservationId: row.reservation_id,
@@ -882,19 +886,17 @@ const makeServices = Effect.fnUntraced(function* () {
       ...(accounting === undefined ? {} : { accounting }),
       ...(row.release_began_at === null ? {} : { releaseBeganAt: row.release_began_at }),
       ...(row.released_at === null ? {} : { releasedAt: row.released_at }),
-    }).pipe(Effect.mapError(rowFailure));
-  });
+    }).pipe(Effect.mapError(rowFailure))
+  })
 
-  const readApprovalDecisions = Effect.fnUntraced(function* (
+  const readApprovalDecisions = Effect.fnUntraced(function*(
     operation: string,
     submissionId: string,
   ): Effect.fn.Return<ReadonlyArray<ApprovalDecisionRow>, LedgerError> {
-    const found = yield* cached(rows.approvals.by("submission_id", submissionId), operation);
+    const found = yield* cached(rows.approvals.by('submission_id', submissionId), operation)
 
-    return found.toSorted((a, b) =>
-      a.tool_call_id < b.tool_call_id ? -1 : a.tool_call_id > b.tool_call_id ? 1 : 0,
-    );
-  });
+    return found.toSorted((a, b) => a.tool_call_id < b.tool_call_id ? -1 : a.tool_call_id > b.tool_call_id ? 1 : 0)
+  })
 
   const approvalIntentFromRow = (
     operation: string,
@@ -904,25 +906,23 @@ const makeServices = Effect.fnUntraced(function* () {
       Effect.mapError((error) =>
         corruptionFailure(
           operation,
-          "effect_agent_approval_decisions",
+          'effect_agent_approval_decisions',
           `${row.submission_id}/${row.tool_call_id}`,
           error.message,
-        ),
+        )
       ),
-    );
+    )
 
-  const readUnknownResolutions = Effect.fnUntraced(function* (
+  const readUnknownResolutions = Effect.fnUntraced(function*(
     operation: string,
     submissionId: string,
   ): Effect.fn.Return<ReadonlyArray<UnknownResolutionRow>, LedgerError> {
-    const found = yield* cached(rows.resolutions.by("submission_id", submissionId), operation);
+    const found = yield* cached(rows.resolutions.by('submission_id', submissionId), operation)
 
-    return found.toSorted((a, b) =>
-      a.tool_call_id < b.tool_call_id ? -1 : a.tool_call_id > b.tool_call_id ? 1 : 0,
-    );
-  });
+    return found.toSorted((a, b) => a.tool_call_id < b.tool_call_id ? -1 : a.tool_call_id > b.tool_call_id ? 1 : 0)
+  })
 
-  const unknownResolutionIntentFromRow = Effect.fnUntraced(function* (
+  const unknownResolutionIntentFromRow = Effect.fnUntraced(function*(
     operation: string,
     row: UnknownResolutionRow,
   ): Effect.fn.Return<UnknownResolutionIntent, LedgerError> {
@@ -930,53 +930,53 @@ const makeServices = Effect.fnUntraced(function* () {
       Effect.mapError((error) =>
         corruptionFailure(
           operation,
-          "effect_agent_unknown_resolutions",
+          'effect_agent_unknown_resolutions',
           `${row.submission_id}/${row.tool_call_id}`,
           error.message,
-        ),
+        )
       ),
-    );
-  });
+    )
+  })
 
   /** The Submission's marked-unknown open Tool Call identities, empty when never marked. */
-  const storedUnknownToolCallIds = Effect.fnUntraced(function* (
+  const storedUnknownToolCallIds = Effect.fnUntraced(function*(
     operation: string,
     submission: SubmissionRow,
   ): Effect.fn.Return<ReadonlyArray<typeof ToolCallIdSchema.Type>, LedgerError> {
-    if (submission.unknown_tool_call_ids_json === null) return [];
+    if (submission.unknown_tool_call_ids_json === null) return []
 
     return yield* decodeToolCallIdsText(submission.unknown_tool_call_ids_json).pipe(
       Effect.mapError((error) =>
         corruptionFailure(
           operation,
-          "effect_agent_submissions",
+          'effect_agent_submissions',
           submission.submission_id,
           error.message,
-        ),
+        )
       ),
-    );
-  });
+    )
+  })
 
   /**
    * Canonical history is the abort authority (DUR-015): the intent's canonicalRecordId is
    * derived from the shared canonical-records table using the deterministic abort record
    * identity, never from a cached ledger marker.
    */
-  const canonicalAbortRecordId = Effect.fnUntraced(function* (
+  const canonicalAbortRecordId = Effect.fnUntraced(function*(
     operation: string,
     threadId: string,
     submissionId: SubmissionId,
-  ): Effect.fn.Return<AbortIntent["canonicalRecordId"], LedgerError> {
-    const recordId = submissionAbortRecordId(submissionId);
+  ): Effect.fn.Return<AbortIntent['canonicalRecordId'], LedgerError> {
+    const recordId = submissionAbortRecordId(submissionId)
 
     const present = yield* journal
       .hasRecord(threadId, recordId)
-      .pipe(Effect.mapError(internalFailure(operation)));
+      .pipe(Effect.mapError(internalFailure(operation)))
 
-    return present ? recordId : undefined;
-  });
+    return present ? recordId : undefined
+  })
 
-  const abortIntentFromRow = Effect.fnUntraced(function* (
+  const abortIntentFromRow = Effect.fnUntraced(function*(
     operation: string,
     submission: SubmissionRow,
     submissionId: SubmissionId,
@@ -986,58 +986,57 @@ const makeServices = Effect.fnUntraced(function* () {
       operation,
       submission.thread_id,
       submissionId,
-    );
+    )
 
     const fact = yield* decodeAbortFact(row).pipe(
       Effect.mapError((error) =>
         corruptionFailure(
           operation,
-          "effect_agent_abort_intents",
+          'effect_agent_abort_intents',
           row.submission_id,
           error.message,
-        ),
+        )
       ),
-    );
+    )
 
     return AbortIntent.make({
       ...fact,
       ...(canonicalRecordId === undefined ? {} : { canonicalRecordId }),
-    });
-  });
+    })
+  })
 
   // Durable Object storage is the single serialized owner: writes confirm through output
   // gates before any response is observable, which is exactly the single-owner crash
   // durability this adapter claims — under its own honest label (P7 WP0).
   const capabilities = Effect.succeed(
-    LedgerCapabilities.make({ durability: "durable-cloudflare" }),
-  );
+    LedgerCapabilities.make({ durability: 'durable-cloudflare' }),
+  )
 
-  const admit: SubmissionLedger["Service"]["admit"] = Effect.fnUntraced(function* (
+  const admit: SubmissionLedger['Service']['admit'] = Effect.fnUntraced(function*(
     request: AdmissionRequest,
     options?: { readonly readyIfInitialized?: boolean },
   ) {
-    const operation = "ledger admit";
+    const operation = 'ledger admit'
 
     const validated = yield* decodeAdmissionRequestType(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
     const inputJson = yield* encodePersistedJsonText(validated.inputPayload).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
     // The platform's ~2 MB per-value bound, refused typed BEFORE any durable mutation
     // (resource-limits gate; oversized payloads are the designed R2 overflow path).
     yield* journal
       .checkValueBound(operation, inputJson)
-      .pipe(Effect.mapError(internalFailure(operation)));
+      .pipe(Effect.mapError(internalFailure(operation)))
 
-    const workerAdmissionJson =
-      validated.workerAdmission === undefined
-        ? null
-        : yield* Schema.encodeEffect(Schema.fromJsonString(WorkerAdmission))(
-            validated.workerAdmission,
-          ).pipe(Effect.mapError(internalFailure(operation)));
+    const workerAdmissionJson = validated.workerAdmission === undefined
+      ? null
+      : yield* Schema.encodeEffect(Schema.fromJsonString(WorkerAdmission))(
+        validated.workerAdmission,
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
     if (
       workerAdmissionJson !== null &&
@@ -1045,16 +1044,15 @@ const makeServices = Effect.fnUntraced(function* () {
     ) {
       return yield* LedgerError.make({
         operation,
-        message: "Worker admission metadata exceeds the stored value bound",
-      });
+        message: 'Worker admission metadata exceeds the stored value bound',
+      })
     }
 
-    const messageAdmissionJson =
-      validated.messageAdmission === undefined
-        ? null
-        : yield* Schema.encodeEffect(Schema.fromJsonString(InputMessage))(
-            validated.messageAdmission,
-          ).pipe(Effect.mapError(internalFailure(operation)));
+    const messageAdmissionJson = validated.messageAdmission === undefined
+      ? null
+      : yield* Schema.encodeEffect(Schema.fromJsonString(InputMessage))(
+        validated.messageAdmission,
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
     if (
       messageAdmissionJson !== null &&
@@ -1062,56 +1060,54 @@ const makeServices = Effect.fnUntraced(function* () {
     ) {
       return yield* LedgerError.make({
         operation,
-        message: "Message admission metadata exceeds the stored value bound",
-      });
+        message: 'Message admission metadata exceeds the stored value bound',
+      })
     }
 
     const agentDigestsJson = yield* encodeDefinitionDigestsText(validated.agentDigests).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
     // Routable Submission identity (D-P6-5): `{uuidv7}:{threadId}`. The cross-DO
     // routing layer parses ITS OWN minted format (split at the first ":") to address
     // submissionId-only operations to the owning Thread Object; the id stays opaque
     // to every other component, exactly like DN's `submission-{uuid}` prefix.
-    const mintedSubmissionId = `${yield* mintUuid()}:${validated.threadId}`;
+    const mintedSubmissionId = `${yield* mintUuid()}:${validated.threadId}`
 
     if (mintedSubmissionId.length > MAX_IDENTIFIER_LENGTH) {
       return yield* LedgerError.make({
         operation,
-        message:
-          `A routable Submission identity of ${mintedSubmissionId.length} characters exceeds ` +
+        message: `A routable Submission identity of ${mintedSubmissionId.length} characters exceeds ` +
           `the ${MAX_IDENTIFIER_LENGTH}-character ledger row bound; shorten the Thread identity.`,
-      });
+      })
     }
-    const mintedReceiptId = `receipt-${yield* mintUuid()}`;
+    const mintedReceiptId = `receipt-${yield* mintUuid()}`
 
-    yield* hitFailpoint("ledger:admit:before", operation);
+    yield* hitFailpoint('ledger:admit:before', operation)
 
     const result = yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const keyRowKey = `${validated.threadId}/${validated.principal}/${validated.idempotencyKey}`;
+      Effect.gen(function*() {
+        const keyRowKey = `${validated.threadId}/${validated.principal}/${validated.idempotencyKey}`
 
-        const existing = yield* byKey(validated, operation);
+        const existing = yield* byKey(validated, operation)
 
         if (existing.length > 1) {
           return yield* corruptionFailure(
             operation,
-            "effect_agent_submissions",
+            'effect_agent_submissions',
             keyRowKey,
-            "An admission idempotency key returned more than one row.",
-          );
+            'An admission idempotency key returned more than one row.',
+          )
         }
         if (existing.length === 1) {
           // A replay must repeat the exact canonical input AND the exact parent linkage (or
           // its absence): linkage is immutable child lineage (spec §12 step 5, SUB-016).
-          const sameLinkage =
-            validated.parentLinkage === undefined
-              ? existing[0].parent_submission_id === null &&
-                existing[0].parent_tool_call_id === null
-              : existing[0].parent_submission_id === validated.parentLinkage.parentSubmissionId &&
-                existing[0].parent_tool_call_id === validated.parentLinkage.parentToolCallId;
+          const sameLinkage = validated.parentLinkage === undefined
+            ? existing[0].parent_submission_id === null &&
+              existing[0].parent_tool_call_id === null
+            : existing[0].parent_submission_id === validated.parentLinkage.parentSubmissionId &&
+              existing[0].parent_tool_call_id === validated.parentLinkage.parentToolCallId
 
           if (existing[0].input_digest !== validated.inputDigest || !sameLinkage) {
             return yield* AdmissionConflict.make({
@@ -1120,29 +1116,32 @@ const makeServices = Effect.fnUntraced(function* () {
               idempotencyKey: validated.idempotencyKey,
               existingInputDigest: existing[0].input_digest,
               attemptedInputDigest: validated.inputDigest,
-            });
+            })
           }
 
-          const retainedWorkerAdmission =
-            existing[0].worker_admission_json === null
-              ? undefined
-              : yield* Schema.decodeEffect(Schema.fromJsonString(WorkerAdmission))(
-                  existing[0].worker_admission_json,
-                ).pipe(Effect.mapError(internalFailure(operation)));
+          const retainedWorkerAdmission = existing[0].worker_admission_json === null
+            ? undefined
+            : yield* Schema.decodeEffect(Schema.fromJsonString(WorkerAdmission))(
+              existing[0].worker_admission_json,
+            ).pipe(Effect.mapError(internalFailure(operation)))
 
-          const retainedInputMessage =
-            existing[0].message_admission_json === null
-              ? undefined
-              : yield* Schema.decodeEffect(Schema.fromJsonString(InputMessage))(
-                  existing[0].message_admission_json,
-                ).pipe(Effect.mapError(internalFailure(operation)));
+          const retainedInputMessage = existing[0].message_admission_json === null
+            ? undefined
+            : yield* Schema.decodeEffect(Schema.fromJsonString(InputMessage))(
+              existing[0].message_admission_json,
+            ).pipe(Effect.mapError(internalFailure(operation)))
 
-          const retainedFence =
-            existing[0].admission_fence_json === null
-              ? undefined
-              : yield* Schema.decodeEffect(Schema.fromJsonString(AdmissionFence))(
-                  existing[0].admission_fence_json,
-                ).pipe(Effect.mapError(internalFailure(operation)));
+          const retainedFence = existing[0].admission_fence_json === null
+            ? undefined
+            : yield* Schema.decodeEffect(Schema.fromJsonString(AdmissionFence))(
+              existing[0].admission_fence_json,
+            ).pipe(Effect.mapError(internalFailure(operation)))
+
+          const retainedRunSettings = existing[0].run_settings_json === null
+            ? undefined
+            : yield* decodeRunSettingsJson(existing[0].run_settings_json).pipe(
+              Effect.mapError(internalFailure(operation)),
+            )
 
           if (
             (existing[0].admission_group ?? undefined) !== validated.admissionGroup ||
@@ -1157,15 +1156,20 @@ const makeServices = Effect.fnUntraced(function* () {
             !Schema.toEquivalence(Schema.optional(AdmissionFence))(
               retainedFence,
               validated.admissionFence,
+            ) ||
+            !Schema.toEquivalence(Schema.optional(RunSettings))(
+              retainedRunSettings,
+              validated.runSettings,
             )
-          )
+          ) {
             return yield* AdmissionConflict.make({
               threadId: validated.threadId,
               principal: validated.principal,
               idempotencyKey: validated.idempotencyKey,
               existingInputDigest: existing[0].input_digest,
               attemptedInputDigest: validated.inputDigest,
-            });
+            })
+          }
 
           return yield* decodeAdmissionResult({
             submissionId: existing[0].submission_id,
@@ -1173,92 +1177,100 @@ const makeServices = Effect.fnUntraced(function* () {
             queueSequence: existing[0].queue_sequence,
             state: existing[0].state,
             replayed: true,
-          }).pipe(Effect.mapError(internalFailure(operation)));
+          }).pipe(Effect.mapError(internalFailure(operation)))
         }
 
-        if (!admissionFitsTransfer(validated.threadId, validated))
+        if (!admissionFitsTransfer(validated.threadId, validated)) {
           return yield* LedgerError.make({
             operation,
-            message: "Admission exceeds the complete transfer page byte bound",
-          });
+            message: 'Admission exceeds the complete transfer page byte bound',
+          })
+        }
 
         const stopped = yield* cached(
-          rows.workerStops.by("thread_id", validated.threadId),
+          rows.workerStops.by('thread_id', validated.threadId),
           operation,
-        );
+        )
 
-        if (stopped.length > 0)
-          return yield* AdmissionPolicyError.make({ reason: "refused", code: "worker-stopped" });
+        if (stopped.length > 0) {
+          return yield* AdmissionPolicyError.make({ reason: 'refused', code: 'worker-stopped' })
+        }
 
         // The first accepted input fixes ordinary/worker lane identity atomically with admission.
         // Canonical origin materialization can lag admission; a log scan cannot fence that race.
         const firstRows = yield* sql<Record<string, unknown>>`
             SELECT worker_admission_json FROM effect_agent_submissions
             WHERE thread_id=${validated.threadId} ORDER BY queue_sequence LIMIT 1
-          `.pipe(Effect.mapError(sqlFailure(operation)));
+          `.pipe(Effect.mapError(sqlFailure(operation)))
 
         const first = yield* decodeFirstWorkerAdmissions(firstRows).pipe(
           Effect.mapError(internalFailure(operation)),
-        );
+        )
 
         if (first[0] !== undefined) {
-          const previous =
-            first[0].worker_admission_json === null
-              ? undefined
-              : yield* Schema.decodeEffect(Schema.fromJsonString(WorkerAdmission))(
-                  first[0].worker_admission_json,
-                ).pipe(Effect.mapError(internalFailure(operation)));
+          const previous = first[0].worker_admission_json === null
+            ? undefined
+            : yield* Schema.decodeEffect(Schema.fromJsonString(WorkerAdmission))(
+              first[0].worker_admission_json,
+            ).pipe(Effect.mapError(internalFailure(operation)))
 
-          if (!equivalentWorkerOrigin(previous?.origin, validated.workerAdmission?.origin))
+          if (!equivalentWorkerOrigin(previous?.origin, validated.workerAdmission?.origin)) {
             return yield* AdmissionPolicyError.make({
-              reason: "refused",
-              code: "worker-origin-conflict",
-            });
+              reason: 'refused',
+              code: 'worker-origin-conflict',
+            })
+          }
         }
 
-        yield* admissionFence.check(validated);
+        yield* admissionFence.check(validated)
         if (validated.admissionGroup !== undefined) {
           const occupied = yield* sql<Record<string, unknown>>`
               SELECT submission_id FROM effect_agent_submissions
               WHERE thread_id=${validated.threadId} AND admission_group=${validated.admissionGroup} AND state<>'settled' LIMIT 1
-            `.pipe(Effect.mapError(sqlFailure(operation)));
+            `.pipe(Effect.mapError(sqlFailure(operation)))
 
-          if (occupied.length > 0)
+          if (occupied.length > 0) {
             return yield* AdmissionPolicyError.make({
-              reason: "occupied",
-              code: "admission-group",
-            });
+              reason: 'occupied',
+              code: 'admission-group',
+            })
+          }
         }
 
         const maxRows = yield* sql<Record<string, unknown>>`
             SELECT COALESCE(MAX(queue_sequence), 0) AS max_queue_sequence
             FROM effect_agent_submissions
             WHERE thread_id = ${validated.threadId}
-          `.pipe(Effect.mapError(sqlFailure(operation)));
+          `.pipe(Effect.mapError(sqlFailure(operation)))
 
         const decodedMax = yield* decodeRows(
           MaxQueueSequenceRows,
-          "effect_agent_submissions",
+          'effect_agent_submissions',
           validated.threadId,
           maxRows,
-        ).pipe(Effect.mapError(internalFailure(operation)));
+        ).pipe(Effect.mapError(internalFailure(operation)))
 
         const queueSequence = yield* decodeQueueSequence(
           (decodedMax[0]?.max_queue_sequence ?? 0) + 1,
-        ).pipe(Effect.mapError(internalFailure(operation)));
+        ).pipe(Effect.mapError(internalFailure(operation)))
 
-        const now = yield* currentInstant;
+        const now = yield* currentInstant
 
         // The first canonical record is ThreadCreated. This is the same positive-tail proof
         // used by ensureThreadCreated, captured under this admission's owner transaction.
-        const ready =
-          options?.readyIfInitialized === true &&
+        const ready = options?.readyIfInitialized === true &&
           validated.workerAdmission === undefined &&
           (yield* journal
             .getThread(validated.threadId)
             .pipe(Effect.mapError(internalFailure(operation)))).some(
-            (thread) => thread.tail_sequence > 0,
-          );
+              (thread) => thread.tail_sequence > 0,
+            )
+
+        const runSettingsJson = validated.runSettings === undefined
+          ? null
+          : yield* encodeRunSettingsJson(validated.runSettings).pipe(
+            Effect.mapError(internalFailure(operation)),
+          )
 
         yield* sql`
             INSERT INTO effect_agent_submissions (
@@ -1281,7 +1293,8 @@ const makeServices = Effect.fnUntraced(function* () {
               admission_group,
               admission_fence_json,
   worker_admission_json,
-  message_admission_json
+  message_admission_json,
+  run_settings_json
             ) VALUES (
               ${mintedSubmissionId},
               ${validated.threadId},
@@ -1294,7 +1307,7 @@ const makeServices = Effect.fnUntraced(function* () {
               ${inputJson},
               ${validated.inputDigest},
               ${mintedReceiptId},
-              ${ready ? "ready" : "admitted"},
+              ${ready ? 'ready' : 'admitted'},
               ${now.iso},
               ${ready ? now.iso : null},
               ${validated.parentLinkage?.parentSubmissionId ?? null},
@@ -1302,22 +1315,24 @@ const makeServices = Effect.fnUntraced(function* () {
               ${validated.admissionGroup ?? null},
               ${validated.admissionFence === undefined ? null : JSON.stringify(validated.admissionFence)},
               ${workerAdmissionJson},
-              ${messageAdmissionJson}
+              ${messageAdmissionJson},
+              ${runSettingsJson}
             )
            RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
           rows.submissions.write,
           Effect.mapError(internalFailure(operation)),
-        );
+        )
 
         if (queueSequence === 1) {
           const threads = yield* journal
             .getThread(validated.threadId)
-            .pipe(Effect.mapError(internalFailure(operation)));
+            .pipe(Effect.mapError(internalFailure(operation)))
 
-          if (threads.length === 0)
+          if (threads.length === 0) {
             yield* journal.work
               .initialize(validated.threadId)
-              .pipe(Effect.mapError(internalFailure(operation)));
+              .pipe(Effect.mapError(internalFailure(operation)))
+          }
         }
 
         // The INSERT (never replay or hydration) proves these new submission-owned sets
@@ -1325,60 +1340,61 @@ const makeServices = Effect.fnUntraced(function* () {
         // MAX(queue_sequence) and this insert share the transaction: no later row exists.
         // Every matching admission invalidates this complete empty suffix before readiness.
         submissionViews.seedMatching(
-          JSON.stringify(["joining-suffix", validated.threadId, queueSequence]),
+          JSON.stringify(['joining-suffix', validated.threadId, queueSequence]),
           (row) => row.thread_id === validated.threadId && row.queue_sequence > queueSequence,
           [],
           0,
-        );
-        rows.aborts.seed("submission_id", mintedSubmissionId, []);
-        rows.submissions.seed("joined_host_submission_id", mintedSubmissionId, []);
-        rows.approvals.seed("submission_id", mintedSubmissionId, []);
-        rows.resolutions.seed("submission_id", mintedSubmissionId, []);
-        rows.childReservations.seed("parent_submission_id", mintedSubmissionId, []);
-        rows.childSettlements.seed("parent_submission_id", mintedSubmissionId, []);
+        )
+        rows.aborts.seed('submission_id', mintedSubmissionId, [])
+        rows.submissions.seed('joined_host_submission_id', mintedSubmissionId, [])
+        rows.approvals.seed('submission_id', mintedSubmissionId, [])
+        rows.resolutions.seed('submission_id', mintedSubmissionId, [])
+        rows.childReservations.seed('parent_submission_id', mintedSubmissionId, [])
+        rows.childSettlements.seed('parent_submission_id', mintedSubmissionId, [])
 
-        yield* recordProgress("submission", operation);
+        yield* recordProgress('submission', operation)
 
         const admitted = yield* decodeAdmissionResult({
           submissionId: mintedSubmissionId,
           receiptId: mintedReceiptId,
           queueSequence,
-          state: ready ? "ready" : "admitted",
+          state: ready ? 'ready' : 'admitted',
           replayed: false,
-        }).pipe(Effect.mapError(internalFailure(operation)));
+        }).pipe(Effect.mapError(internalFailure(operation)))
 
-        if (ready && lifecycle !== undefined)
+        if (ready && lifecycle !== undefined) {
           yield* retainLifecycle(yield* requireSubmission(operation, mintedSubmissionId), {
-            _tag: "SubmissionReady",
+            _tag: 'SubmissionReady',
             submissionId: admitted.submissionId,
-          });
+          })
+        }
 
-        return admitted;
+        return admitted
       }),
-    );
+    )
 
-    yield* hitFailpoint("ledger:admit:after", operation);
+    yield* hitFailpoint('ledger:admit:after', operation)
 
-    return result;
-  });
+    return result
+  })
 
-  const markReady: SubmissionLedger["Service"]["markReady"] = Effect.fnUntraced(function* (
+  const markReady: SubmissionLedger['Service']['markReady'] = Effect.fnUntraced(function*(
     request: MarkReadyRequest,
   ) {
-    const operation = "ledger mark ready";
+    const operation = 'ledger mark ready'
 
     const validated = yield* Schema.decodeEffect(Schema.toType(MarkReadyRequest))(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:mark-ready:before", operation);
+    yield* hitFailpoint('ledger:mark-ready:before', operation)
     yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const submission = yield* requireSubmission(operation, validated.submissionId);
+      Effect.gen(function*() {
+        const submission = yield* requireSubmission(operation, validated.submissionId)
 
-        if (submission.state !== "admitted") return;
-        const now = yield* currentInstant;
+        if (submission.state !== 'admitted') return
+        const now = yield* currentInstant
 
         yield* sql`
           UPDATE effect_agent_submissions
@@ -1387,175 +1403,182 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
           rows.submissions.write,
           Effect.mapError(internalFailure(operation)),
-        );
-        yield* recordProgress("submission", operation);
+        )
+        yield* recordProgress('submission', operation)
         yield* retainLifecycle(submission, {
-          _tag: "SubmissionReady",
+          _tag: 'SubmissionReady',
           submissionId: validated.submissionId,
-        });
+        })
       }),
-    );
-    yield* hitFailpoint("ledger:mark-ready:after", operation);
-  });
+    )
+    yield* hitFailpoint('ledger:mark-ready:after', operation)
+  })
 
-  const resolveFundingOwner: NonNullable<SubmissionLedger["Service"]["resolveFundingOwner"]> =
-    Effect.fnUntraced(function* (input) {
-      const operation = "resolve funding owner";
+  const resolveFundingOwner: NonNullable<SubmissionLedger['Service']['resolveFundingOwner']> = Effect.fnUntraced(
+    function*(input) {
+      const operation = 'resolve funding owner'
 
       const request = yield* Schema.decodeEffect(FundingOwnerRequest)(input).pipe(
         Effect.mapError(internalFailure(operation)),
-      );
+      )
 
-      const selected = yield* requireSubmission(operation, request.submissionId);
+      const selected = yield* requireSubmission(operation, request.submissionId)
 
-      if (selected.thread_id !== request.threadId)
+      if (selected.thread_id !== request.threadId) {
         return yield* LedgerError.make({
           operation,
-          message: "Selected funding input belongs to another Thread.",
-        });
-      if (selected.state === "joining")
+          message: 'Selected funding input belongs to another Thread.',
+        })
+      }
+      if (selected.state === 'joining') {
         return yield* LedgerError.make({
           operation,
-          message: "Selected funding input is still joining; retry after durable binding.",
-        });
-      const hostId = selected.joined_host_submission_id;
+          message: 'Selected funding input is still joining; retry after durable binding.',
+        })
+      }
+      const hostId = selected.joined_host_submission_id
 
-      if (hostId === null && selected.state === "joined")
+      if (hostId === null && selected.state === 'joined') {
         return yield* corruptionFailure(
           operation,
-          "effect_agent_submissions",
+          'effect_agent_submissions',
           selected.submission_id,
-          "Joined input has no stable host identity.",
-        );
-      if (hostId !== null && selected.state !== "joined" && selected.state !== "settled")
+          'Joined input has no stable host identity.',
+        )
+      }
+      if (hostId !== null && selected.state !== 'joined' && selected.state !== 'settled') {
         return yield* corruptionFailure(
           operation,
-          "effect_agent_submissions",
+          'effect_agent_submissions',
           selected.submission_id,
-          "Host linkage is inconsistent with selected input state.",
-        );
-      const owner = hostId === null ? selected : yield* requireSubmission(operation, hostId);
+          'Host linkage is inconsistent with selected input state.',
+        )
+      }
+      const owner = hostId === null ? selected : yield* requireSubmission(operation, hostId)
 
       if (
         owner.thread_id !== request.threadId ||
         (hostId !== null &&
           (owner.submission_id === selected.submission_id ||
             owner.joined_host_submission_id !== null ||
-            owner.state === "joining" ||
-            owner.state === "joined" ||
+            owner.state === 'joining' ||
+            owner.state === 'joined' ||
             owner.queue_sequence >= selected.queue_sequence))
-      )
+      ) {
         return yield* corruptionFailure(
           operation,
-          "effect_agent_submissions",
+          'effect_agent_submissions',
           selected.submission_id,
-          "Funding host is not a stable earlier input in this Thread.",
-        );
+          'Funding host is not a stable earlier input in this Thread.',
+        )
+      }
 
       return yield* Schema.decodeEffect(Schema.toType(FundingOwner))({
         selected: yield* decodeSubmissionSnapshot(operation, selected),
         owner: yield* decodeSubmissionSnapshot(operation, owner),
-      }).pipe(Effect.mapError(internalFailure(operation)));
-    }, state.read);
+      }).pipe(Effect.mapError(internalFailure(operation)))
+    },
+    state.read,
+  )
 
-  const lookup: SubmissionLedger["Service"]["lookup"] = Effect.fnUntraced(function* (
+  const lookup: SubmissionLedger['Service']['lookup'] = Effect.fnUntraced(function*(
     request: SubmissionLookup,
   ) {
-    const operation = "ledger lookup";
+    const operation = 'ledger lookup'
 
     const validated = yield* decodeSubmissionLookupType(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    if (validated._tag === "SubmissionLookupById") {
-      const row = yield* readSubmission(operation, validated.submissionId);
+    if (validated._tag === 'SubmissionLookupById') {
+      const row = yield* readSubmission(operation, validated.submissionId)
 
-      if (Option.isNone(row)) return Option.none();
+      if (Option.isNone(row)) return Option.none()
 
-      return Option.some(yield* decodeSubmissionSnapshot(operation, row.value));
+      return Option.some(yield* decodeSubmissionSnapshot(operation, row.value))
     }
 
-    const decoded = yield* byKey(validated, operation);
+    const decoded = yield* byKey(validated, operation)
 
     if (decoded.length > 1) {
       return yield* corruptionFailure(
         operation,
-        "effect_agent_submissions",
+        'effect_agent_submissions',
         `${validated.threadId}/${validated.principal}/${validated.idempotencyKey}`,
-        "An admission idempotency key returned more than one row.",
-      );
+        'An admission idempotency key returned more than one row.',
+      )
     }
-    if (decoded.length === 0) return Option.none();
+    if (decoded.length === 0) return Option.none()
 
-    return Option.some(yield* decodeSubmissionSnapshot(operation, decoded[0]));
-  });
+    return Option.some(yield* decodeSubmissionSnapshot(operation, decoded[0]))
+  })
 
   // This LOCAL facet is the authoritative owner of every Thread stored in this Durable
   // Object, so the key-scoped read IS the admission truth and the tri-state degenerates to
   // NotAdmitted or Admitted (SUB-031). `AdmissionIndeterminate` becomes real one layer out:
   // the WP2 routed decorator answers it when the OWNING Durable Object is unreachable.
-  const resolveAdmission: SubmissionLedger["Service"]["resolveAdmission"] = Effect.fnUntraced(
-    function* (request: SubmissionLookupByKey) {
-      const operation = "ledger resolve admission";
+  const resolveAdmission: SubmissionLedger['Service']['resolveAdmission'] = Effect.fnUntraced(
+    function*(request: SubmissionLookupByKey) {
+      const operation = 'ledger resolve admission'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(SubmissionLookupByKey))(
         request,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
-      const decoded = yield* byKey(validated, operation);
+      const decoded = yield* byKey(validated, operation)
 
       if (decoded.length > 1) {
         return yield* corruptionFailure(
           operation,
-          "effect_agent_submissions",
+          'effect_agent_submissions',
           `${validated.threadId}/${validated.principal}/${validated.idempotencyKey}`,
-          "An admission idempotency key returned more than one row.",
-        );
+          'An admission idempotency key returned more than one row.',
+        )
       }
-      if (decoded.length === 0) return AdmissionNotAdmitted.make();
+      if (decoded.length === 0) return AdmissionNotAdmitted.make()
 
       return AdmissionAdmitted.make({
         submission: yield* decodeSubmissionSnapshot(operation, decoded[0]),
-      });
+      })
     },
-  );
+  )
 
-  const selectHead: SubmissionLedger["Service"]["selectHead"] = Effect.fn(
-    "DoSubmissionLedger.selectHead",
-  )(function* (request: ClaimRequest) {
-    const operation = "ledger select head";
+  const selectHead: SubmissionLedger['Service']['selectHead'] = Effect.fn(
+    'DoSubmissionLedger.selectHead',
+  )(function*(request: ClaimRequest) {
+    const operation = 'ledger select head'
 
     const validated = yield* decodeClaimRequestType(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    const attemptId = `attempt-${yield* mintUuid()}`;
+    const attemptId = `attempt-${yield* mintUuid()}`
 
-    yield* hitFailpoint("ledger:claim:before", operation);
+    yield* hitFailpoint('ledger:claim:before', operation)
 
     const claimed = yield* owner.withMutation(
-      Effect.gen(function* () {
-        if (owner.hasOwner(validated.threadId)) return Option.none<Claim>();
+      Effect.gen(function*() {
+        if (owner.hasOwner(validated.threadId)) return Option.none<Claim>()
 
-        const active = yield* activeNonterminal;
-        const heads: Array<SubmissionRow> = [];
+        const active = yield* activeNonterminal
+        const heads: Array<SubmissionRow> = []
 
-        const limit =
-          validated.handoff === undefined ? 1 : validated.handoff.deferredSubmissionIds.length + 1;
+        const limit = validated.handoff === undefined ? 1 : validated.handoff.deferredSubmissionIds.length + 1
 
         if (active.length <= 128) {
           const candidates = active
             .filter((row) => row.thread_id === validated.threadId)
-            .sort((left, right) => left.queue_sequence - right.queue_sequence);
+            .sort((left, right) => left.queue_sequence - right.queue_sequence)
 
           for (const candidate of candidates) {
             if (
-              candidate.state === "unknown" &&
+              candidate.state === 'unknown' &&
               Option.isNone(yield* readAbortIntent(operation, candidate.submission_id))
-            )
-              continue;
-            heads.push(yield* requireSubmission(operation, candidate.submission_id));
-            if (heads.length === limit) break;
+            ) {
+              continue
+            }
+            heads.push(yield* requireSubmission(operation, candidate.submission_id))
+            if (heads.length === limit) break
           }
         } else {
           const headRows = yield* sql<Record<string, unknown>>`
@@ -1571,58 +1594,60 @@ const makeServices = Effect.fnUntraced(function* () {
               )
             ORDER BY queue_sequence ASC
             LIMIT ${validated.handoff === undefined ? 1 : validated.handoff.deferredSubmissionIds.length + 1}
-          `.pipe(Effect.mapError(sqlFailure(operation)));
+          `.pipe(Effect.mapError(sqlFailure(operation)))
 
-          heads.push(...(yield* decodeSubmissionRows(operation, validated.threadId, headRows)));
+          heads.push(...(yield* decodeSubmissionRows(operation, validated.threadId, headRows)))
         }
 
-        if (heads.length === 0) return Option.none<Claim>();
-        let head = heads[0];
+        if (heads.length === 0) return Option.none<Claim>()
+        let head = heads[0]
 
         if (validated.handoff !== undefined) {
-          const handoff = validated.handoff;
+          const handoff = validated.handoff
 
           for (const candidate of heads) {
             if (candidate.submission_id === handoff.submissionId) {
-              head = candidate;
-              break;
+              head = candidate
+              break
             }
             if (
               !handoff.deferredSubmissionIds.some((id) => id === candidate.submission_id) ||
-              candidate.state !== "input-applied" ||
+              candidate.state !== 'input-applied' ||
               Option.isSome(yield* readAbortIntent(operation, candidate.submission_id))
-            )
-              return Option.none<Claim>();
+            ) {
+              return Option.none<Claim>()
+            }
           }
           if (
             head.submission_id !== handoff.submissionId ||
-            (head.state !== "ready" && head.state !== "input-applied")
-          )
-            return Option.none<Claim>();
+            (head.state !== 'ready' && head.state !== 'input-applied')
+          ) {
+            return Option.none<Claim>()
+          }
         }
 
         // Approval/delegation suspension and joined work retain their queue barrier.
         // Unknown work with an abort intent is selected for cleanup without Tool replay.
         if (
-          head.state === "joining" ||
-          head.state === "joined" ||
-          head.state === "suspended" ||
-          (head.state === "unknown" &&
+          head.state === 'joining' ||
+          head.state === 'joined' ||
+          head.state === 'suspended' ||
+          (head.state === 'unknown' &&
             Option.isNone(yield* readAbortIntent(operation, head.submission_id)))
         ) {
-          return Option.none<Claim>();
+          return Option.none<Claim>()
         }
 
         const inputPayload = yield* parseStoredJsonText(head.input_json).pipe(
           Effect.mapError((error) =>
             corruptionFailure(
               operation,
-              "effect_agent_submissions",
+              'effect_agent_submissions',
               head.submission_id,
               error.message,
-            ),
+            )
           ),
-        );
+        )
 
         return Option.some(
           yield* decodeClaim({
@@ -1630,37 +1655,37 @@ const makeServices = Effect.fnUntraced(function* () {
             attemptId,
             inputPayload,
           }).pipe(Effect.mapError(internalFailure(operation))),
-        );
+        )
       }),
-    );
+    )
 
-    yield* hitFailpoint("ledger:claim:after", operation);
+    yield* hitFailpoint('ledger:claim:after', operation)
 
-    return claimed;
-  });
+    return claimed
+  })
 
-  const markInputAppliedInTransaction = Effect.fnUntraced(function* (
+  const markInputAppliedInTransaction = Effect.fnUntraced(function*(
     validated: MarkInputAppliedRequest,
   ) {
-    const operation = "ledger mark input applied";
+    const operation = 'ledger mark input applied'
 
-    const submission = yield* requireSubmission(operation, validated.submissionId);
+    const submission = yield* requireSubmission(operation, validated.submissionId)
 
-    yield* requireOwner(operation, submission);
+    yield* requireOwner(operation, submission)
     if (submission.input_applied_record_id !== null) {
       if (
         submission.input_applied_record_id === validated.recordId &&
         submission.input_applied_sequence === validated.sequence
       ) {
-        return;
+        return
       }
 
       return yield* corruptionFailure(
         operation,
-        "effect_agent_submissions",
+        'effect_agent_submissions',
         validated.submissionId,
-        "A different canonical input marker is already recorded for this Submission.",
-      );
+        'A different canonical input marker is already recorded for this Submission.',
+      )
     }
     yield* sql`
     UPDATE effect_agent_submissions
@@ -1675,79 +1700,81 @@ const makeServices = Effect.fnUntraced(function* () {
    RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
       rows.submissions.write,
       Effect.mapError(internalFailure(operation)),
-    );
-  });
+    )
+  })
 
-  const markInputApplied: SubmissionLedger["Service"]["markInputApplied"] = Effect.fnUntraced(
-    function* (request: MarkInputAppliedRequest) {
-      const operation = "ledger mark input applied";
+  const markInputApplied: SubmissionLedger['Service']['markInputApplied'] = Effect.fnUntraced(
+    function*(request: MarkInputAppliedRequest) {
+      const operation = 'ledger mark input applied'
 
       const validated = yield* decodeMarkInputAppliedRequestType(request).pipe(
         Effect.mapError(internalFailure(operation)),
-      );
+      )
 
-      yield* hitFailpoint("ledger:mark-input-applied:before", operation);
-      yield* inWriteTransaction(operation, markInputAppliedInTransaction(validated));
-      yield* hitFailpoint("ledger:mark-input-applied:after", operation);
+      yield* hitFailpoint('ledger:mark-input-applied:before', operation)
+      yield* inWriteTransaction(operation, markInputAppliedInTransaction(validated))
+      yield* hitFailpoint('ledger:mark-input-applied:after', operation)
     },
-  );
+  )
 
-  const appendInput: NonNullable<SubmissionLedger["Service"]["appendInput"]> = Effect.fnUntraced(
-    function* (submissionId, request) {
-      const operation = "append original input and context";
+  const appendInput: NonNullable<SubmissionLedger['Service']['appendInput']> = Effect.fnUntraced(
+    function*(submissionId, request) {
+      const operation = 'append original input and context'
 
       const prepared = yield* prepareCanonicalAppend(request).pipe(
         Effect.provideService(CryptoDigest.Digest, crypto),
-      );
+      )
 
-      const record = prepared.request.batch.records[0];
+      const record = prepared.request.batch.records[0]
 
       const context = prepared.request.executions
         ?.flatMap((update) => update.facts ?? [])
-        .find(({ payload }) => payload._tag === "RunContextRecorded");
+        .find(({ payload }) => payload._tag === 'RunContextRecorded')
 
       if (
         prepared.request.executions?.length !== 1 ||
         prepared.request.executions[0]?.previousRevision !== 0 ||
         prepared.request.batch.records.length !== 1 ||
-        record?.payload._tag !== "UserInputRecorded" ||
-        record.payload.kind !== "user" ||
+        record?.payload._tag !== 'UserInputRecorded' ||
+        record.payload.kind !== 'user' ||
         record.payload.submissionId !== submissionId ||
         record.payload.runId !== runIdForSubmission(submissionId) ||
         record.recordId !== submissionInputRecordId(submissionId) ||
         prepared.request.batch.batchId !== submissionInputBatchId(submissionId) ||
-        (context?.payload._tag === "RunContextRecorded" &&
+        (context?.payload._tag === 'RunContextRecorded' &&
           context.payload.historyThrough !== prepared.request.expectedTailSequence)
-      )
+      ) {
         return yield* ThreadStoreError.make({
           operation,
-          message: "Original input publication has a different context boundary",
-        });
+          message: 'Original input publication has a different context boundary',
+        })
+      }
 
       const mapError = (cause: { readonly message: string }) =>
-        ThreadStoreError.make({ operation, message: cause.message, cause });
+        ThreadStoreError.make({ operation, message: cause.message, cause })
 
-      yield* journal.prepareAppend(prepared.raw).pipe(Effect.mapError(mapError));
+      yield* journal.prepareAppend(prepared.raw).pipe(Effect.mapError(mapError))
 
       return yield* owner.withProgress(
         prepared.request.threadId,
         owner.withMutation(
-          Effect.gen(function* () {
-            yield* hitFailpoint("append:before", operation);
-            yield* hitFailpoint("ledger:mark-input-applied:before", operation);
+          Effect.gen(function*() {
+            yield* hitFailpoint('append:before', operation)
+            yield* hitFailpoint('ledger:mark-input-applied:before', operation)
 
             const result = yield* journal
               .withWriteTransaction(operation)(
-                Effect.gen(function* () {
-                  const submission = yield* requireSubmission(operation, submissionId);
+                Effect.gen(function*() {
+                  const submission = yield* requireSubmission(operation, submissionId)
 
-                  yield* requireOwner(operation, submission);
-                  if (submission.thread_id !== prepared.request.threadId)
+                  yield* requireOwner(operation, submission)
+                  if (submission.thread_id !== prepared.request.threadId) {
                     return yield* LedgerError.make({
                       operation,
-                      message: "Original input belongs to another Thread",
-                    });
-                  const result = yield* journal.appendPrepared(prepared.raw);
+                      message: 'Original input belongs to another Thread',
+                    })
+                  }
+                  const result = yield* journal.appendPrepared(prepared.raw)
 
                   yield* markInputAppliedInTransaction(
                     MarkInputAppliedRequest.make({
@@ -1755,224 +1782,234 @@ const makeServices = Effect.fnUntraced(function* () {
                       recordId: record.recordId,
                       sequence: result.firstSequence,
                     }),
-                  );
+                  )
 
-                  return result;
+                  return result
                 }),
               )
               .pipe(
                 Effect.mapError((error) =>
-                  error._tag === "DoAppendConflict"
+                  error._tag === 'DoAppendConflict'
                     ? AppendConflict.make({
-                        threadId: prepared.request.threadId,
-                        batchId: prepared.request.batch.batchId,
-                        reason: error.reason,
-                        ...(error.actualTailSequence === undefined
-                          ? {}
-                          : { actualTailSequence: error.actualTailSequence }),
-                      })
-                    : error._tag === "OwnershipLost"
-                      ? error
-                      : mapError(error),
+                      threadId: prepared.request.threadId,
+                      batchId: prepared.request.batch.batchId,
+                      reason: error.reason,
+                      ...(error.actualTailSequence === undefined
+                        ? {}
+                        : { actualTailSequence: error.actualTailSequence }),
+                    })
+                    : error._tag === 'OwnershipLost'
+                    ? error
+                    : mapError(error)
                 ),
-              );
+              )
 
-            yield* hitFailpoint("ledger:mark-input-applied:after", operation);
-            yield* hitFailpoint("append:after", operation);
+            yield* hitFailpoint('ledger:mark-input-applied:after', operation)
+            yield* hitFailpoint('append:after', operation)
 
-            return result;
+            return result
           }).pipe(
             Effect.mapError((error) =>
-              error._tag === "OwnershipLost" ||
-              error._tag === "ThreadStoreError" ||
-              error._tag === "AppendConflict"
+              error._tag === 'OwnershipLost' ||
+                error._tag === 'ThreadStoreError' ||
+                error._tag === 'AppendConflict'
                 ? error
-                : mapError(error),
+                : mapError(error)
             ),
           ),
         ),
-      );
+      )
     },
-  );
+  )
 
-  const publish: SettlementPublisher["Service"]["publish"] = Effect.fn(
-    "DoSubmissionLedger.publishSettlement",
-  )(function* (input) {
-    const operation = "publish settlement";
-    const { request, record, settlement } = yield* validatePublication(input);
+  const publish: SettlementPublisher['Service']['publish'] = Effect.fn(
+    'DoSubmissionLedger.publishSettlement',
+  )(function*(input) {
+    const operation = 'publish settlement'
+    const { request, record, settlement } = yield* validatePublication(input)
 
     const prepared = yield* prepareCanonicalAppend(request.append).pipe(
       Effect.provideService(CryptoDigest.Digest, crypto),
-    );
+    )
 
     const mapAppendError = (error: { readonly _tag: string; readonly message: string }) =>
-      ThreadStoreError.make({ operation, message: error.message, cause: error });
+      ThreadStoreError.make({ operation, message: error.message, cause: error })
 
-    yield* journal.prepareAppend(prepared.raw).pipe(Effect.mapError(mapAppendError));
+    yield* journal.prepareAppend(prepared.raw).pipe(Effect.mapError(mapAppendError))
 
     return yield* owner.withProgress(
       request.append.threadId,
       owner.withMutation(
-        Effect.gen(function* () {
-          yield* hitFailpoint("append:before", operation);
+        Effect.gen(function*() {
+          yield* hitFailpoint('append:before', operation)
 
           const result = yield* journal
             .withWriteTransaction(operation)(
-              Effect.gen(function* () {
-                const submission = yield* requireSubmission(operation, request.submissionId);
+              Effect.gen(function*() {
+                const submission = yield* requireSubmission(operation, request.submissionId)
 
-                if (submission.thread_id !== prepared.request.threadId)
+                if (submission.thread_id !== prepared.request.threadId) {
                   return yield* LedgerError.make({
                     operation,
-                    message: "Settlement publication belongs to another Thread.",
-                  });
-                const snapshot = yield* decodeSubmissionSnapshot(operation, submission);
+                    message: 'Settlement publication belongs to another Thread.',
+                  })
+                }
+                const snapshot = yield* decodeSubmissionSnapshot(operation, submission)
 
-                yield* validateCanonicalSettlement(record, snapshot);
-                const existing = yield* readCanonicalSettlement(operation, submission);
-                const thread = (yield* journal.getThread(prepared.request.threadId))[0];
+                yield* validateCanonicalSettlement(record, snapshot)
+                const existing = yield* readCanonicalSettlement(operation, submission)
+                const thread = (yield* journal.getThread(prepared.request.threadId))[0]
 
-                if (thread === undefined)
-                  return yield* ThreadNotMaterialized.make({ threadId: prepared.request.threadId });
+                if (thread === undefined) {
+                  return yield* ThreadNotMaterialized.make({ threadId: prepared.request.threadId })
+                }
 
                 // Replay still requires authority: finalization releases Owned tokens, while
                 // retained host linkage or abort intent can authorize tokenless settled replay.
                 switch (request.authority._tag) {
-                  case "Owned":
-                    yield* requireOwner(operation, submission);
+                  case 'Owned':
+                    yield* requireOwner(operation, submission)
                     yield* validateCanonicalSettlement(record, {
                       submissionId: request.submissionId,
                       receiptId: snapshot.receiptId,
-                      ...(settlement.outcome === "aborted" && settlement.runId === undefined
+                      ...(settlement.outcome === 'aborted' && settlement.runId === undefined
                         ? {}
                         : { runId: runIdForSubmission(request.submissionId) }),
-                    });
-                    break;
-                  case "Joined": {
+                    })
+                    break
+                  case 'Joined': {
                     if (
-                      (submission.state !== "joined" &&
-                        !(submission.state === "settled" && existing !== undefined)) ||
+                      (submission.state !== 'joined' &&
+                        !(submission.state === 'settled' && existing !== undefined)) ||
                       submission.joined_host_submission_id !== request.authority.hostSubmissionId
-                    )
+                    ) {
                       return yield* LedgerError.make({
                         operation,
-                        message: "Submission is not joined to the named host.",
-                      });
+                        message: 'Submission is not joined to the named host.',
+                      })
+                    }
 
                     const host = yield* requireSubmission(
                       operation,
                       request.authority.hostSubmissionId,
-                    );
+                    )
 
-                    if (host.thread_id !== submission.thread_id)
+                    if (host.thread_id !== submission.thread_id) {
                       return yield* LedgerError.make({
                         operation,
-                        message: "Joined host belongs to another Thread.",
-                      });
-                    const canonicalHost = yield* readCanonicalSettlement(operation, host);
+                        message: 'Joined host belongs to another Thread.',
+                      })
+                    }
+                    const canonicalHost = yield* readCanonicalSettlement(operation, host)
 
-                    if (canonicalHost === undefined)
+                    if (canonicalHost === undefined) {
                       return yield* LedgerError.make({
                         operation,
-                        message: "Joined host has no canonical settlement.",
-                      });
-                    yield* validateJoinedSettlement(settlement, canonicalHost.settlement);
-                    break;
+                        message: 'Joined host has no canonical settlement.',
+                      })
+                    }
+                    yield* validateJoinedSettlement(settlement, canonicalHost.settlement)
+                    break
                   }
-                  case "QueuedAbort":
+                  case 'QueuedAbort':
                     if (
-                      (submission.state !== "ready" &&
-                        !(submission.state === "settled" && existing !== undefined)) ||
-                      settlement.outcome !== "aborted" ||
+                      (submission.state !== 'ready' &&
+                        !(submission.state === 'settled' && existing !== undefined)) ||
+                      settlement.outcome !== 'aborted' ||
                       Option.isNone(yield* readAbortIntent(operation, request.submissionId)) ||
                       owner.hasOwner(submission.thread_id, request.submissionId)
-                    )
+                    ) {
                       return yield* LedgerError.make({
                         operation,
-                        message: "Queued abort is no longer authorized.",
-                      });
+                        message: 'Queued abort is no longer authorized.',
+                      })
+                    }
                     yield* validateCanonicalSettlement(record, {
                       submissionId: request.submissionId,
                       receiptId: snapshot.receiptId,
                       runId: undefined,
-                    });
+                    })
                 }
                 if (existing !== undefined) {
-                  yield* journal.checkCommitIntent(prepared.raw);
+                  yield* journal.checkCommitIntent(prepared.raw)
 
                   return SettlementPublicationResult.make({
                     record: existing.record,
                     tailSequence: thread.tail_sequence,
                     replayed: true,
-                  });
+                  })
                 }
-                if (submission.state === "settled")
+                if (submission.state === 'settled') {
                   return yield* LedgerError.make({
                     operation,
-                    message: "Finalized Submission has no canonical settlement.",
-                  });
-                const appended = yield* journal.appendPrepared(prepared.raw);
+                    message: 'Finalized Submission has no canonical settlement.',
+                  })
+                }
+                const appended = yield* journal.appendPrepared(prepared.raw)
 
                 return SettlementPublicationResult.make({
                   record,
                   tailSequence: appended.lastSequence,
                   replayed: appended.replayed,
-                });
+                })
               }),
             )
             .pipe(
               Effect.mapError((error) => {
-                if (error._tag === "DoAppendConflict")
+                if (error._tag === 'DoAppendConflict') {
                   return AppendConflict.make({
                     threadId: prepared.request.threadId,
                     batchId: prepared.request.batch.batchId,
                     reason: error.reason,
                     ...(error.actualTailSequence !== undefined
                       ? {
-                          actualTailSequence: error.actualTailSequence,
-                        }
+                        actualTailSequence: error.actualTailSequence,
+                      }
                       : {}),
-                  });
+                  })
+                }
 
                 return isDoStorageError(error) ||
-                  error._tag === "DoStorageCorruptionError" ||
-                  error._tag === "DoStorageFailpointError" ||
-                  error._tag === "DoValueBoundExceeded"
+                    error._tag === 'DoStorageCorruptionError' ||
+                    error._tag === 'DoStorageFailpointError' ||
+                    error._tag === 'DoValueBoundExceeded'
                   ? mapAppendError(error)
-                  : error;
+                  : error
               }),
-            );
+            )
 
-          yield* hitFailpoint("append:after", operation);
+          yield* hitFailpoint('append:after', operation)
 
-          return result;
+          return result
         }),
       ),
-    );
-  });
+    )
+  })
 
-  const validateFinalization = Effect.fnUntraced(function* (
+  const validateFinalization = Effect.fnUntraced(function*(
     validated: SettlementFinalization,
     submission: SubmissionRow,
   ) {
-    const operation = "ledger finalize settlement";
-    const canonical = yield* readCanonicalSettlement(operation, submission);
+    const operation = 'ledger finalize settlement'
+    const canonical = yield* readCanonicalSettlement(operation, submission)
 
-    if (canonical === undefined)
+    if (canonical === undefined) {
       return yield* LedgerError.make({
         operation,
         message: `No canonical settlement exists for submission ${validated.submissionId}.`,
-      });
-    if (canonical.settlement.settlementId !== validated.settlementId)
+      })
+    }
+    if (canonical.settlement.settlementId !== validated.settlementId) {
       return yield* SettlementConflict.make({
         submissionId: validated.submissionId,
         existingOutcome: canonical.settlement.outcome,
-      });
+      })
+    }
 
-    return { ...canonical, settlementFailure: settlementFailureFromRecord(canonical.record) };
-  });
+    return { ...canonical, settlementFailure: settlementFailureFromRecord(canonical.record) }
+  })
 
-  const replayFinalization = Effect.fnUntraced(function* (
+  const replayFinalization = Effect.fnUntraced(function*(
     validated: SettlementFinalization,
     submission: SubmissionRow,
     {
@@ -1981,19 +2018,20 @@ const makeServices = Effect.fnUntraced(function* () {
       settlementFailure,
     }: Effect.Success<ReturnType<typeof validateFinalization>>,
   ) {
-    const operation = "ledger finalize settlement";
+    const operation = 'ledger finalize settlement'
 
     if (
       submission.finalized_at === null ||
       submission.settled_record_id !== record.recordId ||
       submission.settled_outcome !== settlement.outcome
-    )
+    ) {
       return yield* corruptionFailure(
         operation,
-        "effect_agent_submissions",
+        'effect_agent_submissions',
         validated.submissionId,
-        "Settled projection disagrees with its canonical settlement.",
-      );
+        'Settled projection disagrees with its canonical settlement.',
+      )
+    }
 
     return yield* decodeSettlement({
       submissionId: validated.submissionId,
@@ -2002,93 +2040,91 @@ const makeServices = Effect.fnUntraced(function* () {
       outcome: settlement.outcome,
       ...(settlementFailure === undefined ? {} : { failure: settlementFailure }),
       settledAt: submission.finalized_at,
-    }).pipe(Effect.mapError(internalFailure(operation)));
-  });
+    }).pipe(Effect.mapError(internalFailure(operation)))
+  })
 
-  const finalizeSettlement: SubmissionLedger["Service"]["finalizeSettlement"] = Effect.fn(
-    "DoSubmissionLedger.finalizeSettlement",
-  )(function* (request: SettlementFinalization) {
-    const operation = "ledger finalize settlement";
+  const finalizeSettlement: SubmissionLedger['Service']['finalizeSettlement'] = Effect.fn(
+    'DoSubmissionLedger.finalizeSettlement',
+  )(function*(request: SettlementFinalization) {
+    const operation = 'ledger finalize settlement'
 
     const validated = yield* decodeSettlementFinalizationType(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:finalize-settlement:before", operation);
+    yield* hitFailpoint('ledger:finalize-settlement:before', operation)
 
     // Read the immutable receipt under the same gate as every local write.
     const replay = yield* state.read(
-      Effect.gen(function* () {
-        const submission = yield* readSubmission(operation, validated.submissionId);
+      Effect.gen(function*() {
+        const submission = yield* readSubmission(operation, validated.submissionId)
 
-        if (Option.isNone(submission) || submission.value.state !== "settled") return Option.none();
+        if (Option.isNone(submission) || submission.value.state !== 'settled') return Option.none()
 
-        const finalization = yield* validateFinalization(validated, submission.value);
+        const finalization = yield* validateFinalization(validated, submission.value)
 
         return Option.some({
           settlement: yield* replayFinalization(validated, submission.value, finalization),
           threadId: submission.value.thread_id,
-        });
+        })
       }),
-    );
+    )
 
     if (Option.isSome(replay)) {
-      owner.closeSubmission(replay.value.threadId, validated.submissionId);
-      yield* hitFailpoint("ledger:finalize-settlement:after", operation);
+      owner.closeSubmission(replay.value.threadId, validated.submissionId)
+      yield* hitFailpoint('ledger:finalize-settlement:after', operation)
 
-      return replay.value.settlement;
+      return replay.value.settlement
     }
 
     const settlement = yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const submission = yield* requireSubmission(operation, validated.submissionId);
-        const state = yield* validateFinalization(validated, submission);
+      Effect.gen(function*() {
+        const submission = yield* requireSubmission(operation, validated.submissionId)
+        const state = yield* validateFinalization(validated, submission)
 
         const {
           settlement: canonicalSettlement,
           record: canonicalRecord,
           settlementFailure,
-        } = state;
+        } = state
 
-        if (submission.state === "settled")
+        if (submission.state === 'settled') {
           return {
             settlement: yield* replayFinalization(validated, submission, state),
             threadId: submission.thread_id,
-          };
-        const now = yield* currentInstant;
+          }
+        }
+        const now = yield* currentInstant
 
-        const terminal =
-          submission.worker_admission_json === null
-            ? undefined
-            : workerTerminalFromRecord(
-                yield* decodeSubmissionSnapshot(operation, submission),
-                canonicalRecord,
-              );
+        const terminal = submission.worker_admission_json === null
+          ? undefined
+          : workerTerminalFromRecord(
+            yield* decodeSubmissionSnapshot(operation, submission),
+            canonicalRecord,
+          )
 
-        let sealedTerminal: typeof terminal;
+        let sealedTerminal: typeof terminal
 
         if (terminal !== undefined) {
           // Admission and finalization serialize here. An accepted correction that this Run
           // has not applied vetoes its completion, including admission after RunCompleted.
-          const pending =
-            terminal === "completed"
-              ? yield* sql`SELECT submission_id FROM effect_agent_submissions
+          const pending = terminal === 'completed'
+            ? yield* sql`SELECT submission_id FROM effect_agent_submissions
                 WHERE thread_id = ${submission.thread_id} AND queue_sequence > ${submission.queue_sequence}
                 AND queue_sequence = (SELECT MAX(queue_sequence) FROM effect_agent_submissions WHERE thread_id = ${submission.thread_id})
                 AND (joined_host_submission_id IS NULL OR joined_host_submission_id <> ${submission.submission_id}
                   OR input_applied_record_id IS NULL) LIMIT 1`.pipe(
-                  Effect.mapError(sqlFailure(operation)),
-                )
-              : [];
+              Effect.mapError(sqlFailure(operation)),
+            )
+            : []
 
           if (pending.length === 0) {
-            const sealed =
-              yield* sql`INSERT OR IGNORE INTO effect_agent_worker_stops (thread_id, terminal)
+            const sealed = yield* sql`INSERT OR IGNORE INTO effect_agent_worker_stops (thread_id, terminal)
               VALUES (${submission.thread_id}, ${terminal}) RETURNING *`.pipe(
-                rows.workerStops.write,
-                Effect.mapError(internalFailure(operation)),
-              );
+              rows.workerStops.write,
+              Effect.mapError(internalFailure(operation)),
+            )
 
             yield* sql`INSERT OR IGNORE INTO effect_agent_abort_intents (submission_id, author, reason, requested_at)
               SELECT submission_id, ${submission.principal}, ${`Worker assignment ${terminal}`}, ${now.iso}
@@ -2098,8 +2134,8 @@ const makeServices = Effect.fnUntraced(function* () {
                 OR input_applied_record_id IS NULL) RETURNING *`.pipe(
               rows.aborts.write,
               Effect.mapError(internalFailure(operation)),
-            );
-            if (sealed.length > 0) sealedTerminal = terminal;
+            )
+            if (sealed.length > 0) sealedTerminal = terminal
           }
         }
 
@@ -2111,12 +2147,13 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
           rows.submissions.write,
           Effect.mapError(internalFailure(operation)),
-        );
+        )
 
-        yield* recordProgress("submission", operation);
+        yield* recordProgress('submission', operation)
 
-        if (sealedTerminal !== undefined)
-          yield* retainWorkerSeal(submission.thread_id, sealedTerminal);
+        if (sealedTerminal !== undefined) {
+          yield* retainWorkerSeal(submission.thread_id, sealedTerminal)
+        }
 
         return {
           threadId: submission.thread_id,
@@ -2128,40 +2165,40 @@ const makeServices = Effect.fnUntraced(function* () {
             ...(settlementFailure === undefined ? {} : { failure: settlementFailure }),
             settledAt: now.iso,
           }).pipe(Effect.mapError(internalFailure(operation))),
-        };
+        }
       }),
-    );
+    )
 
-    owner.closeSubmission(settlement.threadId, validated.submissionId);
-    yield* hitFailpoint("ledger:finalize-settlement:after", operation);
+    owner.closeSubmission(settlement.threadId, validated.submissionId)
+    yield* hitFailpoint('ledger:finalize-settlement:after', operation)
 
-    return settlement.settlement;
-  });
+    return settlement.settlement
+  })
 
-  const inspectWorker = Effect.fnUntraced(function* (threadId: SubmissionSnapshot["threadId"]) {
-    const operation = "inspect worker";
+  const inspectWorker = Effect.fnUntraced(function*(threadId: SubmissionSnapshot['threadId']) {
+    const operation = 'inspect worker'
 
     return yield* state
       .transaction(
-        Effect.gen(function* () {
-          const read = Effect.fnUntraced(function* (active: boolean) {
+        Effect.gen(function*() {
+          const read = Effect.fnUntraced(function*(active: boolean) {
             const rows = yield* sql`SELECT ${submissionColumns} FROM effect_agent_submissions
           WHERE thread_id = ${threadId} ${active ? sql`AND state <> 'settled'` : sql``}
           ORDER BY queue_sequence ${active ? sql`ASC` : sql`DESC`} LIMIT 1`.pipe(
               Effect.mapError(sqlFailure(operation)),
-            );
+            )
 
-            const decoded = yield* decodeSubmissionRows(operation, threadId, rows);
+            const decoded = yield* decodeSubmissionRows(operation, threadId, rows)
 
             return decoded[0] === undefined
               ? null
-              : yield* decodeSubmissionSnapshot(operation, decoded[0]);
-          });
+              : yield* decodeSubmissionSnapshot(operation, decoded[0])
+          })
 
-          const latest = yield* read(false);
-          const active = yield* read(true);
+          const latest = yield* read(false)
+          const active = yield* read(true)
 
-          const stops = yield* cached(rows.workerStops.by("thread_id", threadId), operation);
+          const stops = yield* cached(rows.workerStops.by('thread_id', threadId), operation)
 
           return yield* Schema.decodeEffect(Schema.toType(WorkerLedgerState))({
             latest,
@@ -2170,32 +2207,33 @@ const makeServices = Effect.fnUntraced(function* () {
             ...(stops[0] === undefined || stops[0].terminal === null
               ? {}
               : { terminal: stops[0].terminal }),
-          }).pipe(Effect.mapError(internalFailure(operation)));
+          }).pipe(Effect.mapError(internalFailure(operation)))
         }),
       )
       .pipe(
         Effect.provideService(SqlClientService.SqlClient, sql),
-        Effect.catchTag("SqlError", (cause) => sqlFailure(operation)(cause)),
-      );
-  });
+        Effect.catchTag('SqlError', (cause) => sqlFailure(operation)(cause)),
+      )
+  })
 
-  const stopWorker = Effect.fnUntraced(function* (request: WorkerStopCommand) {
-    const operation = "ledger stop worker";
+  const stopWorker = Effect.fnUntraced(function*(request: WorkerStopCommand) {
+    const operation = 'ledger stop worker'
 
     const validated = yield* Schema.decodeEffect(WorkerStopCommand)(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
     return yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const now = yield* currentInstant;
+      Effect.gen(function*() {
+        const now = yield* currentInstant
 
         const sealed =
-          yield* sql`INSERT OR IGNORE INTO effect_agent_worker_stops (thread_id) VALUES (${validated.threadId}) RETURNING *`.pipe(
-            rows.workerStops.write,
-            Effect.mapError(internalFailure(operation)),
-          );
+          yield* sql`INSERT OR IGNORE INTO effect_agent_worker_stops (thread_id) VALUES (${validated.threadId}) RETURNING *`
+            .pipe(
+              rows.workerStops.write,
+              Effect.mapError(internalFailure(operation)),
+            )
 
         const aborted =
           yield* sql`INSERT OR IGNORE INTO effect_agent_abort_intents (submission_id, author, reason, requested_at)
@@ -2203,70 +2241,70 @@ const makeServices = Effect.fnUntraced(function* () {
         FROM effect_agent_submissions WHERE thread_id = ${validated.threadId} AND state <> 'settled' RETURNING *`.pipe(
             rows.aborts.write,
             Effect.mapError(internalFailure(operation)),
-          );
+          )
 
-        if (sealed.length > 0 || aborted.length > 0) yield* recordProgress("control", operation);
-        if (sealed.length > 0) yield* retainWorkerSeal(validated.threadId, null);
+        if (sealed.length > 0 || aborted.length > 0) yield* recordProgress('control', operation)
+        if (sealed.length > 0) yield* retainWorkerSeal(validated.threadId, null)
 
-        return owner.hasOwner(validated.threadId) ? 1 : 0;
+        return owner.hasOwner(validated.threadId) ? 1 : 0
       }),
-    );
-  });
+    )
+  })
 
-  const requestAbort: SubmissionLedger["Service"]["requestAbort"] = Effect.fnUntraced(function* (
+  const requestAbort: SubmissionLedger['Service']['requestAbort'] = Effect.fnUntraced(function*(
     request: AbortCommand,
   ) {
-    const operation = "ledger request abort";
+    const operation = 'ledger request abort'
 
     const validated = yield* Schema.decodeEffect(Schema.toType(AbortCommand))(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:request-abort:before", operation);
+    yield* hitFailpoint('ledger:request-abort:before', operation)
 
     const intent = yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const submission = yield* requireSubmission(operation, validated.submissionId);
+      Effect.gen(function*() {
+        const submission = yield* requireSubmission(operation, validated.submissionId)
 
-        if (submission.state === "settled") {
+        if (submission.state === 'settled') {
           if (submission.settled_outcome === null) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_submissions",
+              'effect_agent_submissions',
               validated.submissionId,
-              "A settled Submission carries no terminal outcome.",
-            );
+              'A settled Submission carries no terminal outcome.',
+            )
           }
 
           return yield* SettlementConflict.make({
             submissionId: validated.submissionId,
             existingOutcome: submission.settled_outcome,
-          });
+          })
         }
         // A joined Submission settles WITH its host; the abort target is the host (plan
         // §2.5). A joining Submission still records the intent: it is honored only if the
         // host has not consumed the input (revert-then-abort).
-        if (submission.state === "joined") {
+        if (submission.state === 'joined') {
           if (submission.joined_host_submission_id === null) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_submissions",
+              'effect_agent_submissions',
               validated.submissionId,
-              "A joined Submission carries no host linkage.",
-            );
+              'A joined Submission carries no host linkage.',
+            )
           }
 
           const hostSubmissionId = yield* decodeSubmissionId(
             submission.joined_host_submission_id,
-          ).pipe(Effect.mapError(internalFailure(operation)));
+          ).pipe(Effect.mapError(internalFailure(operation)))
 
           return yield* JoinedToHost.make({
             submissionId: validated.submissionId,
             hostSubmissionId,
-          });
+          })
         }
-        const existing = yield* readAbortIntent(operation, validated.submissionId);
+        const existing = yield* readAbortIntent(operation, validated.submissionId)
 
         if (Option.isSome(existing)) {
           return yield* abortIntentFromRow(
@@ -2274,9 +2312,9 @@ const makeServices = Effect.fnUntraced(function* () {
             submission,
             validated.submissionId,
             existing.value,
-          );
+          )
         }
-        const now = yield* currentInstant;
+        const now = yield* currentInstant
 
         yield* sql`
           INSERT INTO effect_agent_abort_intents (
@@ -2290,15 +2328,15 @@ const makeServices = Effect.fnUntraced(function* () {
             ${validated.reason},
             ${now.iso}
           )
-         RETURNING *`.pipe(rows.aborts.write, Effect.mapError(internalFailure(operation)));
+         RETURNING *`.pipe(rows.aborts.write, Effect.mapError(internalFailure(operation)))
 
-        yield* recordProgress("control", operation);
+        yield* recordProgress('control', operation)
 
         const canonicalRecordId = yield* canonicalAbortRecordId(
           operation,
           submission.thread_id,
           validated.submissionId,
-        );
+        )
 
         const intent = yield* decodeAbortIntent({
           submissionId: validated.submissionId,
@@ -2306,57 +2344,56 @@ const makeServices = Effect.fnUntraced(function* () {
           reason: validated.reason,
           requestedAt: now.iso,
           ...(canonicalRecordId === undefined ? {} : { canonicalRecordId }),
-        }).pipe(Effect.mapError(internalFailure(operation)));
+        }).pipe(Effect.mapError(internalFailure(operation)))
 
-        yield* retainLifecycle(submission, { _tag: "AbortIntentRecorded", intent });
+        yield* retainLifecycle(submission, { _tag: 'AbortIntentRecorded', intent })
 
-        return intent;
+        return intent
       }),
-    );
+    )
 
-    yield* hitFailpoint("ledger:request-abort:after", operation);
+    yield* hitFailpoint('ledger:request-abort:after', operation)
 
-    return intent;
-  });
+    return intent
+  })
 
-  const claimJoining: SubmissionLedger["Service"]["claimJoining"] = Effect.fnUntraced(function* (
+  const claimJoining: SubmissionLedger['Service']['claimJoining'] = Effect.fnUntraced(function*(
     request: ClaimJoiningRequest,
   ) {
-    const operation = "ledger claim joining";
+    const operation = 'ledger claim joining'
 
     const validated = yield* decodeClaimJoiningRequestType(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:claim-joining:before", operation);
+    yield* hitFailpoint('ledger:claim-joining:before', operation)
 
     const claims = yield* owner.withMutation(
-      Effect.gen(function* () {
-        const host = yield* requireSubmission(operation, validated.hostSubmissionId);
+      Effect.gen(function*() {
+        const host = yield* requireSubmission(operation, validated.hostSubmissionId)
 
         if (host.thread_id !== validated.threadId) {
           return yield* LedgerError.make({
             operation,
             message: `Host submission ${validated.hostSubmissionId} does not belong to thread ${validated.threadId}.`,
-          });
+          })
         }
         // The host Attempt retains its local ownership while the ready prefix joins it.
-        yield* requireOwner(operation, host);
+        yield* requireOwner(operation, host)
 
         const stopped = yield* cached(
-          rows.workerStops.by("thread_id", validated.threadId),
+          rows.workerStops.by('thread_id', validated.threadId),
           operation,
-        );
+        )
 
-        if (stopped.length > 0) return [];
+        if (stopped.length > 0) return []
 
         // Retain only an empty complete suffix. Any later admission invalidates this view;
         // nonempty rows keep their SQL ordering, and rollback discards the empty proof.
         const later = yield* submissionViews
           .matching(
-            JSON.stringify(["joining-suffix", validated.threadId, host.queue_sequence]),
-            (row) =>
-              row.thread_id === validated.threadId && row.queue_sequence > host.queue_sequence,
+            JSON.stringify(['joining-suffix', validated.threadId, host.queue_sequence]),
+            (row) => row.thread_id === validated.threadId && row.queue_sequence > host.queue_sequence,
             sql`
               SELECT ${submissionColumns}
               FROM effect_agent_submissions
@@ -2368,42 +2405,42 @@ const makeServices = Effect.fnUntraced(function* () {
           )
           .pipe(
             Effect.mapError((error) =>
-              error._tag === "SqlError"
+              error._tag === 'SqlError'
                 ? sqlFailure(operation)(error)
-                : internalFailure(operation)(error),
+                : internalFailure(operation)(error)
             ),
-          );
+          )
 
-        if (later.length === 0) return [];
+        if (later.length === 0) return []
 
         // The reader gate stays held through promotion. Nonempty candidates retain
         // their native transaction, live-owner checks and contiguous-prefix rules.
         return yield* inWriteTransaction(
           operation,
-          Effect.gen(function* () {
-            const claimed: Array<JoiningClaim> = [];
+          Effect.gen(function*() {
+            const claimed: Array<JoiningClaim> = []
 
             for (const row of later) {
-              if (claimed.length >= validated.maxCount) break;
+              if (claimed.length >= validated.maxCount) break
               // Rows already claimed by THIS host extend its contiguous prefix and are skipped;
               // the coordinator re-delivers already-joined input through the coverage rule.
               if (
-                (row.state === "joining" || row.state === "joined") &&
+                (row.state === 'joining' || row.state === 'joined') &&
                 row.joined_host_submission_id === validated.hostSubmissionId
               ) {
-                continue;
+                continue
               }
               // P7 §7(c): an aborted-settled row is a CLOSED obligation, not a gap — recovery
               // settles aborted never-claimed queued work immediately, and settlement order of
               // never-run work is not execution order (DUR-004 bounds execution).
-              if (row.state === "settled" && row.settled_outcome === "aborted") continue;
+              if (row.state === 'settled' && row.settled_outcome === 'aborted') continue
               // Any other non-ready row — an admitted-not-ready gap in particular — breaks the
               // contiguous ready prefix (plan §2.5); later ready work stays queued (DUR-004).
-              if (row.state !== "ready") break;
-              const canonical = yield* readCanonicalSettlement(operation, row);
+              if (row.state !== 'ready') break
+              const canonical = yield* readCanonicalSettlement(operation, row)
 
-              if (canonical?.settlement.outcome === "aborted") continue;
-              if (canonical !== undefined) break;
+              if (canonical?.settlement.outcome === 'aborted') continue
+              if (canonical !== undefined) break
               yield* sql`
             UPDATE effect_agent_submissions
             SET state = 'joining', joined_host_submission_id = ${validated.hostSubmissionId}
@@ -2411,18 +2448,18 @@ const makeServices = Effect.fnUntraced(function* () {
            RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
                 rows.submissions.write,
                 Effect.mapError(internalFailure(operation)),
-              );
+              )
 
               const inputPayload = yield* parseStoredJsonText(row.input_json).pipe(
                 Effect.mapError((error) =>
                   corruptionFailure(
                     operation,
-                    "effect_agent_submissions",
+                    'effect_agent_submissions',
                     row.submission_id,
                     error.message,
-                  ),
+                  )
                 ),
-              );
+              )
 
               claimed.push(
                 yield* decodeJoiningClaim({
@@ -2430,66 +2467,66 @@ const makeServices = Effect.fnUntraced(function* () {
                   queueSequence: row.queue_sequence,
                   inputPayload,
                 }).pipe(Effect.mapError(internalFailure(operation))),
-              );
+              )
             }
 
-            return claimed;
+            return claimed
           }),
-        );
+        )
       }),
-    );
+    )
 
-    yield* hitFailpoint("ledger:claim-joining:after", operation);
+    yield* hitFailpoint('ledger:claim-joining:after', operation)
 
-    return claims;
-  });
+    return claims
+  })
 
-  const markJoined: SubmissionLedger["Service"]["markJoined"] = Effect.fnUntraced(function* (
+  const markJoined: SubmissionLedger['Service']['markJoined'] = Effect.fnUntraced(function*(
     request: MarkJoinedRequest,
   ) {
-    const operation = "ledger mark joined";
+    const operation = 'ledger mark joined'
 
     const validated = yield* Schema.decodeEffect(Schema.toType(MarkJoinedRequest))(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:mark-joined:before", operation);
+    yield* hitFailpoint('ledger:mark-joined:before', operation)
     yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const submission = yield* requireSubmission(operation, validated.submissionId);
+      Effect.gen(function*() {
+        const submission = yield* requireSubmission(operation, validated.submissionId)
 
         if (submission.joined_host_submission_id === null) {
           return yield* LedgerError.make({
             operation,
             message: `Submission ${validated.submissionId} was never claimed for joining.`,
-          });
+          })
         }
-        const host = yield* requireSubmission(operation, submission.joined_host_submission_id);
+        const host = yield* requireSubmission(operation, submission.joined_host_submission_id)
 
         // The lane is host-owned: the presented token must own the HOST's ownership period,
         // which also lets a later host Attempt repair a lost marker from history (DUR-016).
-        yield* requireOwner(operation, host);
+        yield* requireOwner(operation, host)
         if (submission.input_applied_record_id !== null) {
           if (
             submission.input_applied_record_id === validated.recordId &&
             submission.input_applied_sequence === validated.sequence
           ) {
-            return;
+            return
           }
 
           return yield* corruptionFailure(
             operation,
-            "effect_agent_submissions",
+            'effect_agent_submissions',
             validated.submissionId,
-            "A different join marker is already recorded for this Submission.",
-          );
+            'A different join marker is already recorded for this Submission.',
+          )
         }
-        if (submission.state !== "joining" && submission.state !== "joined") {
+        if (submission.state !== 'joining' && submission.state !== 'joined') {
           return yield* LedgerError.make({
             operation,
             message: `Cannot mark submission ${validated.submissionId} joined from state ${submission.state}.`,
-          });
+          })
         }
         yield* sql`
           UPDATE effect_agent_submissions
@@ -2501,55 +2538,56 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
           rows.submissions.write,
           Effect.mapError(internalFailure(operation)),
-        );
+        )
       }),
-    );
-    yield* hitFailpoint("ledger:mark-joined:after", operation);
-  });
+    )
+    yield* hitFailpoint('ledger:mark-joined:after', operation)
+  })
 
-  const revertJoining: SubmissionLedger["Service"]["revertJoining"] = Effect.fnUntraced(function* (
+  const revertJoining: SubmissionLedger['Service']['revertJoining'] = Effect.fnUntraced(function*(
     request: RevertJoiningRequest,
   ) {
-    const operation = "ledger revert joining";
+    const operation = 'ledger revert joining'
 
     const validated = yield* Schema.decodeEffect(Schema.toType(RevertJoiningRequest))(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:revert-joining:before", operation);
+    yield* hitFailpoint('ledger:revert-joining:before', operation)
     yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const submission = yield* requireSubmission(operation, validated.submissionId);
+      Effect.gen(function*() {
+        const submission = yield* requireSubmission(operation, validated.submissionId)
 
         // Idempotent and recovery-only: only a still-`joining` Submission reverts; an
         // already-joined (or already-reverted) Submission is a no-op (DUR-016).
-        if (submission.state !== "joining") return;
-        const guard = validated.guard;
+        if (submission.state !== 'joining') return
+        const guard = validated.guard
 
         if (guard !== undefined) {
-          if (submission.joined_host_submission_id !== guard.hostSubmissionId) return;
-          const host = yield* requireSubmission(operation, guard.hostSubmissionId);
+          if (submission.joined_host_submission_id !== guard.hostSubmissionId) return
+          const host = yield* requireSubmission(operation, guard.hostSubmissionId)
 
-          if (host.thread_id !== submission.thread_id)
+          if (host.thread_id !== submission.thread_id) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_submissions",
+              'effect_agent_submissions',
               validated.submissionId,
-              "The joined host belongs to another Thread.",
-            );
-          if (host.state !== "settled") {
+              'The joined host belongs to another Thread.',
+            )
+          }
+          if (host.state !== 'settled') {
             yield* requireOwner(operation, host).pipe(
               Effect.mapError((cause) =>
-                cause._tag === "OwnershipLost"
+                cause._tag === 'OwnershipLost'
                   ? LedgerError.make({
-                      operation,
-                      message: "Joining recovery no longer owns the linked host.",
-                      cause,
-                    })
-                  : cause,
+                    operation,
+                    message: 'Joining recovery no longer owns the linked host.',
+                    cause,
+                  })
+                  : cause
               ),
-            );
+            )
           }
         }
         yield* sql`
@@ -2559,96 +2597,94 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
           rows.submissions.write,
           Effect.mapError(internalFailure(operation)),
-        );
+        )
       }),
-    );
-    yield* hitFailpoint("ledger:revert-joining:after", operation);
-  });
+    )
+    yield* hitFailpoint('ledger:revert-joining:after', operation)
+  })
 
-  const suspend: SubmissionLedger["Service"]["suspend"] = Effect.fnUntraced(function* (
+  const suspend: SubmissionLedger['Service']['suspend'] = Effect.fnUntraced(function*(
     request: SuspendRequest,
   ) {
-    const operation = "ledger suspend";
+    const operation = 'ledger suspend'
 
     const validated = yield* Schema.decodeEffect(Schema.toType(SuspendRequest))(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
     const reasonJson = yield* encodeSuspensionReasonText(validated.reason).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:suspend:before", operation);
+    yield* hitFailpoint('ledger:suspend:before', operation)
 
     const outcome = yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const submission = yield* requireSubmission(operation, validated.submissionId);
+      Effect.gen(function*() {
+        const submission = yield* requireSubmission(operation, validated.submissionId)
 
-        if (submission.state === "settled") {
+        if (submission.state === 'settled') {
           if (submission.settled_outcome === null) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_submissions",
+              'effect_agent_submissions',
               validated.submissionId,
-              "A settled Submission carries no terminal outcome.",
-            );
+              'A settled Submission carries no terminal outcome.',
+            )
           }
 
           return yield* SettlementConflict.make({
             submissionId: validated.submissionId,
             existingOutcome: submission.settled_outcome,
-          });
+          })
         }
         // Canonical terminal intent wins over a later suspension.
-        const canonical = yield* readCanonicalSettlement(operation, submission);
+        const canonical = yield* readCanonicalSettlement(operation, submission)
 
         if (canonical !== undefined) {
           return yield* SettlementConflict.make({
             submissionId: validated.submissionId,
             existingOutcome: canonical.settlement.outcome,
-          });
+          })
         }
-        yield* requireOwner(operation, submission);
+        yield* requireOwner(operation, submission)
         // A covering event that raced ahead of the suspend transaction resumes the caller
         // immediately WITHOUT releasing the lane (plan §2.6, §12). For WaitingForChild the
         // covering evidence is EITHER a locally settled child row OR a durable cross-store
         // notification marker: parent and child Threads live in different Durable
         // Objects, and the port contract requires that a child settlement reported (via
         // `recordChildSettled` → marker) before this suspend commits is observed here.
-        if (validated.reason._tag === "ApprovalPending") {
-          const decisions = yield* readApprovalDecisions(operation, validated.submissionId);
-          const decided = new Map(decisions.map((row) => [row.tool_call_id, row.decision]));
+        if (validated.reason._tag === 'ApprovalPending') {
+          const decisions = yield* readApprovalDecisions(operation, validated.submissionId)
+          const decided = new Map(decisions.map((row) => [row.tool_call_id, row.decision]))
 
           if (
-            approvalDecisionsCover(validated.reason.toolCallIds, (toolCallId) =>
-              decided.get(toolCallId),
-            )
+            approvalDecisionsCover(validated.reason.toolCallIds, (toolCallId) => decided.get(toolCallId))
           ) {
-            return { outcome: RESUME_IMMEDIATELY, threadId: submission.thread_id };
+            return { outcome: RESUME_IMMEDIATELY, threadId: submission.thread_id }
           }
         } else {
-          const markers = yield* readChildSettlementMarkers(operation, validated.submissionId);
-          const markerChildren = new Set(markers.map((row) => row.child_submission_id));
-          let allSettled = true;
+          const markers = yield* readChildSettlementMarkers(operation, validated.submissionId)
+          const markerChildren = new Set(markers.map((row) => row.child_submission_id))
+          let allSettled = true
 
           for (const child of validated.reason.children) {
             const settled = yield* childProvablySettled(
               operation,
               markerChildren,
               child.childSubmissionId,
-            );
+            )
 
             if (!settled) {
-              allSettled = false;
-              break;
+              allSettled = false
+              break
             }
           }
           if (allSettled) {
-            return { outcome: RESUME_IMMEDIATELY, threadId: submission.thread_id };
+            return { outcome: RESUME_IMMEDIATELY, threadId: submission.thread_id }
           }
         }
-        const now = yield* currentInstant;
+        const now = yield* currentInstant
 
         yield* sql`
             UPDATE effect_agent_submissions
@@ -2660,26 +2696,27 @@ const makeServices = Effect.fnUntraced(function* () {
            RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
           rows.submissions.write,
           Effect.mapError(internalFailure(operation)),
-        );
+        )
         // Suspension ends the ownership period WITHOUT settling: the accepted-work
         // obligation stays owed while the lane consumes no worker permit (plan §2.6).
 
         yield* retainLifecycle(submission, {
-          _tag: "SubmissionSuspended",
+          _tag: 'SubmissionSuspended',
           submissionId: validated.submissionId,
           reason: validated.reason,
-        });
+        })
 
-        return { outcome: SUSPENDED, threadId: submission.thread_id };
+        return { outcome: SUSPENDED, threadId: submission.thread_id }
       }),
-    );
+    )
 
-    if (outcome.outcome === SUSPENDED)
-      owner.closeSubmission(outcome.threadId, validated.submissionId);
-    yield* hitFailpoint("ledger:suspend:after", operation);
+    if (outcome.outcome === SUSPENDED) {
+      owner.closeSubmission(outcome.threadId, validated.submissionId)
+    }
+    yield* hitFailpoint('ledger:suspend:after', operation)
 
-    return outcome.outcome;
-  });
+    return outcome.outcome
+  })
 
   /**
    * Once one pending call is denied or every pending call has a decision intent,
@@ -2687,11 +2724,11 @@ const makeServices = Effect.fnUntraced(function* () {
    * WaitingForChild suspension wakes only through recordChildSettled. Runs inside the caller's
    * write transaction.
    */
-  const wakeSuspendedIfCovered = Effect.fnUntraced(function* (
+  const wakeSuspendedIfCovered = Effect.fnUntraced(function*(
     operation: string,
     submission: SubmissionRow,
   ): Effect.fn.Return<void, LedgerError> {
-    if (submission.state !== "suspended" || submission.suspended_reason_json === null) return;
+    if (submission.state !== 'suspended' || submission.suspended_reason_json === null) return
 
     const reason = yield* Schema.decodeEffect(Schema.fromJsonString(SuspensionReason))(
       submission.suspended_reason_json,
@@ -2699,19 +2736,20 @@ const makeServices = Effect.fnUntraced(function* () {
       Effect.mapError((error) =>
         corruptionFailure(
           operation,
-          "effect_agent_submissions",
+          'effect_agent_submissions',
           submission.submission_id,
           error.message,
-        ),
+        )
       ),
-    );
+    )
 
-    if (reason._tag !== "ApprovalPending") return;
-    const decisions = yield* readApprovalDecisions(operation, submission.submission_id);
-    const decided = new Map(decisions.map((row) => [row.tool_call_id, row.decision]));
+    if (reason._tag !== 'ApprovalPending') return
+    const decisions = yield* readApprovalDecisions(operation, submission.submission_id)
+    const decided = new Map(decisions.map((row) => [row.tool_call_id, row.decision]))
 
-    if (!approvalDecisionsCover(reason.toolCallIds, (toolCallId) => decided.get(toolCallId)))
-      return;
+    if (!approvalDecisionsCover(reason.toolCallIds, (toolCallId) => decided.get(toolCallId))) {
+      return
+    }
     yield* sql`
       UPDATE effect_agent_submissions
       SET
@@ -2722,47 +2760,47 @@ const makeServices = Effect.fnUntraced(function* () {
      RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
       rows.submissions.write,
       Effect.mapError(internalFailure(operation)),
-    );
+    )
     yield* retainLifecycle(submission, {
-      _tag: "SubmissionResumed",
+      _tag: 'SubmissionResumed',
       submissionId: yield* decodeSubmissionId(submission.submission_id).pipe(
         Effect.mapError(internalFailure(operation)),
       ),
-    });
-  });
+    })
+  })
 
-  const recordApprovalDecision: SubmissionLedger["Service"]["recordApprovalDecision"] =
-    Effect.fnUntraced(function* (command: ApprovalDecisionCommand) {
-      const operation = "ledger record approval decision";
+  const recordApprovalDecision: SubmissionLedger['Service']['recordApprovalDecision'] = Effect.fnUntraced(
+    function*(command: ApprovalDecisionCommand) {
+      const operation = 'ledger record approval decision'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(ApprovalDecisionCommand))(
         command,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
-      yield* hitFailpoint("ledger:approval-decision:before", operation);
+      yield* hitFailpoint('ledger:approval-decision:before', operation)
 
       const intent = yield* inWriteTransaction(
         operation,
-        Effect.gen(function* () {
-          const submission = yield* requireSubmission(operation, validated.submissionId);
+        Effect.gen(function*() {
+          const submission = yield* requireSubmission(operation, validated.submissionId)
 
-          if (submission.state === "settled") {
+          if (submission.state === 'settled') {
             if (submission.settled_outcome === null) {
               return yield* corruptionFailure(
                 operation,
-                "effect_agent_submissions",
+                'effect_agent_submissions',
                 validated.submissionId,
-                "A settled Submission carries no terminal outcome.",
-              );
+                'A settled Submission carries no terminal outcome.',
+              )
             }
 
             return yield* SettlementConflict.make({
               submissionId: validated.submissionId,
               existingOutcome: submission.settled_outcome,
-            });
+            })
           }
-          const decisions = yield* readApprovalDecisions(operation, validated.submissionId);
-          const existing = decisions.find((row) => row.tool_call_id === validated.toolCallId);
+          const decisions = yield* readApprovalDecisions(operation, validated.submissionId)
+          const existing = decisions.find((row) => row.tool_call_id === validated.toolCallId)
 
           if (existing !== undefined) {
             // Idempotent per (submissionId, toolCallId): repeating the SAME decision replays
@@ -2772,12 +2810,12 @@ const makeServices = Effect.fnUntraced(function* () {
                 submissionId: validated.submissionId,
                 toolCallId: validated.toolCallId,
                 existingDecision: existing.decision,
-              });
+              })
             }
 
-            return yield* approvalIntentFromRow(operation, existing);
+            return yield* approvalIntentFromRow(operation, existing)
           }
-          const now = yield* currentInstant;
+          const now = yield* currentInstant
 
           yield* sql`
           INSERT INTO effect_agent_approval_decisions (
@@ -2795,9 +2833,9 @@ const makeServices = Effect.fnUntraced(function* () {
             ${validated.reason},
             ${now.iso}
           )
-         RETURNING *`.pipe(rows.approvals.write, Effect.mapError(internalFailure(operation)));
-          yield* recordProgress("control", operation);
-          yield* wakeSuspendedIfCovered(operation, submission);
+         RETURNING *`.pipe(rows.approvals.write, Effect.mapError(internalFailure(operation)))
+          yield* recordProgress('control', operation)
+          yield* wakeSuspendedIfCovered(operation, submission)
 
           return yield* decodeApprovalDecisionIntent({
             submissionId: validated.submissionId,
@@ -2806,67 +2844,68 @@ const makeServices = Effect.fnUntraced(function* () {
             resolver: validated.resolver,
             reason: validated.reason,
             decidedAt: now.iso,
-          }).pipe(Effect.mapError(internalFailure(operation)));
+          }).pipe(Effect.mapError(internalFailure(operation)))
         }),
-      );
+      )
 
-      yield* hitFailpoint("ledger:approval-decision:after", operation);
+      yield* hitFailpoint('ledger:approval-decision:after', operation)
 
-      return intent;
-    });
+      return intent
+    },
+  )
 
-  const markUnknown: SubmissionLedger["Service"]["markUnknown"] = Effect.fnUntraced(function* (
+  const markUnknown: SubmissionLedger['Service']['markUnknown'] = Effect.fnUntraced(function*(
     request: MarkUnknownRequest,
   ) {
-    const operation = "ledger mark unknown";
+    const operation = 'ledger mark unknown'
 
     const validated = yield* Schema.decodeEffect(Schema.toType(MarkUnknownRequest))(request).pipe(
       Effect.mapError(internalFailure(operation)),
-    );
+    )
 
-    yield* hitFailpoint("ledger:mark-unknown:before", operation);
+    yield* hitFailpoint('ledger:mark-unknown:before', operation)
     yield* inWriteTransaction(
       operation,
-      Effect.gen(function* () {
-        const submission = yield* requireSubmission(operation, validated.submissionId);
+      Effect.gen(function*() {
+        const submission = yield* requireSubmission(operation, validated.submissionId)
 
-        if (submission.state === "settled") {
+        if (submission.state === 'settled') {
           if (submission.settled_outcome === null) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_submissions",
+              'effect_agent_submissions',
               validated.submissionId,
-              "A settled Submission carries no terminal outcome.",
-            );
+              'A settled Submission carries no terminal outcome.',
+            )
           }
 
           return yield* SettlementConflict.make({
             submissionId: validated.submissionId,
             existingOutcome: submission.settled_outcome,
-          });
+          })
         }
         // Canonical terminal intent wins over a late Unknown marking.
-        const canonical = yield* readCanonicalSettlement(operation, submission);
+        const canonical = yield* readCanonicalSettlement(operation, submission)
 
         if (canonical !== undefined) {
           return yield* SettlementConflict.make({
             submissionId: validated.submissionId,
             existingOutcome: canonical.settlement.outcome,
-          });
+          })
         }
         // Idempotent merge: repeating is a no-op; additional open calls extend the marked
         // set while the first recorded reason is kept.
-        const existingIds = yield* storedUnknownToolCallIds(operation, submission);
-        const known = new Set(existingIds);
+        const existingIds = yield* storedUnknownToolCallIds(operation, submission)
+        const known = new Set(existingIds)
 
         const merged = [
           ...existingIds,
           ...validated.toolCallIds.filter((toolCallId) => !known.has(toolCallId)),
-        ];
+        ]
 
         const idsJson = yield* encodeToolCallIdsText(merged).pipe(
           Effect.mapError(internalFailure(operation)),
-        );
+        )
 
         yield* sql`
           UPDATE effect_agent_submissions
@@ -2878,86 +2917,86 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
           rows.submissions.write,
           Effect.mapError(internalFailure(operation)),
-        );
-        if (submission.state !== "unknown")
+        )
+        if (submission.state !== 'unknown') {
           yield* retainLifecycle(submission, {
-            _tag: "SubmissionUnknown",
+            _tag: 'SubmissionUnknown',
             submissionId: validated.submissionId,
-          });
+          })
+        }
       }),
-    );
-    yield* hitFailpoint("ledger:mark-unknown:after", operation);
-  });
+    )
+    yield* hitFailpoint('ledger:mark-unknown:after', operation)
+  })
 
-  const recordUnknownResolution: SubmissionLedger["Service"]["recordUnknownResolution"] =
-    Effect.fnUntraced(function* (command: UnknownResolutionCommand) {
-      const operation = "ledger record unknown resolution";
+  const recordUnknownResolution: SubmissionLedger['Service']['recordUnknownResolution'] = Effect.fnUntraced(
+    function*(command: UnknownResolutionCommand) {
+      const operation = 'ledger record unknown resolution'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(UnknownResolutionCommand))(
         command,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
       const resolutionJson = yield* encodeUnknownResolutionText(validated.resolution).pipe(
         Effect.mapError(internalFailure(operation)),
-      );
+      )
 
-      yield* hitFailpoint("ledger:unknown-resolution:before", operation);
+      yield* hitFailpoint('ledger:unknown-resolution:before', operation)
 
       const intent = yield* inWriteTransaction(
         operation,
-        Effect.gen(function* () {
-          const submission = yield* requireSubmission(operation, validated.submissionId);
+        Effect.gen(function*() {
+          const submission = yield* requireSubmission(operation, validated.submissionId)
 
-          if (submission.state === "settled") {
+          if (submission.state === 'settled') {
             if (submission.settled_outcome === null) {
               return yield* corruptionFailure(
                 operation,
-                "effect_agent_submissions",
+                'effect_agent_submissions',
                 validated.submissionId,
-                "A settled Submission carries no terminal outcome.",
-              );
+                'A settled Submission carries no terminal outcome.',
+              )
             }
 
             // Factual closure may outlive settlement; it never restores execution authority.
             if (
-              validated.resolution._tag !== "CompletedWithResult" &&
-              validated.resolution._tag !== "NeverHappened"
-            )
+              validated.resolution._tag !== 'CompletedWithResult' &&
+              validated.resolution._tag !== 'NeverHappened'
+            ) {
               return yield* SettlementConflict.make({
                 submissionId: validated.submissionId,
                 existingOutcome: submission.settled_outcome,
-              });
+              })
+            }
           }
-          const resolutions = yield* readUnknownResolutions(operation, validated.submissionId);
-          const kind = unknownResolutionKind(validated.resolution);
+          const resolutions = yield* readUnknownResolutions(operation, validated.submissionId)
+          const kind = unknownResolutionKind(validated.resolution)
 
           const existing = resolutions.find(
             (row) => row.tool_call_id === validated.toolCallId && row.resolution_kind === kind,
-          );
+          )
 
-          const existingIntent =
-            existing === undefined
-              ? undefined
-              : yield* unknownResolutionIntentFromRow(operation, existing);
+          const existingIntent = existing === undefined
+            ? undefined
+            : yield* unknownResolutionIntentFromRow(operation, existing)
 
           if (
             (existingIntent !== undefined &&
               !equivalentUnknownResolution(existingIntent.resolution, validated.resolution)) ||
             (existing === undefined &&
-              kind === "execution" &&
+              kind === 'execution' &&
               resolutions.some(
-                (row) =>
-                  row.tool_call_id === validated.toolCallId && row.resolution_kind === "factual",
+                (row) => row.tool_call_id === validated.toolCallId && row.resolution_kind === 'factual',
               ))
           ) {
             return yield* UnknownResolutionConflict.make({
               submissionId: validated.submissionId,
               toolCallId: validated.toolCallId,
-            });
+            })
           }
 
-          if (existingIntent === undefined && kind === "factual") {
-            const runId = runIdForSubmission(validated.submissionId);
+          if (existingIntent === undefined && kind === 'factual') {
+            const runId = runIdForSubmission(validated.submissionId)
 
             const found = yield* sql`
               SELECT ${canonicalRecordJson(sql)} AS record_json FROM effect_agent_canonical_records
@@ -2966,53 +3005,54 @@ const makeServices = Effect.fnUntraced(function* () {
                 AND run_id = ${runKey(sql, sql`${submission.thread_id}`, sql`${JSON.stringify(runId)}`)}
                 AND tool_call_id = ${JSON.stringify(validated.toolCallId)}
               LIMIT 2
-            `.pipe(Effect.mapError(sqlFailure(operation)));
+            `.pipe(Effect.mapError(sqlFailure(operation)))
 
             const outcomes = yield* decodeRows(
               Schema.Array(Schema.Struct({ record_json: BoundedStoredText })),
-              "effect_agent_canonical_records",
+              'effect_agent_canonical_records',
               validated.toolCallId,
               found,
-            ).pipe(Effect.mapError(internalFailure(operation)));
+            ).pipe(Effect.mapError(internalFailure(operation)))
 
-            const result =
-              outcomes[0] === undefined
-                ? undefined
-                : (yield* decodeRecordEnvelopeText(outcomes[0].record_json).pipe(
-                    Effect.mapError(internalFailure(operation)),
-                  )).payload;
+            const result = outcomes[0] === undefined
+              ? undefined
+              : (yield* decodeRecordEnvelopeText(outcomes[0].record_json).pipe(
+                Effect.mapError(internalFailure(operation)),
+              )).payload
 
             if (
               outcomes.length > 1 ||
               (result !== undefined &&
-                (result._tag !== "ToolCallSettled" ||
+                (result._tag !== 'ToolCallSettled' ||
                   result.runId !== runId ||
                   result.toolCallId !== validated.toolCallId))
-            )
+            ) {
               return yield* corruptionFailure(
                 operation,
-                "effect_agent_canonical_records",
+                'effect_agent_canonical_records',
                 validated.toolCallId,
-                "Canonical Tool result identity is inconsistent.",
-              );
+                'Canonical Tool result identity is inconsistent.',
+              )
+            }
 
             if (
-              result?._tag === "ToolCallSettled" &&
+              result?._tag === 'ToolCallSettled' &&
               !unknownResolutionMatchesResult(validated.resolution, result)
-            )
+            ) {
               return yield* UnknownResolutionConflict.make({
                 submissionId: validated.submissionId,
                 toolCallId: validated.toolCallId,
-              });
+              })
+            }
           }
-          let resolved: UnknownResolutionIntent;
+          let resolved: UnknownResolutionIntent
 
           if (existingIntent !== undefined) {
             // Idempotent replay of the recorded intent (author/reason may differ; the stored
             // audit fields win, exactly like requestAbort).
-            resolved = existingIntent;
+            resolved = existingIntent
           } else {
-            const now = yield* currentInstant;
+            const now = yield* currentInstant
 
             yield* sql`
             INSERT INTO effect_agent_unknown_resolutions (
@@ -3032,12 +3072,12 @@ const makeServices = Effect.fnUntraced(function* () {
               ${resolutionJson},
               ${now.iso}
             )
-           RETURNING *`.pipe(rows.resolutions.write, Effect.mapError(internalFailure(operation)));
-            yield* recordProgress("control", operation);
+           RETURNING *`.pipe(rows.resolutions.write, Effect.mapError(internalFailure(operation)))
+            yield* recordProgress('control', operation)
 
             const resolution = yield* parseStoredJsonText(resolutionJson).pipe(
               Effect.mapError(internalFailure(operation)),
-            );
+            )
 
             resolved = yield* decodeUnknownResolutionIntent({
               submissionId: validated.submissionId,
@@ -3046,15 +3086,15 @@ const makeServices = Effect.fnUntraced(function* () {
               reason: validated.reason,
               resolution,
               resolvedAt: now.iso,
-            }).pipe(Effect.mapError(internalFailure(operation)));
+            }).pipe(Effect.mapError(internalFailure(operation)))
           }
           // The lane reopens only when EVERY marked open call has a durable resolution intent:
           // unknown → input-applied (DUR-017). Replays re-run the coverage check so a
           // recovering caller can wake the lane idempotently.
-          if (submission.state === "unknown" && submission.unknown_tool_call_ids_json !== null) {
-            const markedIds = yield* storedUnknownToolCallIds(operation, submission);
-            const covering = yield* readUnknownResolutions(operation, validated.submissionId);
-            const coveredIds = new Set(covering.map((row) => row.tool_call_id));
+          if (submission.state === 'unknown' && submission.unknown_tool_call_ids_json !== null) {
+            const markedIds = yield* storedUnknownToolCallIds(operation, submission)
+            const covering = yield* readUnknownResolutions(operation, validated.submissionId)
+            const coveredIds = new Set(covering.map((row) => row.tool_call_id))
 
             if (markedIds.every((toolCallId) => coveredIds.has(toolCallId))) {
               yield* sql`
@@ -3067,60 +3107,61 @@ const makeServices = Effect.fnUntraced(function* () {
              RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
                 rows.submissions.write,
                 Effect.mapError(internalFailure(operation)),
-              );
+              )
               yield* retainLifecycle(submission, {
-                _tag: "SubmissionResumed",
+                _tag: 'SubmissionResumed',
                 submissionId: validated.submissionId,
-              });
+              })
             }
           }
 
-          return resolved;
+          return resolved
         }),
-      );
+      )
 
-      yield* hitFailpoint("ledger:unknown-resolution:after", operation);
+      yield* hitFailpoint('ledger:unknown-resolution:after', operation)
 
-      return intent;
-    });
+      return intent
+    },
+  )
 
-  const recordChildSettled: SubmissionLedger["Service"]["recordChildSettled"] = Effect.fnUntraced(
-    function* (request: ChildSettledNotification) {
-      const operation = "ledger record child settled";
+  const recordChildSettled: SubmissionLedger['Service']['recordChildSettled'] = Effect.fnUntraced(
+    function*(request: ChildSettledNotification) {
+      const operation = 'ledger record child settled'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(ChildSettledNotification))(
         request,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
-      yield* hitFailpoint("ledger:child-settled:before", operation);
+      yield* hitFailpoint('ledger:child-settled:before', operation)
 
       const outcome = yield* inWriteTransaction(
         operation,
-        Effect.gen(function* () {
-          const parent = yield* requireSubmission(operation, validated.parentSubmissionId);
+        Effect.gen(function*() {
+          const parent = yield* requireSubmission(operation, validated.parentSubmissionId)
           // The child's canonical Settlement is the authority for this wake. When the child's
           // row lives in THIS store (single-store latitude, and every conformance lane), either a
           // canonical settlement admits the notification: the
           // runtime calls only after the canonical append and before ledger finalization. When the
           // row does not live here — the normal cross-DO case — the routed notification from the
           // child's owning Durable Object is the settlement evidence this store records durably.
-          const child = yield* readSubmission(operation, validated.childSubmissionId);
+          const child = yield* readSubmission(operation, validated.childSubmissionId)
 
           const childCanonical = Option.isSome(child)
             ? yield* readCanonicalSettlement(operation, child.value)
-            : undefined;
+            : undefined
 
           if (Option.isSome(child) && childCanonical === undefined) {
             return yield* LedgerError.make({
               operation,
               message: `Child submission ${validated.childSubmissionId} has no recorded settlement.`,
-            });
+            })
           }
           // Record the durable notification marker FIRST and unconditionally (idempotent):
           // the port's cross-store race guarantee requires that a notification committed
           // before the parent's suspend transaction is observed by that suspend's covering
           // check, even when the parent is not (or not yet) suspended.
-          const now = yield* currentInstant;
+          const now = yield* currentInstant
 
           const added = yield* sql`
           INSERT INTO effect_agent_child_settlements (
@@ -3138,12 +3179,12 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *`.pipe(
             rows.childSettlements.write,
             Effect.mapError(internalFailure(operation)),
-          );
+          )
 
-          if (added.length > 0) yield* recordProgress("control", operation);
+          if (added.length > 0) yield* recordProgress('control', operation)
 
-          if (parent.state !== "suspended" || parent.suspended_reason_json === null) {
-            return NOT_WAITING;
+          if (parent.state !== 'suspended' || parent.suspended_reason_json === null) {
+            return NOT_WAITING
           }
 
           const reason = yield* Schema.decodeEffect(Schema.fromJsonString(SuspensionReason))(
@@ -3152,22 +3193,22 @@ const makeServices = Effect.fnUntraced(function* () {
             Effect.mapError((error) =>
               corruptionFailure(
                 operation,
-                "effect_agent_submissions",
+                'effect_agent_submissions',
                 parent.submission_id,
                 error.message,
-              ),
+              )
             ),
-          );
+          )
 
-          if (reason._tag !== "WaitingForChild") {
-            return NOT_WAITING;
+          if (reason._tag !== 'WaitingForChild') {
+            return NOT_WAITING
           }
           if (
             !reason.children.some(
               (entry) => entry.childSubmissionId === validated.childSubmissionId,
             )
           ) {
-            return NOT_WAITING;
+            return NOT_WAITING
           }
 
           // The parent wakes exactly when EVERY listed child is provably settled — from its
@@ -3176,19 +3217,19 @@ const makeServices = Effect.fnUntraced(function* () {
           const markers = yield* readChildSettlementMarkers(
             operation,
             validated.parentSubmissionId,
-          );
+          )
 
-          const markerChildren = new Set(markers.map((row) => row.child_submission_id));
+          const markerChildren = new Set(markers.map((row) => row.child_submission_id))
 
           for (const entry of reason.children) {
             const settled = yield* childProvablySettled(
               operation,
               markerChildren,
               entry.childSubmissionId,
-            );
+            )
 
             if (!settled) {
-              return STILL_WAITING;
+              return STILL_WAITING
             }
           }
           yield* sql`
@@ -3201,90 +3242,89 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *, ${definitionJson(sql)} AS agent_digests_json`.pipe(
             rows.submissions.write,
             Effect.mapError(internalFailure(operation)),
-          );
+          )
 
           yield* retainLifecycle(parent, {
-            _tag: "SubmissionResumed",
+            _tag: 'SubmissionResumed',
             submissionId: validated.parentSubmissionId,
-          });
+          })
 
-          return WOKEN;
+          return WOKEN
         }),
-      );
+      )
 
-      yield* hitFailpoint("ledger:child-settled:after", operation);
+      yield* hitFailpoint('ledger:child-settled:after', operation)
 
-      return outcome;
+      return outcome
     },
-  );
+  )
 
-  const reserveChildBudget: SubmissionLedger["Service"]["reserveChildBudget"] = Effect.fnUntraced(
-    function* (request: ChildBudgetReservationRequest) {
-      const operation = "ledger reserve child budget";
+  const reserveChildBudget: SubmissionLedger['Service']['reserveChildBudget'] = Effect.fnUntraced(
+    function*(request: ChildBudgetReservationRequest) {
+      const operation = 'ledger reserve child budget'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(ChildBudgetReservationRequest))(
         request,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
       const allocationJson = yield* encodePersistedJsonText(validated.allocation).pipe(
         Effect.mapError(internalFailure(operation)),
-      );
+      )
 
-      yield* hitFailpoint("ledger:child-reservation:before", operation);
+      yield* hitFailpoint('ledger:child-reservation:before', operation)
 
       const reserved = yield* inWriteTransaction(
         operation,
-        Effect.gen(function* () {
-          const existing = yield* readChildReservation(operation, validated.reservationId);
+        Effect.gen(function*() {
+          const existing = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isSome(existing)) {
             const existingSnapshot = yield* childReservationSnapshotFromRow(
               operation,
               existing.value,
-            );
+            )
 
             // Identical replays short-circuit before the fence, retaining its first committed allocation: a
             // replay creates nothing, so a recovering caller resumes rather than duplicates.
-            const identical =
-              existing.value.parent_submission_id === validated.parentSubmissionId &&
+            const identical = existing.value.parent_submission_id === validated.parentSubmissionId &&
               existing.value.parent_tool_call_id === validated.parentToolCallId &&
               existing.value.allocation_digest === validated.allocationDigest &&
-              equivalentPersistedJson(existingSnapshot.allocation, validated.allocation);
+              equivalentPersistedJson(existingSnapshot.allocation, validated.allocation)
 
             if (!identical) {
               return yield* ChildReservationConflict.make({
                 reservationId: validated.reservationId,
                 status: existing.value.status,
-                message:
-                  "A reservation with this identity exists with a different parent Tool Call or allocation.",
-              });
+                message: 'A reservation with this identity exists with a different parent Tool Call or allocation.',
+              })
             }
 
             return ReservedChildBudget.make({
               reservation: existingSnapshot,
               replayed: true,
-            });
+            })
           }
 
           const collision = yield* readChildReservationForCall(
             operation,
             validated.parentSubmissionId,
             validated.parentToolCallId,
-          );
+          )
 
           if (Option.isSome(collision)) {
             return yield* ChildReservationConflict.make({
               reservationId: validated.reservationId,
               status: collision.value.status,
-              message: `Parent Tool Call ${validated.parentToolCallId} already owns reservation ${collision.value.reservation_id}.`,
-            });
+              message:
+                `Parent Tool Call ${validated.parentToolCallId} already owns reservation ${collision.value.reservation_id}.`,
+            })
           }
-          const parent = yield* requireSubmission(operation, validated.parentSubmissionId);
+          const parent = yield* requireSubmission(operation, validated.parentSubmissionId)
 
           // Creation is fenced by the parent lane's live ownership (spec §12 step 2): a stale
           // parent Attempt can never create new reservation state.
-          yield* requireOwner(operation, parent);
-          const now = yield* currentInstant;
+          yield* requireOwner(operation, parent)
+          const now = yield* currentInstant
 
           yield* sql`
           INSERT INTO effect_agent_child_reservations (
@@ -3307,73 +3347,74 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *`.pipe(
             rows.childReservations.write,
             Effect.mapError(internalFailure(operation)),
-          );
-          const inserted = yield* readChildReservation(operation, validated.reservationId);
+          )
+          const inserted = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isNone(inserted)) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_child_reservations",
+              'effect_agent_child_reservations',
               validated.reservationId,
-              "An inserted child reservation row is missing inside its own transaction.",
-            );
+              'An inserted child reservation row is missing inside its own transaction.',
+            )
           }
 
           return ReservedChildBudget.make({
             reservation: yield* childReservationSnapshotFromRow(operation, inserted.value),
             replayed: false,
-          });
+          })
         }),
-      );
+      )
 
-      yield* hitFailpoint("ledger:child-reservation:after", operation);
+      yield* hitFailpoint('ledger:child-reservation:after', operation)
 
-      return reserved;
+      return reserved
     },
-  );
+  )
 
-  const attachChildToReservation: SubmissionLedger["Service"]["attachChildToReservation"] =
-    Effect.fnUntraced(function* (request: AttachChildToReservationRequest) {
-      const operation = "ledger attach child to reservation";
+  const attachChildToReservation: SubmissionLedger['Service']['attachChildToReservation'] = Effect.fnUntraced(
+    function*(request: AttachChildToReservationRequest) {
+      const operation = 'ledger attach child to reservation'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(AttachChildToReservationRequest))(
         request,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
-      yield* hitFailpoint("ledger:child-attach:before", operation);
+      yield* hitFailpoint('ledger:child-attach:before', operation)
 
       const attached = yield* inWriteTransaction(
         operation,
-        Effect.gen(function* () {
-          const existing = yield* readChildReservation(operation, validated.reservationId);
+        Effect.gen(function*() {
+          const existing = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isNone(existing)) {
             return yield* LedgerError.make({
               operation,
               message: `Unknown child reservation ${validated.reservationId}.`,
-            });
+            })
           }
           if (existing.value.child_submission_id !== null) {
             // Idempotent replay of the recorded attachment (unfenced — it mutates nothing).
             if (existing.value.child_submission_id === validated.childSubmissionId) {
-              return yield* childReservationSnapshotFromRow(operation, existing.value);
+              return yield* childReservationSnapshotFromRow(operation, existing.value)
             }
 
             return yield* ChildReservationConflict.make({
               reservationId: validated.reservationId,
               status: existing.value.status,
-              message: `Reservation ${validated.reservationId} already records child ${existing.value.child_submission_id}.`,
-            });
+              message:
+                `Reservation ${validated.reservationId} already records child ${existing.value.child_submission_id}.`,
+            })
           }
-          const parent = yield* requireSubmission(operation, existing.value.parent_submission_id);
+          const parent = yield* requireSubmission(operation, existing.value.parent_submission_id)
 
-          yield* requireOwner(operation, parent);
-          if (existing.value.status !== "reserved") {
+          yield* requireOwner(operation, parent)
+          if (existing.value.status !== 'reserved') {
             return yield* ChildReservationConflict.make({
               reservationId: validated.reservationId,
               status: existing.value.status,
               message: `Cannot attach a child to a ${existing.value.status} reservation.`,
-            });
+            })
           }
           // Unlike the single-store Node adapter, the admitted child's row lives in ANOTHER
           // Durable Object, so no local existence check is possible here. The canonical
@@ -3386,57 +3427,58 @@ const makeServices = Effect.fnUntraced(function* () {
            RETURNING *`.pipe(
             rows.childReservations.write,
             Effect.mapError(internalFailure(operation)),
-          );
-          const updated = yield* readChildReservation(operation, validated.reservationId);
+          )
+          const updated = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isNone(updated)) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_child_reservations",
+              'effect_agent_child_reservations',
               validated.reservationId,
-              "An updated child reservation row is missing inside its own transaction.",
-            );
+              'An updated child reservation row is missing inside its own transaction.',
+            )
           }
 
-          return yield* childReservationSnapshotFromRow(operation, updated.value);
+          return yield* childReservationSnapshotFromRow(operation, updated.value)
         }),
-      );
+      )
 
-      yield* hitFailpoint("ledger:child-attach:after", operation);
+      yield* hitFailpoint('ledger:child-attach:after', operation)
 
-      return attached;
-    });
+      return attached
+    },
+  )
 
-  const beginChildBudgetRelease: SubmissionLedger["Service"]["beginChildBudgetRelease"] =
-    Effect.fnUntraced(function* (request: BeginChildBudgetReleaseRequest) {
-      const operation = "ledger begin child budget release";
+  const beginChildBudgetRelease: SubmissionLedger['Service']['beginChildBudgetRelease'] = Effect.fnUntraced(
+    function*(request: BeginChildBudgetReleaseRequest) {
+      const operation = 'ledger begin child budget release'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(BeginChildBudgetReleaseRequest))(
         request,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
       const accountingJson = yield* encodePersistedJsonText(validated.accounting).pipe(
         Effect.mapError(internalFailure(operation)),
-      );
+      )
 
-      yield* hitFailpoint("ledger:child-release-pending:before", operation);
+      yield* hitFailpoint('ledger:child-release-pending:before', operation)
 
       const frozen = yield* inWriteTransaction(
         operation,
-        Effect.gen(function* () {
-          const existing = yield* readChildReservation(operation, validated.reservationId);
+        Effect.gen(function*() {
+          const existing = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isNone(existing)) {
             return yield* LedgerError.make({
               operation,
               message: `Unknown child reservation ${validated.reservationId}.`,
-            });
+            })
           }
-          if (existing.value.status !== "reserved") {
+          if (existing.value.status !== 'reserved') {
             const existingSnapshot = yield* childReservationSnapshotFromRow(
               operation,
               existing.value,
-            );
+            )
 
             // The accounting decision was already frozen exactly once; an identical replay is a
             // no-op and a divergent decision conflicts (spec §12 join step 6).
@@ -3444,16 +3486,16 @@ const makeServices = Effect.fnUntraced(function* () {
               existingSnapshot.accounting !== undefined &&
               equivalentPersistedJson(existingSnapshot.accounting, validated.accounting)
             ) {
-              return existingSnapshot;
+              return existingSnapshot
             }
 
             return yield* ChildReservationConflict.make({
               reservationId: validated.reservationId,
               status: existing.value.status,
-              message: "A different accounting decision is already frozen for this reservation.",
-            });
+              message: 'A different accounting decision is already frozen for this reservation.',
+            })
           }
-          const now = yield* currentInstant;
+          const now = yield* currentInstant
 
           yield* sql`
           UPDATE effect_agent_child_reservations
@@ -3465,61 +3507,62 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *`.pipe(
             rows.childReservations.write,
             Effect.mapError(internalFailure(operation)),
-          );
-          const updated = yield* readChildReservation(operation, validated.reservationId);
+          )
+          const updated = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isNone(updated)) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_child_reservations",
+              'effect_agent_child_reservations',
               validated.reservationId,
-              "An updated child reservation row is missing inside its own transaction.",
-            );
+              'An updated child reservation row is missing inside its own transaction.',
+            )
           }
 
-          return yield* childReservationSnapshotFromRow(operation, updated.value);
+          return yield* childReservationSnapshotFromRow(operation, updated.value)
         }),
-      );
+      )
 
-      yield* hitFailpoint("ledger:child-release-pending:after", operation);
+      yield* hitFailpoint('ledger:child-release-pending:after', operation)
 
-      return frozen;
-    });
+      return frozen
+    },
+  )
 
-  const releaseChildBudget: SubmissionLedger["Service"]["releaseChildBudget"] = Effect.fnUntraced(
-    function* (request: ReleaseChildBudgetRequest) {
-      const operation = "ledger release child budget";
+  const releaseChildBudget: SubmissionLedger['Service']['releaseChildBudget'] = Effect.fnUntraced(
+    function*(request: ReleaseChildBudgetRequest) {
+      const operation = 'ledger release child budget'
 
       const validated = yield* Schema.decodeEffect(Schema.toType(ReleaseChildBudgetRequest))(
         request,
-      ).pipe(Effect.mapError(internalFailure(operation)));
+      ).pipe(Effect.mapError(internalFailure(operation)))
 
-      yield* hitFailpoint("ledger:child-release:before", operation);
+      yield* hitFailpoint('ledger:child-release:before', operation)
 
       const released = yield* inWriteTransaction(
         operation,
-        Effect.gen(function* () {
-          const existing = yield* readChildReservation(operation, validated.reservationId);
+        Effect.gen(function*() {
+          const existing = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isNone(existing)) {
             return yield* LedgerError.make({
               operation,
               message: `Unknown child reservation ${validated.reservationId}.`,
-            });
+            })
           }
           // Applied exactly once: replaying a released reservation returns the stored row
           // unchanged (spec §12: "never available twice").
-          if (existing.value.status === "released") {
-            return yield* childReservationSnapshotFromRow(operation, existing.value);
+          if (existing.value.status === 'released') {
+            return yield* childReservationSnapshotFromRow(operation, existing.value)
           }
-          if (existing.value.status !== "releasePending") {
+          if (existing.value.status !== 'releasePending') {
             return yield* ChildReservationConflict.make({
               reservationId: validated.reservationId,
               status: existing.value.status,
-              message: "Cannot release a reservation whose accounting decision is not frozen.",
-            });
+              message: 'Cannot release a reservation whose accounting decision is not frozen.',
+            })
           }
-          const now = yield* currentInstant;
+          const now = yield* currentInstant
 
           yield* sql`
           UPDATE effect_agent_child_reservations
@@ -3528,40 +3571,40 @@ const makeServices = Effect.fnUntraced(function* () {
          RETURNING *`.pipe(
             rows.childReservations.write,
             Effect.mapError(internalFailure(operation)),
-          );
-          const updated = yield* readChildReservation(operation, validated.reservationId);
+          )
+          const updated = yield* readChildReservation(operation, validated.reservationId)
 
           if (Option.isNone(updated)) {
             return yield* corruptionFailure(
               operation,
-              "effect_agent_child_reservations",
+              'effect_agent_child_reservations',
               validated.reservationId,
-              "An updated child reservation row is missing inside its own transaction.",
-            );
+              'An updated child reservation row is missing inside its own transaction.',
+            )
           }
 
-          return yield* childReservationSnapshotFromRow(operation, updated.value);
+          return yield* childReservationSnapshotFromRow(operation, updated.value)
         }),
-      );
+      )
 
-      yield* hitFailpoint("ledger:child-release:after", operation);
+      yield* hitFailpoint('ledger:child-release:after', operation)
 
-      return released;
+      return released
     },
-  );
+  )
 
   interface ScanCursor {
-    readonly threadId: string;
-    readonly queueSequence: number;
+    readonly threadId: string
+    readonly queueSequence: number
   }
 
-  const scanPage = Effect.fnUntraced(function* (
+  const scanPage = Effect.fnUntraced(function*(
     cursor: ScanCursor | undefined,
   ): Effect.fn.Return<
     readonly [ReadonlyArray<SubmissionWorkItem>, Option.Option<ScanCursor | undefined>],
     LedgerError
   > {
-    const operation = "ledger scan nonterminal";
+    const operation = 'ledger scan nonterminal'
 
     const rows = yield* (
       cursor === undefined
@@ -3584,56 +3627,55 @@ const makeServices = Effect.fnUntraced(function* () {
           ORDER BY thread_id ASC, queue_sequence ASC
           LIMIT ${SCAN_PAGE_SIZE}
         `
-    ).pipe(Effect.mapError(sqlFailure(operation)));
+    ).pipe(Effect.mapError(sqlFailure(operation)))
 
     const decoded = yield* decodeRows(
       SubmissionWorkItems,
-      "effect_agent_submissions",
-      "nonterminal_scan",
+      'effect_agent_submissions',
+      'nonterminal_scan',
       rows,
-      "SubmissionWorkItem",
-    ).pipe(Effect.mapError(internalFailure(operation)));
+      'SubmissionWorkItem',
+    ).pipe(Effect.mapError(internalFailure(operation)))
 
-    const last = decoded[decoded.length - 1];
+    const last = decoded[decoded.length - 1]
 
-    const next: Option.Option<ScanCursor | undefined> =
-      last === undefined || decoded.length < SCAN_PAGE_SIZE
-        ? Option.none()
-        : Option.some({
-            threadId: last.threadId,
-            queueSequence: last.queueSequence,
-          });
+    const next: Option.Option<ScanCursor | undefined> = last === undefined || decoded.length < SCAN_PAGE_SIZE
+      ? Option.none()
+      : Option.some({
+        threadId: last.threadId,
+        queueSequence: last.queueSequence,
+      })
 
-    return [decoded, next] as const;
-  });
+    return [decoded, next] as const
+  })
 
   // Both discovery and head selection use this same complete, owner-invalidated bounded view.
   const activeNonterminal = cached(
     workRows.matching(
-      "nonterminal",
-      (row) => row.state !== "settled",
+      'nonterminal',
+      (row) => row.state !== 'settled',
       sql`SELECT submission_id, thread_id, queue_sequence, principal, idempotency_key,
           deployment_id, receipt_id, state
           FROM effect_agent_submissions WHERE state <> 'settled' LIMIT 129`,
       128,
     ),
-    "ledger scan nonterminal",
-  );
+    'ledger scan nonterminal',
+  )
 
   const boundedNonterminal = state.read(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       // Cache only a complete bounded active set. Large hosts keep the paged scan.
-      const active = yield* activeNonterminal;
+      const active = yield* activeNonterminal
 
-      if (active.length > 128) return undefined;
+      if (active.length > 128) return undefined
 
       const sorted = [...active].sort((left, right) =>
         left.thread_id < right.thread_id
           ? -1
           : left.thread_id > right.thread_id
-            ? 1
-            : left.queue_sequence - right.queue_sequence,
-      );
+          ? 1
+          : left.queue_sequence - right.queue_sequence
+      )
 
       const work = yield* decodeSubmissionWorkItems(
         sorted.map((row) => ({
@@ -3646,69 +3688,68 @@ const makeServices = Effect.fnUntraced(function* () {
           receiptId: row.receipt_id,
           state: row.state,
         })),
-      ).pipe(Effect.mapError(internalFailure("ledger scan nonterminal")));
+      ).pipe(Effect.mapError(internalFailure('ledger scan nonterminal')))
 
-      return work;
+      return work
     }),
-  );
+  )
 
   const pagedNonterminal = Stream.paginate<ScanCursor | undefined, SubmissionWorkItem, LedgerError>(
     undefined,
     scanPage,
-  );
+  )
 
   // Large scans keep their bounded page lifetime and streaming backpressure.
   const scanNonterminal = Stream.unwrap(
-    Effect.map(boundedNonterminal, (work) =>
-      work === undefined ? pagedNonterminal : Stream.fromIterable(work),
-    ),
-  );
+    Effect.map(boundedNonterminal, (work) => work === undefined ? pagedNonterminal : Stream.fromIterable(work)),
+  )
 
   const listNonterminal = Effect.filterOrElse(
     boundedNonterminal,
     (work) => work !== undefined,
     () => Stream.runCollect(pagedNonterminal),
-  );
+  )
 
-  const readAbortIntentForSubmission: SubmissionLedger["Service"]["readAbortIntent"] =
-    Effect.fnUntraced(function* (request) {
-      const operation = "ledger read abort intent";
+  const readAbortIntentForSubmission: SubmissionLedger['Service']['readAbortIntent'] = Effect.fnUntraced(
+    function*(request) {
+      const operation = 'ledger read abort intent'
 
       const validated = yield* decodeAbortIntentRequestType(request).pipe(
         Effect.mapError(internalFailure(operation)),
-      );
+      )
 
       return yield* state.read(
-        Effect.gen(function* () {
-          const submission = yield* requireSubmission(operation, validated.submissionId);
-          const intent = yield* readAbortIntent(operation, validated.submissionId);
+        Effect.gen(function*() {
+          const submission = yield* requireSubmission(operation, validated.submissionId)
+          const intent = yield* readAbortIntent(operation, validated.submissionId)
 
           return Option.isNone(intent)
             ? undefined
             : yield* abortIntentFromRow(
-                operation,
-                submission,
-                validated.submissionId,
-                intent.value,
-              );
+              operation,
+              submission,
+              validated.submissionId,
+              intent.value,
+            )
         }),
-      );
-    });
+      )
+    },
+  )
 
-  const loadRecoverySnapshot: SubmissionLedger["Service"]["loadRecoverySnapshot"] =
-    Effect.fnUntraced(function* (request: RecoverySnapshotRequest) {
-      const operation = "ledger load recovery snapshot";
+  const loadRecoverySnapshot: SubmissionLedger['Service']['loadRecoverySnapshot'] = Effect.fnUntraced(
+    function*(request: RecoverySnapshotRequest) {
+      const operation = 'ledger load recovery snapshot'
 
       const validated = yield* decodeRecoverySnapshotRequestType(request).pipe(
         Effect.mapError(internalFailure(operation)),
-      );
+      )
 
       return yield* state.read(
-        Effect.gen(function* () {
-          const submissionRow = yield* requireSubmission(operation, validated.submissionId);
-          const submission = yield* decodeSubmissionSnapshot(operation, submissionRow);
+        Effect.gen(function*() {
+          const submissionRow = yield* requireSubmission(operation, validated.submissionId)
+          const submission = yield* decodeSubmissionSnapshot(operation, submissionRow)
 
-          let inputApplied: InputAppliedMarker | undefined;
+          let inputApplied: InputAppliedMarker | undefined
 
           if (
             submissionRow.input_applied_record_id !== null &&
@@ -3717,11 +3758,11 @@ const makeServices = Effect.fnUntraced(function* () {
             inputApplied = yield* decodeInputAppliedMarker({
               recordId: submissionRow.input_applied_record_id,
               sequence: submissionRow.input_applied_sequence,
-            }).pipe(Effect.mapError(internalFailure(operation)));
+            }).pipe(Effect.mapError(internalFailure(operation)))
           }
 
-          let abortIntent: AbortIntent | undefined;
-          const abortRow = yield* readAbortIntent(operation, validated.submissionId);
+          let abortIntent: AbortIntent | undefined
+          const abortRow = yield* readAbortIntent(operation, validated.submissionId)
 
           if (Option.isSome(abortRow)) {
             abortIntent = yield* abortIntentFromRow(
@@ -3729,50 +3770,51 @@ const makeServices = Effect.fnUntraced(function* () {
               submissionRow,
               validated.submissionId,
               abortRow.value,
-            );
+            )
           }
 
           // Host-side view: every Submission whose host linkage points here, in queue order
           // (the terminalize loop settles them with the host outcome, DUR-002).
           const joinRows = (yield* cached(
-            rows.submissions.by("joined_host_submission_id", validated.submissionId),
+            rows.submissions.by('joined_host_submission_id', validated.submissionId),
             operation,
           ))
             .filter((row) => row.joined_host_submission_id === validated.submissionId)
-            .sort((a, b) => a.queue_sequence - b.queue_sequence);
+            .sort((a, b) => a.queue_sequence - b.queue_sequence)
 
-          const joins: Array<JoinSnapshot> = [];
+          const joins: Array<JoinSnapshot> = []
 
-          for (const row of joinRows)
+          for (const row of joinRows) {
             joins.push(
               yield* decodeJoinSnapshot({
                 submissionId: row.submission_id,
                 state: row.state,
                 hostSubmissionId: validated.submissionId,
               }).pipe(Effect.mapError(internalFailure(operation))),
-            );
+            )
+          }
 
-          let hostSubmissionId: RecoverySnapshot["hostSubmissionId"];
+          let hostSubmissionId: RecoverySnapshot['hostSubmissionId']
 
           if (submissionRow.joined_host_submission_id !== null) {
             hostSubmissionId = yield* decodeSubmissionId(
               submissionRow.joined_host_submission_id,
-            ).pipe(Effect.mapError(internalFailure(operation)));
+            ).pipe(Effect.mapError(internalFailure(operation)))
           }
 
-          let suspension: SuspensionSnapshot | undefined;
+          let suspension: SuspensionSnapshot | undefined
 
           if (submissionRow.suspended_reason_json !== null && submissionRow.suspended_at !== null) {
             const reason = yield* parseStoredJsonText(submissionRow.suspended_reason_json).pipe(
               Effect.mapError((error) =>
                 corruptionFailure(
                   operation,
-                  "effect_agent_submissions",
+                  'effect_agent_submissions',
                   validated.submissionId,
                   error.message,
-                ),
+                )
               ),
-            );
+            )
 
             suspension = yield* decodeSuspensionSnapshot({
               reason,
@@ -3781,27 +3823,29 @@ const makeServices = Effect.fnUntraced(function* () {
               Effect.mapError((error) =>
                 corruptionFailure(
                   operation,
-                  "effect_agent_submissions",
+                  'effect_agent_submissions',
                   validated.submissionId,
                   error.message,
-                ),
+                )
               ),
-            );
+            )
           }
 
-          const decisionRows = yield* readApprovalDecisions(operation, validated.submissionId);
+          const decisionRows = yield* readApprovalDecisions(operation, validated.submissionId)
 
-          const approvalDecisions: Array<ApprovalDecisionIntent> = [];
+          const approvalDecisions: Array<ApprovalDecisionIntent> = []
 
-          for (const row of decisionRows)
-            approvalDecisions.push(yield* approvalIntentFromRow(operation, row));
+          for (const row of decisionRows) {
+            approvalDecisions.push(yield* approvalIntentFromRow(operation, row))
+          }
 
-          const resolutionRows = yield* readUnknownResolutions(operation, validated.submissionId);
+          const resolutionRows = yield* readUnknownResolutions(operation, validated.submissionId)
 
-          const unknownResolutions: Array<UnknownResolutionIntent> = [];
+          const unknownResolutions: Array<UnknownResolutionIntent> = []
 
-          for (const row of resolutionRows)
-            unknownResolutions.push(yield* unknownResolutionIntentFromRow(operation, row));
+          for (const row of resolutionRows) {
+            unknownResolutions.push(yield* unknownResolutionIntentFromRow(operation, row))
+          }
 
           // Parent-side subagent view: this Submission's child budget reservations in parent
           // Tool Call order, plus each attached child's current lane state (a disposable
@@ -3810,24 +3854,25 @@ const makeServices = Effect.fnUntraced(function* () {
           // durable cross-store settlement marker; a child that is neither local nor marked
           // settled is enriched by the routed per-child lookup one layer out (plan §1.3).
           const childReservationRows = (yield* cached(
-            rows.childReservations.by("parent_submission_id", validated.submissionId),
+            rows.childReservations.by('parent_submission_id', validated.submissionId),
             operation,
           ))
             .filter((row) => row.parent_submission_id === validated.submissionId)
-            .sort((a, b) => a.parent_tool_call_id.localeCompare(b.parent_tool_call_id));
+            .sort((a, b) => a.parent_tool_call_id.localeCompare(b.parent_tool_call_id))
 
-          const childReservations: Array<ChildBudgetReservationSnapshot> = [];
-
-          for (const row of childReservationRows)
-            childReservations.push(yield* childReservationSnapshotFromRow(operation, row));
-
-          const markers = yield* readChildSettlementMarkers(operation, validated.submissionId);
-          const markersByChild = new Map(markers.map((row) => [row.child_submission_id, row]));
-          const childAttachments: Array<ChildAttachmentSnapshot> = [];
+          const childReservations: Array<ChildBudgetReservationSnapshot> = []
 
           for (const row of childReservationRows) {
-            if (row.child_submission_id === null) continue;
-            const child = yield* readSubmission(operation, row.child_submission_id);
+            childReservations.push(yield* childReservationSnapshotFromRow(operation, row))
+          }
+
+          const markers = yield* readChildSettlementMarkers(operation, validated.submissionId)
+          const markersByChild = new Map(markers.map((row) => [row.child_submission_id, row]))
+          const childAttachments: Array<ChildAttachmentSnapshot> = []
+
+          for (const row of childReservationRows) {
+            if (row.child_submission_id === null) continue
+            const child = yield* readSubmission(operation, row.child_submission_id)
 
             if (Option.isSome(child)) {
               childAttachments.push(
@@ -3839,23 +3884,23 @@ const makeServices = Effect.fnUntraced(function* () {
                     ? {}
                     : { childOutcome: child.value.settled_outcome }),
                 }).pipe(Effect.mapError(internalFailure(operation))),
-              );
-              continue;
+              )
+              continue
             }
-            const marker = markersByChild.get(row.child_submission_id);
+            const marker = markersByChild.get(row.child_submission_id)
 
-            if (marker === undefined) continue;
+            if (marker === undefined) continue
             childAttachments.push(
               yield* decodeChildAttachmentSnapshot({
                 toolCallId: row.parent_tool_call_id,
                 childSubmissionId: row.child_submission_id,
-                childState: "settled",
+                childState: 'settled',
                 ...(marker.child_outcome === null ? {} : { childOutcome: marker.child_outcome }),
               }).pipe(Effect.mapError(internalFailure(operation))),
-            );
+            )
           }
 
-          let parentLinkage: ParentLinkage | undefined;
+          let parentLinkage: ParentLinkage | undefined
 
           if (
             submissionRow.parent_submission_id !== null &&
@@ -3864,7 +3909,7 @@ const makeServices = Effect.fnUntraced(function* () {
             parentLinkage = yield* decodeParentLinkage({
               parentSubmissionId: submissionRow.parent_submission_id,
               parentToolCallId: submissionRow.parent_tool_call_id,
-            }).pipe(Effect.mapError(internalFailure(operation)));
+            }).pipe(Effect.mapError(internalFailure(operation)))
           }
 
           return RecoverySnapshot.make({
@@ -3880,10 +3925,11 @@ const makeServices = Effect.fnUntraced(function* () {
             hasOwner: owner.hasOwner(submissionRow.thread_id, submissionRow.submission_id),
             ...(inputApplied === undefined ? {} : { inputApplied }),
             ...(abortIntent === undefined ? {} : { abortIntent }),
-          });
+          })
         }),
-      );
-    });
+      )
+    },
+  )
 
   return Context.make(
     SubmissionLedger,
@@ -3918,8 +3964,8 @@ const makeServices = Effect.fnUntraced(function* () {
       loadRecoverySnapshot,
       readAbortIntent: readAbortIntentForSubmission,
     }),
-  ).pipe(Context.add(StorageOwner, owner), Context.add(SettlementPublisher, { publish }));
-});
+  ).pipe(Context.add(StorageOwner, owner), Context.add(SettlementPublisher, { publish }))
+})
 
 /**
  * Durable Object SubmissionLedger implementation sharing the journal's private SQLite
@@ -3934,7 +3980,7 @@ export const submissionLedgerLayer: Layer.Layer<
   | SqlClientService.SqlClient
   | CryptoDigest.Digest
   | SecureRandom.SecureRandom
-> = Layer.effectContext(makeServices());
+> = Layer.effectContext(makeServices())
 
 /**
  * A composition-root convenience Layer for the durable Submission Ledger. Point it at the
@@ -3957,6 +4003,5 @@ export const ledgerLayer = (
             BrowserCrypto.layer,
           ),
         ),
-      ),
-    ),
-  ).pipe(Layer.provide(storageConfigLayer(options)));
+      )),
+  ).pipe(Layer.provide(storageConfigLayer(options)))

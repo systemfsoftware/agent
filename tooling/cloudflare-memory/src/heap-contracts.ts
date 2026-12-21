@@ -1,6 +1,6 @@
-import { Schema } from "effect";
+import { Schema } from 'effect'
 
-export class HeapProbeError extends Schema.TaggedError<HeapProbeError>()("HeapProbeError", {
+export class HeapProbeError extends Schema.TaggedError<HeapProbeError>()('HeapProbeError', {
   operation: Schema.String,
   cause: Schema.optionalKey(Schema.Defect()),
 }) {}
@@ -10,13 +10,13 @@ export const HeapUsage = Schema.Struct({
   totalSize: Schema.Finite,
   embedderHeapUsedSize: Schema.optionalKey(Schema.Finite),
   backingStorageSize: Schema.optionalKey(Schema.Finite),
-});
+})
 
 export const ObjectStatus = Schema.Struct({
   active: Schema.Boolean,
   modelCalls: Schema.Natural,
   toolCalls: Schema.Natural,
-});
+})
 
 export const NodeMemory = Schema.Struct({
   rss: Schema.Finite,
@@ -24,7 +24,7 @@ export const NodeMemory = Schema.Struct({
   heapUsed: Schema.Finite,
   external: Schema.Finite,
   arrayBuffers: Schema.Finite,
-});
+})
 
 export const NodeSample = Schema.Struct({
   node: Schema.String,
@@ -37,7 +37,7 @@ export const NodeSample = Schema.Struct({
   evaluatedHeapDelta: Schema.Finite,
   retainedHeapDelta: Schema.Finite,
   exports: Schema.Array(Schema.String),
-});
+})
 
 export const WorkerdSample = Schema.Struct({
   startup: HeapUsage,
@@ -45,4 +45,4 @@ export const WorkerdSample = Schema.Struct({
   active: HeapUsage,
   settled: HeapUsage,
   objects: Schema.Array(ObjectStatus),
-});
+})

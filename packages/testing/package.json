@@ -1,11 +1,11 @@
 {
-  "name": "@yielded/agent-testing",
-  "version": "0.1.0-beta.193",
+  "name": "@systemfsoftware/agent-testing",
+  "version": "0.2.13",
   "description": "Scripted models, deterministic fixtures, and adapter conformance kits for testing Effect Agent applications.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yielded-dev/agent.git",
+    "url": "git+https://github.com/systemfsoftware/agent.git",
     "directory": "packages/testing"
   },
   "files": [
@@ -24,29 +24,65 @@
     "./travel-planner": "./src/TravelPlanner.ts"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./durable-coordinator-conformance": {
+        "types": "./dist/DurableCoordinatorConformance.d.mts",
+        "default": "./dist/DurableCoordinatorConformance.mjs"
+      },
+      "./code-executor-conformance": {
+        "types": "./dist/CodeExecutorConformance.d.mts",
+        "default": "./dist/CodeExecutorConformance.mjs"
+      },
+      "./code-executor-substitute": {
+        "types": "./dist/CodeExecutorSubstitute.d.mts",
+        "default": "./dist/CodeExecutorSubstitute.mjs"
+      },
+      "./docs-researcher": {
+        "types": "./dist/DocsResearcher.d.mts",
+        "default": "./dist/DocsResearcher.mjs"
+      },
+      "./scripted-model": {
+        "types": "./dist/ScriptedModel.d.mts",
+        "default": "./dist/ScriptedModel.mjs"
+      },
+      "./travel-planner": {
+        "types": "./dist/TravelPlanner.d.mts",
+        "default": "./dist/TravelPlanner.mjs"
+      }
+    },
+    "provenance": true
   },
   "scripts": {
-    "build": "vp pack",
-    "check": "effect-tsgo tsrs --noEmit -p tsconfig.json"
+    "build": "tsdown",
+    "typecheck": "tsc -b",
+    "test": "vitest run --passWithNoTests",
+    "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
   },
   "dependencies": {
-    "@yielded/agent": "workspace:*"
+    "@systemfsoftware/agent": "workspace:*"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@effect/ai-openai": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@yielded/agent-ai-decision": "workspace:*",
-    "@yielded/agent-platform-node": "workspace:*",
-    "@yielded/agent-storage-memory": "workspace:*",
-    "@yielded/agent-storage-postgres": "workspace:*",
-    "@yielded/agent-storage-sqlite": "workspace:*",
+    "@systemfsoftware/agent-ai-decision": "workspace:*",
+    "@systemfsoftware/agent-platform-node": "workspace:*",
+    "@systemfsoftware/agent-storage-memory": "workspace:*",
+    "@systemfsoftware/agent-storage-postgres": "workspace:*",
+    "@systemfsoftware/agent-storage-sqlite": "workspace:*",
+    "@systemfsoftware/effect-microsandbox": "catalog:",
+    "@systemfsoftware/effect-readiness": "catalog:",
     "effect": "catalog:",
+    "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plus": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

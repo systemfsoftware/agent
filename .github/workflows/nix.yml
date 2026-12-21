@@ -1,0 +1,20 @@
+name: Nix
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  nix:
+    name: nix
+    uses: systemfsoftware/systemfsoftware/.github/workflows/reusable-nix.yml@0ab2e4d450b922dfa9ed132c83870383ca33efa5
+    with:
+      systems: '[{"system": "x86_64-linux", "runner": "ubuntu-latest"}]'

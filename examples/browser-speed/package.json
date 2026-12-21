@@ -1,9 +1,10 @@
 {
-  "name": "@yielded/agent-example-browser-speed",
+  "name": "@systemfsoftware/agent-example-browser-speed",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp dev"
+    "dev": "vite dev"
   },
   "dependencies": {
     "@effect/ai-openai": "catalog:",
@@ -12,12 +13,12 @@
     "@effect/platform-browser": "catalog:",
     "@fontsource-variable/ibm-plex-sans": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",
-    "@yielded/agent": "workspace:*",
-    "@yielded/agent-example-auth": "workspace:*",
-    "@yielded/agent-platform-cloudflare": "workspace:*",
-    "@yielded/agent-storage-cloudflare": "workspace:*",
+    "@systemfsoftware/agent": "workspace:*",
+    "@systemfsoftware/agent-example-auth": "workspace:*",
+    "@systemfsoftware/agent-platform-cloudflare": "workspace:*",
+    "@systemfsoftware/agent-storage-cloudflare": "workspace:*",
     "effect": "catalog:",
-    "effect-cf": "catalog:",
+    "@systemfsoftware/effect-cf": "catalog:",
     "lucide-react": "catalog:",
     "puppeteer-core": "catalog:",
     "react": "catalog:",
@@ -35,7 +36,6 @@
     "miniflare": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
   }

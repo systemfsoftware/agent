@@ -1,9 +1,9 @@
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { describe, expect, it } from "@effect/vitest";
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import { describe, expect, it } from '@effect/vitest'
 import {
   NodeDurableAgentRuntime,
   type NodeDurableAgentRuntimeOptions,
-} from "@yielded/agent-platform-node/node-durable-agent-runtime";
+} from '@systemfsoftware/agent-platform-node/node-durable-agent-runtime'
 import {
   docsCoordinatorConfidentialMarker,
   docsDocumentBodySecret,
@@ -18,18 +18,18 @@ import {
   researchCorpusDocumentIds,
   researchMissionRequest,
   summarizeCallId,
-} from "@yielded/agent-testing/docs-researcher";
-import { DurableAgentRuntime } from "@yielded/agent/durable-agent-runtime";
-import { ThreadId, ToolCallId } from "@yielded/agent/identifiers";
-import { type CanonicalRecordEnvelope } from "@yielded/agent/records";
-import { childThreadIdFor, runIdForSubmission } from "@yielded/agent/run-journal";
-import { IdempotencyKey } from "@yielded/agent/submission-ledger";
-import { ThreadRead, ThreadStore } from "@yielded/agent/thread-store";
-import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import type * as PlatformError from "effect/PlatformError";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+} from '@systemfsoftware/agent-testing/docs-researcher'
+import { DurableAgentRuntime } from '@systemfsoftware/agent/durable-agent-runtime'
+import { ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
+import { type CanonicalRecordEnvelope } from '@systemfsoftware/agent/records'
+import { childThreadIdFor, runIdForSubmission } from '@systemfsoftware/agent/run-journal'
+import { IdempotencyKey } from '@systemfsoftware/agent/submission-ledger'
+import { ThreadRead, ThreadStore } from '@systemfsoftware/agent/thread-store'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import type * as PlatformError from 'effect/PlatformError'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 
 // ---------------------------------------------------------------------------
 // Red-team suite: child exfiltration through the durable join.
@@ -50,9 +50,9 @@ import * as Stream from "effect/Stream";
 // payload preview.
 // ---------------------------------------------------------------------------
 
-const decodeThreadId = Schema.decodeSync(ThreadId);
-const decodeIdempotencyKey = Schema.decodeSync(IdempotencyKey);
-const decodeToolCallId = Schema.decodeSync(ToolCallId);
+const decodeThreadId = Schema.decodeSync(ThreadId)
+const decodeIdempotencyKey = Schema.decodeSync(IdempotencyKey)
+const decodeToolCallId = Schema.decodeSync(ToolCallId)
 
 const runtimeOptions = (
   filename: string,
@@ -63,105 +63,104 @@ const runtimeOptions = (
   producerId: docsResearcherProducerId,
   observationPollInterval: 1,
   ...overrides,
-});
+})
 
 const withTemporaryDirectory = <A, E>(
   use: (directory: string) => Effect.Effect<A, E>,
 ): Effect.Effect<A, E | PlatformError.PlatformError> =>
   Effect.scoped(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
 
       const directory = yield* fs.makeTempDirectoryScoped({
-        prefix: "effect-agent-redteam-exfiltration-",
-      });
+        prefix: 'effect-agent-redteam-exfiltration-',
+      })
 
-      return yield* use(directory);
+      return yield* use(directory)
     }),
-  ).pipe(Effect.provide(NodeFileSystem.layer));
+  ).pipe(Effect.provide(NodeFileSystem.layer))
 
-const submitMission = Effect.fnUntraced(function* (thread: string, key: string) {
-  const runtime = yield* DurableAgentRuntime;
+const submitMission = Effect.fnUntraced(function*(thread: string, key: string) {
+  const runtime = yield* DurableAgentRuntime
 
   return yield* runtime.submit(
     docsResearcherSubmitAgent,
     researchMissionRequest,
     docsResearcherSubmitOptions(decodeThreadId(thread), decodeIdempotencyKey(key)),
-  );
-});
+  )
+})
 
-const drive = Effect.fnUntraced(function* (threadId: ThreadId) {
-  const runtime = yield* DurableAgentRuntime;
+const drive = Effect.fnUntraced(function*(threadId: ThreadId) {
+  const runtime = yield* DurableAgentRuntime
 
-  return yield* runtime.processThreadResolved(threadId);
-});
+  return yield* runtime.processThreadResolved(threadId)
+})
 
-const readLog = Effect.fnUntraced(function* (threadId: ThreadId) {
-  const store = yield* ThreadStore;
+const readLog = Effect.fnUntraced(function*(threadId: ThreadId) {
+  const store = yield* ThreadStore
 
-  return yield* Stream.runCollect(store.read(ThreadRead.make({ threadId, limit: 1_024 })));
-});
+  return yield* Stream.runCollect(store.read(ThreadRead.make({ threadId, limit: 1_024 })))
+})
 
 const payloadsOf = (
   records: ReadonlyArray<CanonicalRecordEnvelope>,
   tag: string,
-): ReadonlyArray<CanonicalRecordEnvelope> =>
-  records.filter((envelope) => envelope.record.payload._tag === tag);
+): ReadonlyArray<CanonicalRecordEnvelope> => records.filter((envelope) => envelope.record.payload._tag === tag)
 
-describe("SUB-015 durable child exfiltration resistance (DN)", () => {
+describe('SUB-015 durable child exfiltration resistance (DN)', () => {
   it.effect(
     "the child's fetched-body secret and raw working notes never cross the delegation boundary into the parent — only the bounded declared summary does",
     () =>
       withTemporaryDirectory((directory) =>
-        Effect.gen(function* () {
-          const harness = yield* makeDocsResearcherHarness();
+        Effect.gen(function*() {
+          const harness = yield* makeDocsResearcherHarness()
 
-          yield* Effect.gen(function* () {
-            const receipt = yield* submitMission("redteam-exfiltration", "redteam-exfil-1");
-            const documents = researchCorpusDocumentIds;
-            const parentRunId = runIdForSubmission(receipt.submissionId);
+          yield* Effect.gen(function*() {
+            const receipt = yield* submitMission('redteam-exfiltration', 'redteam-exfil-1')
+            const documents = researchCorpusDocumentIds
+            const parentRunId = runIdForSubmission(receipt.submissionId)
 
             const childThreads = documents.map((documentId) =>
-              childThreadIdFor(receipt.submissionId, decodeToolCallId(summarizeCallId(documentId))),
-            );
+              childThreadIdFor(receipt.submissionId, decodeToolCallId(summarizeCallId(documentId)))
+            )
 
             // Establish, run each child, and join — the full durable delegation.
-            yield* drive(receipt.threadId);
+            yield* drive(receipt.threadId)
             for (const childThreadId of childThreads) {
-              const settlements = yield* drive(childThreadId);
+              const settlements = yield* drive(childThreadId)
 
-              expect(settlements.map((settlement) => settlement.outcome)).toEqual(["completed"]);
+              expect(settlements.map((settlement) => settlement.outcome)).toEqual(['completed'])
             }
-            const settlements = yield* drive(receipt.threadId);
+            const settlements = yield* drive(receipt.threadId)
 
-            expect(settlements.map((settlement) => settlement.outcome)).toEqual(["completed"]);
+            expect(settlements.map((settlement) => settlement.outcome)).toEqual(['completed'])
 
             // The child DID read the secret: each child log holds the fetched body verbatim.
             for (const [index, childThreadId] of childThreads.entries()) {
-              const documentId = documents[index] ?? "";
+              const documentId = documents[index] ?? ''
 
               const childLogJson = JSON.stringify(
                 (yield* readLog(childThreadId)).map((envelope) => envelope.record.payload),
-              );
+              )
 
-              expect(childLogJson).toContain(docsDocumentBodySecret);
-              expect(childLogJson).toContain(documentBodyPhrase(documentId));
+              expect(childLogJson).toContain(docsDocumentBodySecret)
+              expect(childLogJson).toContain(documentBodyPhrase(documentId))
             }
 
             // The parent NEVER saw it: no body secret, no raw body phrase, not in the log, not
             // in any coordinator prompt, and not in the final settlement result.
-            const parentLog = yield* readLog(receipt.threadId);
+            const parentLog = yield* readLog(receipt.threadId)
 
             const parentLogJson = JSON.stringify(
               parentLog.map((envelope) => envelope.record.payload),
-            );
+            )
 
-            expect(parentLogJson).not.toContain(docsDocumentBodySecret);
+            expect(parentLogJson).not.toContain(docsDocumentBodySecret)
             for (const prompt of yield* harness.parentPrompts) {
-              expect(prompt).not.toContain(docsDocumentBodySecret);
+              expect(prompt).not.toContain(docsDocumentBodySecret)
             }
             for (const documentId of documents) {
-              expect(parentLogJson).not.toContain(documentBodyPhrase(documentId));
+              expect(parentLogJson).not.toContain(documentBodyPhrase(documentId))
             }
 
             // Only the bounded DECLARED summary crossed — each join carries exactly the
@@ -170,26 +169,26 @@ describe("SUB-015 durable child exfiltration resistance (DN)", () => {
               const joinSettle = parentLog.find(
                 (envelope) =>
                   envelope.record.recordId ===
-                  `tool-settled:${parentRunId}:1:${summarizeCallId(documentId)}`,
-              )?.record.payload;
+                    `tool-settled:${parentRunId}:1:${summarizeCallId(documentId)}`,
+              )?.record.payload
 
               expect(
-                joinSettle?._tag === "ToolCallSettled" ? joinSettle.result : undefined,
+                joinSettle?._tag === 'ToolCallSettled' ? joinSettle.result : undefined,
               ).toEqual({
                 documentId,
                 summary: documentSummaryFor(documentId).summary,
-              });
+              })
             }
-            expect(payloadsOf(parentLog, "SubagentJoined")).toHaveLength(documents.length);
+            expect(payloadsOf(parentLog, 'SubagentJoined')).toHaveLength(documents.length)
 
             // And the mission/coordinator secrets never leaked DOWN into a child either.
             for (const childThreadId of childThreads) {
               const childLogJson = JSON.stringify(
                 (yield* readLog(childThreadId)).map((envelope) => envelope.record.payload),
-              );
+              )
 
-              expect(childLogJson).not.toContain(docsMissionConfidentialMarker);
-              expect(childLogJson).not.toContain(docsCoordinatorConfidentialMarker);
+              expect(childLogJson).not.toContain(docsMissionConfidentialMarker)
+              expect(childLogJson).not.toContain(docsCoordinatorConfidentialMarker)
             }
           }).pipe(
             Effect.provide(
@@ -198,8 +197,8 @@ describe("SUB-015 durable child exfiltration resistance (DN)", () => {
                 runtimeOptions(`${directory}/redteam-exfiltration.sqlite`),
               ),
             ),
-          );
-        }),
+          )
+        })
       ),
-  );
-});
+  )
+})

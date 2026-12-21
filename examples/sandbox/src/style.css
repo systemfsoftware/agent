@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @source "../node_modules/streamdown/dist/*.js";
-@source "../node_modules/@yielded/ui/src";
+@source "../node_modules/@systemfsoftware/ui/src";
 
 @theme inline {
   --color-background: var(--bg);

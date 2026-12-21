@@ -5,8 +5,8 @@
  */
 export const pageFunction = <A extends ReadonlyArray<unknown>, R>(
   fn: (...args: A) => R,
-): ((...args: A) => R) =>
+): (...args: A) => R =>
   Object.assign((...args: A) => fn(...args), {
     toString: () =>
       `(...args) => { const __name = (target) => target; return (${Function.prototype.toString.call(fn)})(...args); }`,
-  });
+  })

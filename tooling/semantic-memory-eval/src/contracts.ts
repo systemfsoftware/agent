@@ -1,18 +1,18 @@
-import * as MemoryNamespace from "@yielded/agent/memory-namespace";
-import { MemoryScope } from "@yielded/agent/memory-store";
-import { Schema } from "effect";
+import * as MemoryNamespace from '@systemfsoftware/agent/memory-namespace'
+import { MemoryScope } from '@systemfsoftware/agent/memory-store'
+import { Schema } from 'effect'
 
-export const MODEL_ID = "onnx-community/all-MiniLM-L6-v2-ONNX";
-export const MODEL_REVISION = "aff7a1dc4e8a1ea593e6ea21e95c22ef0a25966f";
-export const CORPUS_SHA256 = "47bf97a564f088bc32b0abd823f2ebbd8146f2f9b65766db9bb3779ac77a7e8e";
+export const MODEL_ID = 'onnx-community/all-MiniLM-L6-v2-ONNX'
+export const MODEL_REVISION = 'aff7a1dc4e8a1ea593e6ea21e95c22ef0a25966f'
+export const CORPUS_SHA256 = '47bf97a564f088bc32b0abd823f2ebbd8146f2f9b65766db9bb3779ac77a7e8e'
 
 export const MEMORY_NAMESPACE = MemoryNamespace.define({
-  name: "example/semantic-memory-evaluation",
+  name: 'example/semantic-memory-evaluation',
   version: 1,
   identity: Schema.Null,
-}).make(null);
+}).make(null)
 
-export const MEMORY_SCOPE = MemoryScope.make("evaluation-reader");
+export const MEMORY_SCOPE = MemoryScope.make('evaluation-reader')
 
 export const CorpusDocument = Schema.Struct({
   id: Schema.NonEmptyString,
@@ -22,11 +22,11 @@ export const CorpusDocument = Schema.Struct({
   interpretation: Schema.NonEmptyString,
   activityDaysAgo: Schema.Natural,
   originId: Schema.NonEmptyString,
-  state: Schema.Literals(["active", "withdrawn"]),
+  state: Schema.Literals(['active', 'withdrawn']),
   previousText: Schema.optionalKey(Schema.NonEmptyString),
-});
+})
 
-export type CorpusDocument = typeof CorpusDocument.Type;
+export type CorpusDocument = typeof CorpusDocument.Type
 
 export const CorpusQuery = Schema.Struct({
   id: Schema.NonEmptyString,
@@ -34,18 +34,18 @@ export const CorpusQuery = Schema.Struct({
   category: Schema.NonEmptyString,
   usefulIds: Schema.Array(Schema.NonEmptyString),
   forbiddenIds: Schema.Array(Schema.NonEmptyString),
-});
+})
 
-export type CorpusQuery = typeof CorpusQuery.Type;
+export type CorpusQuery = typeof CorpusQuery.Type
 
 export const EvaluationCorpus = Schema.Struct({
   version: Schema.Literal(1),
-  kind: Schema.Literal("synthetic-labeled-semantic-memory-regression"),
+  kind: Schema.Literal('synthetic-labeled-semantic-memory-regression'),
   documents: Schema.Array(CorpusDocument),
   queries: Schema.Array(CorpusQuery),
-});
+})
 
-export type EvaluationCorpus = typeof EvaluationCorpus.Type;
+export type EvaluationCorpus = typeof EvaluationCorpus.Type
 
 export const LatencySummary = Schema.Struct({
   n: Schema.Natural,
@@ -55,15 +55,15 @@ export const LatencySummary = Schema.Struct({
   maxMillis: Schema.NullOr(Schema.Finite),
   targetMillis: Schema.NullOr(Schema.Finite),
   withinTarget: Schema.NullOr(Schema.Boolean),
-});
+})
 
-export type LatencySummary = typeof LatencySummary.Type;
+export type LatencySummary = typeof LatencySummary.Type
 
 export const QueryMeasurement = Schema.Struct({
   queryId: Schema.NonEmptyString,
   category: Schema.NonEmptyString,
-  cohort: Schema.Literals(["direct-locator-queries", "natural-language-queries"]),
-  method: Schema.Literals(["direct-locator", "lexical-overlap", "semantic"]),
+  cohort: Schema.Literals(['direct-locator-queries', 'natural-language-queries']),
+  method: Schema.Literals(['direct-locator', 'lexical-overlap', 'semantic']),
   selectedIds: Schema.Array(Schema.NonEmptyString),
   usefulMisses: Schema.Array(Schema.NonEmptyString),
   forbiddenActiveContextMatches: Schema.Array(Schema.NonEmptyString),
@@ -79,13 +79,13 @@ export const QueryMeasurement = Schema.Struct({
   queryBytes: Schema.Natural,
   nativeInputTokens: Schema.NullOr(Schema.Natural),
   elapsedMillis: Schema.Finite,
-});
+})
 
-export type QueryMeasurement = typeof QueryMeasurement.Type;
+export type QueryMeasurement = typeof QueryMeasurement.Type
 
 export const MethodSummary = Schema.Struct({
-  method: Schema.Literals(["direct-locator", "lexical-overlap", "semantic"]),
-  cohort: Schema.Literals(["direct-locator-queries", "natural-language-queries"]),
+  method: Schema.Literals(['direct-locator', 'lexical-overlap', 'semantic']),
+  cohort: Schema.Literals(['direct-locator-queries', 'natural-language-queries']),
   queryCount: Schema.Natural,
   usefulOriginHits: Schema.Natural,
   usefulOrigins: Schema.Natural,
@@ -99,7 +99,7 @@ export const MethodSummary = Schema.Struct({
   negativeQueries: Schema.Natural,
   negativeFalsePositives: Schema.Natural,
   latency: LatencySummary,
-});
+})
 
 export const ProviderCohort = Schema.Struct({
   name: Schema.NonEmptyString,
@@ -107,13 +107,13 @@ export const ProviderCohort = Schema.Struct({
   observed: Schema.NonEmptyString,
   elapsedMillis: Schema.Finite,
   nativeCallStarted: Schema.Boolean,
-});
+})
 
 export const CommitLagSample = Schema.Struct({
   sourceId: Schema.NonEmptyString,
-  outcome: Schema.Literals(["recalled", "miss"]),
+  outcome: Schema.Literals(['recalled', 'miss']),
   elapsedMillis: Schema.Finite,
-});
+})
 
 export const EvaluationReport = Schema.Struct({
   version: Schema.Literal(1),
@@ -127,23 +127,23 @@ export const EvaluationReport = Schema.Struct({
     offline: Schema.Boolean,
   }),
   provider: Schema.Struct({
-    library: Schema.Literal("@huggingface/transformers@4.2.0"),
-    runtime: Schema.Literal("onnxruntime-node@1.24.3"),
+    library: Schema.Literal('@huggingface/transformers@4.2.0'),
+    runtime: Schema.Literal('onnxruntime-node@1.24.3'),
     model: Schema.Literal(MODEL_ID),
     revision: Schema.Literal(MODEL_REVISION),
-    dtype: Schema.Literal("fp32"),
-    pooling: Schema.Literal("mean"),
-    normalization: Schema.Literal("l2"),
+    dtype: Schema.Literal('fp32'),
+    pooling: Schema.Literal('mean'),
+    normalization: Schema.Literal('l2'),
     dimensions: Schema.Literal(384),
-    executionProvider: Schema.Literal("cpu"),
+    executionProvider: Schema.Literal('cpu'),
     intraOpThreads: Schema.Literal(1),
     interOpThreads: Schema.Literal(1),
-    executionMode: Schema.Literal("sequential"),
+    executionMode: Schema.Literal('sequential'),
     cashChargeUsd: Schema.Literal(0),
     cpuEconomicCost: Schema.Null,
     nativeInputTokens: Schema.Null,
     nativeCancellation: Schema.Literal(
-      "unsupported; cooperative deadlines can overshoot an active inference",
+      'unsupported; cooperative deadlines can overshoot an active inference',
     ),
   }),
   fixedConfiguration: Schema.Struct({
@@ -152,7 +152,7 @@ export const EvaluationReport = Schema.Struct({
     maxItems: Schema.Literal(3),
     maxBytes: Schema.Literal(4096),
     maxTokens: Schema.Literal(4096),
-    tokenEstimate: Schema.Literal("one token per UTF-8 byte"),
+    tokenEstimate: Schema.Literal('one token per UTF-8 byte'),
   }),
   ingestion: Schema.Struct({
     canonicalRecords: Schema.Natural,
@@ -197,11 +197,11 @@ export const EvaluationReport = Schema.Struct({
   cachedModelColdLatency: LatencySummary,
   providerCohorts: Schema.Array(ProviderCohort),
   limitations: Schema.Array(Schema.NonEmptyString),
-});
+})
 
-export type EvaluationReport = typeof EvaluationReport.Type;
+export type EvaluationReport = typeof EvaluationReport.Type
 
-export class EvaluationError extends Schema.TaggedError<EvaluationError>()("EvaluationError", {
+export class EvaluationError extends Schema.TaggedError<EvaluationError>()('EvaluationError', {
   operation: Schema.NonEmptyString,
   message: Schema.NonEmptyString,
 }) {}

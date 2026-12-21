@@ -1,19 +1,19 @@
-import { OpenAiTool } from "@effect/ai-openai";
-import { Agent, WebSearch } from "@yielded/agent";
-import * as ContextTools from "@yielded/agent/context-tools";
-import { ModelCallContext } from "@yielded/agent/context-window";
-import { text } from "@yielded/agent/output";
-import { DefinitionDigestInput } from "@yielded/agent/records";
-import * as ToolResults from "@yielded/agent/tool-results";
-import { Schema } from "effect";
-import { Toolkit } from "effect/ai";
+import { OpenAiTool } from '@effect/ai-openai'
+import { Agent, WebSearch } from '@systemfsoftware/agent'
+import * as ContextTools from '@systemfsoftware/agent/context-tools'
+import { ModelCallContext } from '@systemfsoftware/agent/context-window'
+import { text } from '@systemfsoftware/agent/output'
+import { DefinitionDigestInput } from '@systemfsoftware/agent/records'
+import * as ToolResults from '@systemfsoftware/agent/tool-results'
+import { Schema } from 'effect'
+import { Toolkit } from 'effect/ai'
 
-import { CodingInput, type ModelSettings } from "./contract.ts";
-import { STATIC_PREVIEW_PORT } from "./preview-server.ts";
-import { codingTools } from "./tools.ts";
-import { webTools } from "./web.ts";
+import { CodingInput, type ModelSettings } from './contract'
+import { STATIC_PREVIEW_PORT } from './preview-server'
+import { codingTools } from './tools'
+import { webTools } from './web'
 
-export const codingAgent = Agent.make("sandbox-coder", {
+export const codingAgent = Agent.make('sandbox-coder', {
   input: CodingInput,
   inputPrompt: ({ message }) => message,
   output: text(Schema.String),
@@ -37,16 +37,16 @@ For questions that need no workspace, answer directly. For coding requests, fini
   policy: {
     maxTurns: 1_000,
     maxToolCalls: 1_000,
-    maxDuration: "1 hour",
+    maxDuration: '1 hour',
     toolConcurrency: 1,
   },
-});
+})
 
 // Inputs accepted before model controls retain their original provider settings.
 export const modelOptions = (settings?: ModelSettings) =>
   ({
-    model: settings?.model ?? "gpt-6.1-sol",
-    reasoning: { effort: settings?.reasoningEffort ?? "low", summary: "auto" },
+    model: settings?.model ?? 'gpt-6.1-sol',
+    reasoning: { effort: settings?.reasoningEffort ?? 'low', summary: 'auto' },
     ...(settings === undefined ? {} : { service_tier: settings.serviceTier }),
     // Keep the API's existing storage default, but replay complete local history.
     // Otherwise the provider encoder omits native search results between calls.
@@ -54,28 +54,28 @@ export const modelOptions = (settings?: ModelSettings) =>
     useItemReferences: false,
     max_output_tokens: 16_384,
     parallel_tool_calls: false,
-  }) as const;
+  }) as const
 
 export const modelContext = (settings?: ModelSettings) => {
-  const options = modelOptions(settings);
+  const options = modelOptions(settings)
   // Codex model catalog capacities, including its 5% input margin.
-  const capacity = options.model === "gpt-6.1-sol" ? 500_000 : 272_000;
+  const capacity = options.model === 'gpt-6.1-sol' ? 500_000 : 272_000
 
   return ModelCallContext.make({
     contextCapacity: capacity,
     maxInputTokens: Math.floor(capacity * 0.95),
     outputReserveTokens: options.max_output_tokens,
     uncountedOverheadTokens: 0,
-  });
-};
+  })
+}
 
 export const definitions = (settings?: ModelSettings) => {
-  const options = modelOptions(settings);
+  const options = modelOptions(settings)
 
   return DefinitionDigestInput.make({
     agent: { id: codingAgent.id, revision: 9 },
     model: {
-      provider: "openai",
+      provider: 'openai',
       name: options.model,
       reasoning: options.reasoning.effort,
       ...(settings === undefined ? {} : { serviceTier: settings.serviceTier }),
@@ -85,5 +85,5 @@ export const definitions = (settings?: ModelSettings) => {
       useItemReferences: options.useItemReferences,
     },
     tools: { revision: 5, names: Object.keys(codingAgent.toolkit.tools) },
-  });
-};
+  })
+}

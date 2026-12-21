@@ -10,7 +10,7 @@ Scope. It recovers retained work before opening admission, then advances registe
 agents as input arrives. Your process owns the server, credentials, and shutdown.
 
 ```sh
-bun add @yielded/agent-platform-node@beta effect
+bun add @systemfsoftware/agent-platform-node@beta effect
 ```
 
 ## Create an agent
@@ -19,7 +19,7 @@ Define the agent, choose its native Effect model, and supply provider and tool
 Layers. A durable registration also carries explicit agent, model, and tool version
 declarations. Update those declarations when behavior changes.
 
-The [runnable Node example](https://github.com/yielded-dev/agent/tree/main/docs/snippets/travel-planner)
+The [runnable Node example](https://github.com/systemfsoftware/agent/tree/main/docs/snippets/travel-planner)
 includes `node-agent.ts`, provider configuration, and the process entry point.
 Its provider reads `OPENAI_API_KEY` from the environment.
 
@@ -28,7 +28,6 @@ Its provider reads `OPENAI_API_KEY` from the environment.
 This example imports that agent setup and acquires one shared host:
 
 ```ts twoslash title="node-host.ts" src="snippets/travel-planner/node-host.ts"
-
 ```
 
 Give each process start a distinct `producerId`. Run `NodeDurableHost.run` with

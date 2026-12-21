@@ -1,18 +1,18 @@
-import { ThreadId } from "@yielded/agent/identifiers";
-import { Schema } from "effect";
+import { ThreadId } from '@systemfsoftware/agent/identifiers'
+import { Schema } from 'effect'
 
-import { PlannerSettings, ShortText, Text } from "../domain.ts";
-import { TravelPhoto, TravelUrl } from "../travel-content.ts";
+import { PlannerSettings, ShortText, Text } from '../domain'
+import { TravelPhoto, TravelUrl } from '../travel-content'
 
-export const researchCoordinatorId = "travel-planner-v16";
+export const researchCoordinatorId = 'travel-planner-v16'
 
-export const ScoutRequest = Schema.Struct({ title: ShortText, message: Text });
+export const ScoutRequest = Schema.Struct({ title: ShortText, message: Text })
 
 export const ScoutInput = Schema.Struct({
   ...ScoutRequest.fields,
   sourceThreadId: ThreadId,
   settings: PlannerSettings,
-});
+})
 
 /** Bounded source evidence, never authority or private child history. */
 export const ScoutFindings = Schema.Struct({
@@ -28,12 +28,12 @@ export const ScoutFindings = Schema.Struct({
 }).check(
   Schema.makeFilter(
     (value) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= 8 * 1_024,
-    { title: "research findings of at most 8 KiB" },
+    { title: 'research findings of at most 8 KiB' },
   ),
-);
+)
 
 /** A deliberately authored, sourced milestone, never a partial model response. */
 export const ScoutProgress = Schema.Struct({
   summary: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(900)),
   sources: Schema.Array(TravelUrl).check(Schema.isMinLength(1), Schema.isMaxLength(3)),
-});
+})

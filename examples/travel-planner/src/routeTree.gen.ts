@@ -9,20 +9,19 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as TravelIndexRouteImport } from './routes/travel.index'
 import { Route as TravelConversationsConversationIdRouteImport } from './routes/travel.conversations.$conversationId'
+import { Route as TravelIndexRouteImport } from './routes/travel.index'
 
 const TravelIndexRoute = TravelIndexRouteImport.update({
   id: '/travel/',
   path: '/travel/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TravelConversationsConversationIdRoute =
-  TravelConversationsConversationIdRouteImport.update({
-    id: '/travel/conversations/$conversationId',
-    path: '/travel/conversations/$conversationId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const TravelConversationsConversationIdRoute = TravelConversationsConversationIdRouteImport.update({
+  id: '/travel/conversations/$conversationId',
+  path: '/travel/conversations/$conversationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/travel/': typeof TravelIndexRoute
@@ -71,15 +70,14 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   TravelIndexRoute: TravelIndexRoute,
-  TravelConversationsConversationIdRoute:
-    TravelConversationsConversationIdRoute,
+  TravelConversationsConversationIdRoute: TravelConversationsConversationIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
-import type { getRouter } from './router.tsx'
 import type { createStart } from '@tanstack/react-start'
+import type { getRouter } from './router'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true

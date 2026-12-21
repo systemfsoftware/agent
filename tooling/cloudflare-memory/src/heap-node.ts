@@ -1,31 +1,32 @@
 // Effect has no VM-isolate or V8 heap-counter service. These Node-only APIs are
 // diagnostic adapters; the Worker bundle executes in a separate global realm.
-import * as asyncHooks from "node:async_hooks";
-import process from "node:process";
-import * as vm from "node:vm";
+import * as asyncHooks from 'node:async_hooks'
+import process from 'node:process'
+import * as vm from 'node:vm'
 
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem } from 'effect'
 
-import { HeapProbeError, NodeSample } from "./heap-contracts.ts";
+import { HeapProbeError, NodeSample } from './heap-contracts'
 
-const collect = Effect.gen(function* () {
-  const gc = globalThis.gc;
+const collect = Effect.gen(function*() {
+  const gc = globalThis.gc
 
-  if (gc === undefined)
-    return yield* HeapProbeError.make({ operation: "Node GC", cause: "Run with --expose-gc" });
+  if (gc === undefined) {
+    return yield* HeapProbeError.make({ operation: 'Node GC', cause: 'Run with --expose-gc' })
+  }
   yield* Effect.try({
     try: () => {
-      gc();
-      gc();
+      gc()
+      gc()
     },
-    catch: (cause) => HeapProbeError.make({ operation: "Node GC", cause }),
-  });
-});
+    catch: (cause) => HeapProbeError.make({ operation: 'Node GC', cause }),
+  })
+})
 
-const memory = Effect.sync(() => ({ ...process.memoryUsage() }));
+const memory = Effect.sync(() => ({ ...process.memoryUsage() }))
 
-export const measureNode = Effect.fn("heap.measureNode")(function* (bundle: string) {
-  const fs = yield* FileSystem.FileSystem;
+export const measureNode = Effect.fn('heap.measureNode')(function*(bundle: string) {
+  const fs = yield* FileSystem.FileSystem
 
   const realm = yield* Effect.try({
     try: () => {
@@ -54,20 +55,20 @@ export const measureNode = Effect.fn("heap.measureNode")(function* (bundle: stri
         atob,
         btoa,
         structuredClone,
-      });
+      })
 
       const synthetic = (exports: Record<string, unknown>, identifier: string) =>
         new vm.SyntheticModule(
           Object.keys(exports),
-          function () {
-            for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
+          function() {
+            for (const [key, value] of Object.entries(exports)) this.setExport(key, value)
           },
           { context, identifier },
-        );
+        )
 
       const imports = new Map([
         [
-          "cloudflare:workers",
+          'cloudflare:workers',
           synthetic(
             {
               RpcStub: class RpcStub {},
@@ -77,58 +78,58 @@ export const measureNode = Effect.fn("heap.measureNode")(function* (bundle: stri
               WorkflowEntrypoint: class WorkflowEntrypoint {},
               tracing: {},
             },
-            "cloudflare:workers",
+            'cloudflare:workers',
           ),
         ],
         [
-          "cloudflare:workflows",
+          'cloudflare:workflows',
           synthetic(
             { NonRetryableError: class NonRetryableError extends Error {} },
-            "cloudflare:workflows",
+            'cloudflare:workflows',
           ),
         ],
-        ["node:async_hooks", synthetic(asyncHooks, "node:async_hooks")],
-      ]);
+        ['node:async_hooks', synthetic(asyncHooks, 'node:async_hooks')],
+      ])
 
-      return { context, imports };
+      return { context, imports }
     },
-    catch: (cause) => HeapProbeError.make({ operation: "create Node VM realm", cause }),
-  });
+    catch: (cause) => HeapProbeError.make({ operation: 'create Node VM realm', cause }),
+  })
 
-  yield* collect;
-  const baseline = yield* memory;
-  let source: string | undefined = yield* fs.readFileString(bundle);
+  yield* collect
+  const baseline = yield* memory
+  let source: string | undefined = yield* fs.readFileString(bundle)
 
   const module = yield* Effect.tryPromise({
     try: async () => {
-      const module = new vm.SourceTextModule(source ?? "", {
+      const module = new vm.SourceTextModule(source ?? '', {
         context: realm.context,
         identifier: bundle,
-      });
+      })
 
       await module.link((specifier) => {
-        const imported = realm.imports.get(specifier);
+        const imported = realm.imports.get(specifier)
 
         // oxlint-disable-next-line effect/no-untyped-throw, effect/no-native-error -- Node VM module linker requires throwing to reject an unsupported external module.
-        if (!imported) throw new Error(`Unsupported external import ${specifier}`);
+        if (!imported) throw new Error(`Unsupported external import ${specifier}`)
 
-        return imported;
-      });
+        return imported
+      })
 
-      return module;
+      return module
     },
-    catch: (cause) => HeapProbeError.make({ operation: "compile exact bundle", cause }),
-  });
+    catch: (cause) => HeapProbeError.make({ operation: 'compile exact bundle', cause }),
+  })
 
-  source = undefined;
+  source = undefined
   yield* Effect.tryPromise({
     try: () => module.evaluate(),
-    catch: (cause) => HeapProbeError.make({ operation: "evaluate exact bundle", cause }),
-  });
-  const evaluated = yield* memory;
+    catch: (cause) => HeapProbeError.make({ operation: 'evaluate exact bundle', cause }),
+  })
+  const evaluated = yield* memory
 
-  yield* collect;
-  const retained = yield* memory;
+  yield* collect
+  const retained = yield* memory
 
   return yield* Effect.sync(() =>
     NodeSample.make({
@@ -142,6 +143,6 @@ export const measureNode = Effect.fn("heap.measureNode")(function* (bundle: stri
       evaluatedHeapDelta: evaluated.heapUsed - baseline.heapUsed,
       retainedHeapDelta: retained.heapUsed - baseline.heapUsed,
       exports: Object.keys(module.namespace),
-    }),
-  );
-});
+    })
+  )
+})

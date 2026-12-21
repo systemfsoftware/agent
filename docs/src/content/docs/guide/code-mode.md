@@ -10,19 +10,19 @@ not need another model turn. Your host fixes the callable methods and their auth
 ## Build an analyst
 
 ```ts twoslash
-import { CodeMode } from "@yielded/agent";
-import { Schema } from "effect";
-import { Tool } from "effect/ai";
+import { CodeMode } from '@systemfsoftware/agent'
+import { Schema } from 'effect'
+import { Tool } from 'effect/ai'
 
-const Sales = Tool.make("read_sales", {
+const Sales = Tool.make('read_sales', {
   parameters: Schema.Struct({ region: Schema.String }),
   success: Schema.Array(Schema.Number),
-});
+})
 
-const Analyze = CodeMode.make("analyze", {
-  description: "Read regional sales and calculate a summary.",
+const Analyze = CodeMode.make('analyze', {
+  description: 'Read regional sales and calculate a summary.',
   tools: { sales: { read: Sales } },
-});
+})
 ```
 
 Give the Agent `Analyze.tool` and provide `Analyze.handlers`, the selected tool handlers, and a
@@ -35,6 +35,11 @@ The program is one async function expression returning JSON. Namespace methods r
 use `await` for dependencies and bounded executor concurrency for independent calls. Logs and the
 result share a model-visible byte budget. Source, time, host-call count, concurrency, and payloads
 have separate limits. Inner calls also count toward the Agent's tool-call budget.
+
+On Cloudflare, every pass runs under a platform CPU limit: `limits.cpuMillis`, or the pass's
+`maxWallTime` (at most five minutes) when you leave it unset. When a Run is aborted or a pass times
+out, the pass stops serving host calls at once; this limit is what ends a program still computing
+in its isolate.
 
 Arguments are Schema-validated before handlers start. Calls requiring additional approval fail
 closed inside the program; obtain approval through an appropriate outer workflow.
@@ -57,7 +62,7 @@ Host `onPassExit` reports are ephemeral and do not survive process loss.
 in a fresh Dynamic Worker with ambient network disabled and no application bindings, secrets,
 filesystem, or environment. Its authority is the scoped callback for allowlisted tools.
 
-The [Cloudflare application](https://github.com/yielded-dev/agent/tree/main/examples/travel-planner)
+The [Cloudflare application](https://github.com/systemfsoftware/agent/tree/main/examples/travel-planner)
 provides runnable deployment setup; Code Mode additionally needs a Worker Loader binding.
 Use `ToolDiscovery` with `includeDeclarations: false` when method documentation is too large to
 send on every request. This skips declaration generation until `Analyze.declarations` is read or

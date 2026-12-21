@@ -1,79 +1,78 @@
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import * as Effect from 'effect/Effect'
+import * as Schema from 'effect/Schema'
 
-export const LaneId = Schema.NonEmptyString.check(Schema.isMaxLength(256));
+export const LaneId = Schema.NonEmptyString.check(Schema.isMaxLength(256))
 
 export const HostLaneId = LaneId.check(
   Schema.isPattern(/^(?!effect-agent:)/, {
-    message: "The effect-agent: namespace is reserved for framework maintenance lanes",
+    message: 'The effect-agent: namespace is reserved for framework maintenance lanes',
   }),
-);
+)
 
-export const Deadline = Schema.NullOr(Schema.Finite);
-export const MinimumRetryMillis = 1_000;
-export const MaximumNoProgressRearms = 8;
-export const ParkedRetryMillis = 60 * 60_000;
+export const Deadline = Schema.NullOr(Schema.Finite)
+export const MinimumRetryMillis = 1_000
+export const MaximumNoProgressRearms = 8
+export const ParkedRetryMillis = 60 * 60_000
 
 /** Scheduling metadata only. Domain outboxes, claims and receipts remain authoritative. */
-export class DueLane extends Schema.Class<DueLane>("CloudflareDueLane")({
+export class DueLane extends Schema.Class<DueLane>('CloudflareDueLane')({
   id: LaneId,
   revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   dueAt: Deadline,
   stalls: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 30 })),
   progressKey: Schema.NullOr(Schema.NonEmptyString.check(Schema.isMaxLength(512))),
   notBefore: Schema.Finite,
-  state: Schema.Literals(["idle", "pending", "parked"]),
+  state: Schema.Literals(['idle', 'pending', 'parked']),
   reported: Schema.Literals([0, 1]),
 }) {}
 
-export const Native = "effect-agent:native";
-export const Publication = "effect-agent:publication";
-export const Projection = "effect-agent:projection";
-export const Messages = "effect-agent:messages";
-export const RecoveryEvents = "effect-agent:recovery-events";
-export const Lifecycle = "effect-agent:lifecycle";
+export const Native = 'effect-agent:native'
+export const Publication = 'effect-agent:publication'
+export const Projection = 'effect-agent:projection'
+export const Messages = 'effect-agent:messages'
+export const RecoveryEvents = 'effect-agent:recovery-events'
+export const Lifecycle = 'effect-agent:lifecycle'
 
-const decode = Schema.decodeUnknownSync(Schema.Array(DueLane));
+const decode = Schema.decodeUnknownSync(Schema.Array(DueLane))
 
-const equivalent = Schema.toEquivalence(DueLane);
+const equivalent = Schema.toEquivalence(DueLane)
 
-type Change = { readonly before: DueLane | undefined; readonly after: DueLane };
+type Change = { readonly before: DueLane | undefined; readonly after: DueLane }
 type Frame = {
-  readonly parent: Frame | undefined;
-  readonly sqlDepth: number | undefined;
-  readonly rows: ReadonlyArray<DueLane> | undefined;
-  readonly changes: Map<string, Change>;
-  readonly deadlines: Map<string, number>;
-};
+  readonly parent: Frame | undefined
+  readonly sqlDepth: number | undefined
+  readonly rows: ReadonlyArray<DueLane> | undefined
+  readonly changes: Map<string, Change>
+  readonly deadlines: Map<string, number>
+}
 type View = {
-  rows: ReadonlyArray<DueLane> | undefined;
-  frame: Frame | undefined;
-  retained: number;
-  changes: Map<string, Change>;
-  deadlines: Map<string, number>;
-};
-const views = new WeakMap<DurableObjectStorage, View>();
+  rows: ReadonlyArray<DueLane> | undefined
+  frame: Frame | undefined
+  retained: number
+  changes: Map<string, Change>
+  deadlines: Map<string, number>
+}
+const views = new WeakMap<DurableObjectStorage, View>()
 
 /** Only the explicit source boundary may retain speculative rows across operations. */
-export const buffering = (storage: DurableObjectStorage): boolean =>
-  views.get(storage)?.frame !== undefined;
+export const buffering = (storage: DurableObjectStorage): boolean => views.get(storage)?.frame !== undefined
 
 export const ownsTransaction = (storage: DurableObjectStorage, depth: number): boolean =>
-  views.get(storage)?.frame?.sqlDepth === depth;
+  views.get(storage)?.frame?.sqlDepth === depth
 
 export const invalidate = (storage: DurableObjectStorage): void => {
-  const view = views.get(storage);
+  const view = views.get(storage)
 
-  if (view !== undefined) view.rows = undefined;
-};
+  if (view !== undefined) view.rows = undefined
+}
 
 /** Callers reserve the shared SQL connection through commit. Keep the complete view
  * during a transaction, then retain at most 128 lanes between transactions. Intent
  * flushes before source commit; claims and prearming commit before fallible work. */
 export const make = (storage: DurableObjectStorage) => {
   // Instrumentation may return a fresh SQL wrapper on every access.
-  const sql = storage.sql;
-  let view = views.get(storage);
+  const sql = storage.sql
+  let view = views.get(storage)
 
   if (view === undefined) {
     view = {
@@ -82,30 +81,31 @@ export const make = (storage: DurableObjectStorage) => {
       retained: 0,
       changes: new Map(),
       deadlines: new Map(),
-    };
-    views.set(storage, view);
+    }
+    views.set(storage, view)
   }
-  const current = view;
+  const current = view
 
   const trim = () => {
-    if (current.frame === undefined && current.retained === 0 && (current.rows?.length ?? 0) > 128)
-      current.rows = undefined;
-  };
+    if (current.frame === undefined && current.retained === 0 && (current.rows?.length ?? 0) > 128) {
+      current.rows = undefined
+    }
+  }
 
   /** Retain the pass's write-through view without deferring claims or source commits.
    * Failed source transactions still invalidate it; large views are released at exit. */
   const withView = <A, E, R>(body: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
-        current.retained++;
+        current.retained++
       }),
       () => body,
       () =>
         Effect.sync(() => {
-          current.retained--;
-          trim();
+          current.retained--
+          trim()
         }),
-    );
+    )
 
   const begin = (sqlDepth?: number): Frame => {
     const frame: Frame = {
@@ -114,36 +114,36 @@ export const make = (storage: DurableObjectStorage) => {
       rows: current.rows,
       changes: current.changes,
       deadlines: current.deadlines,
-    };
+    }
 
-    current.frame = frame;
-    current.changes = new Map(current.changes);
-    current.deadlines = new Map(current.deadlines);
+    current.frame = frame
+    current.changes = new Map(current.changes)
+    current.deadlines = new Map(current.deadlines)
 
-    return frame;
-  };
+    return frame
+  }
 
   const finish = (frame: Frame, success: boolean) => {
-    current.frame = frame.parent;
+    current.frame = frame.parent
     if (!success) {
       // A child rollback must retain its parent's still-unflushed intent.
-      current.rows = frame.parent === undefined ? undefined : frame.rows;
-      current.changes = frame.changes;
-      current.deadlines = frame.deadlines;
+      current.rows = frame.parent === undefined ? undefined : frame.rows
+      current.changes = frame.changes
+      current.deadlines = frame.deadlines
     }
     if (frame.parent === undefined) {
-      current.changes.clear();
-      current.deadlines.clear();
-      trim();
+      current.changes.clear()
+      current.deadlines.clear()
+      trim()
     }
-  };
+  }
 
   // Nine bindings per lane stay below Durable Object SQLite's 100-parameter limit.
   const write = (changes: ReadonlyArray<Change>) => {
     const rows = sql
       .exec(
         `WITH changes (id, revision, dueAt, stalls, progressKey, notBefore, state, reported, expected_revision) AS (
-            VALUES ${changes.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}
+            VALUES ${changes.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
           ) INSERT INTO platform_cloudflare_due_queue
             (id, revision, dueAt, stalls, progressKey, notBefore, state, reported)
           SELECT id, revision, dueAt, stalls, progressKey, notBefore, state, reported FROM changes WHERE 1
@@ -165,176 +165,181 @@ export const make = (storage: DurableObjectStorage) => {
           before?.revision ?? -1,
         ]),
       )
-      .toArray();
+      .toArray()
 
     // Partial revision acceptance must reject the enclosing source transaction.
-    if (rows.length !== changes.length)
+    if (rows.length !== changes.length) {
       // oxlint-disable-next-line effect/no-untyped-throw, effect/no-native-error -- Native storage transaction must roll back partial revision acceptance; its Effect adapter maps the cause.
-      throw new Error("Maintenance due revision changed during transaction");
-  };
+      throw new Error('Maintenance due revision changed during transaction')
+    }
+  }
 
   const flush = (frame: Frame) => {
-    if (frame.parent !== undefined) return;
+    if (frame.parent !== undefined) return
 
     const changes = [...current.changes.values()].filter(
       ({ before, after }) => before === undefined || !equivalent(before, after),
-    );
+    )
 
-    for (let offset = 0; offset < changes.length; offset += 11)
-      write(changes.slice(offset, offset + 11));
-  };
+    for (let offset = 0; offset < changes.length; offset += 11) {
+      write(changes.slice(offset, offset + 11))
+    }
+  }
 
   const transaction = async <A>(
     body: (transaction: DurableObjectTransaction) => Promise<A>,
   ): Promise<A> => {
-    let frame: Frame | undefined;
+    let frame: Frame | undefined
 
     try {
       const result = await storage.transaction(async (transaction) => {
-        frame = begin();
-        const result = await body(transaction);
+        frame = begin()
+        const result = await body(transaction)
 
-        flush(frame);
+        flush(frame)
 
-        return result;
-      });
+        return result
+      })
 
-      if (frame !== undefined) finish(frame, true);
+      if (frame !== undefined) finish(frame, true)
 
-      return result;
+      return result
     } catch (cause) {
-      if (frame !== undefined) finish(frame, false);
+      if (frame !== undefined) finish(frame, false)
       // oxlint-disable-next-line effect/no-untyped-throw -- Native transaction Promise must reject with the original failure after invalidating speculative state.
-      throw cause;
+      throw cause
     }
-  };
+  }
 
   const initialize = () => {
     sql.exec(`CREATE TABLE IF NOT EXISTS platform_cloudflare_due_queue (
     id TEXT PRIMARY KEY, revision INTEGER NOT NULL, dueAt REAL, stalls INTEGER NOT NULL,
     progressKey TEXT, notBefore REAL NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'pending',
     reported INTEGER NOT NULL DEFAULT 0
-  )`);
+  )`)
 
     const columns = new Set(
       sql
-        .exec("PRAGMA table_info(platform_cloudflare_due_queue)")
+        .exec('PRAGMA table_info(platform_cloudflare_due_queue)')
         .toArray()
         .map((row) => row.name),
-    );
+    )
 
-    if (!columns.has("reported"))
+    if (!columns.has('reported')) {
       sql.exec(
-        "ALTER TABLE platform_cloudflare_due_queue ADD COLUMN reported INTEGER NOT NULL DEFAULT 0",
-      );
-    if (!columns.has("progressKey"))
-      sql.exec("ALTER TABLE platform_cloudflare_due_queue ADD COLUMN progressKey TEXT");
-    if (!columns.has("notBefore"))
+        'ALTER TABLE platform_cloudflare_due_queue ADD COLUMN reported INTEGER NOT NULL DEFAULT 0',
+      )
+    }
+    if (!columns.has('progressKey')) {
+      sql.exec('ALTER TABLE platform_cloudflare_due_queue ADD COLUMN progressKey TEXT')
+    }
+    if (!columns.has('notBefore')) {
       sql.exec(
-        "ALTER TABLE platform_cloudflare_due_queue ADD COLUMN notBefore REAL NOT NULL DEFAULT 0",
-      );
-    if (!columns.has("state")) {
+        'ALTER TABLE platform_cloudflare_due_queue ADD COLUMN notBefore REAL NOT NULL DEFAULT 0',
+      )
+    }
+    if (!columns.has('state')) {
       sql.exec(
         "ALTER TABLE platform_cloudflare_due_queue ADD COLUMN state TEXT NOT NULL DEFAULT 'pending'",
-      );
-      sql.exec("UPDATE platform_cloudflare_due_queue SET state = 'idle' WHERE dueAt IS NULL");
+      )
+      sql.exec("UPDATE platform_cloudflare_due_queue SET state = 'idle' WHERE dueAt IS NULL")
     }
-  };
+  }
 
   /** Keep dormant rows so delete/reinsert cannot reuse a revision held by an older wave. */
   const read = () => {
-    if (current.rows !== undefined) return current.rows;
+    if (current.rows !== undefined) return current.rows
 
     const rows = decode(
       sql
         .exec(
-          "SELECT id, revision, dueAt, stalls, progressKey, notBefore, state, reported FROM platform_cloudflare_due_queue",
+          'SELECT id, revision, dueAt, stalls, progressKey, notBefore, state, reported FROM platform_cloudflare_due_queue',
         )
         .toArray(),
-    );
+    )
 
-    if (current.frame !== undefined || current.retained > 0 || rows.length <= 128)
-      current.rows = rows;
+    if (current.frame !== undefined || current.retained > 0 || rows.length <= 128) {
+      current.rows = rows
+    }
 
-    return rows;
-  };
+    return rows
+  }
 
   const set = (after: DueLane) => {
-    const rows = read();
-    const before = rows.find((row) => row.id === after.id);
+    const rows = read()
+    const before = rows.find((row) => row.id === after.id)
 
-    if (before !== undefined && equivalent(before, after)) return before;
-    const previous = current.changes.get(after.id);
-    const change = { before: previous === undefined ? before : previous.before, after };
+    if (before !== undefined && equivalent(before, after)) return before
+    const previous = current.changes.get(after.id)
+    const change = { before: previous === undefined ? before : previous.before, after }
 
-    if (current.frame === undefined) write([change]);
-    else current.changes.set(after.id, change);
-    current.rows = [...rows.filter((row) => row.id !== after.id), after];
-    trim();
+    if (current.frame === undefined) write([change])
+    else current.changes.set(after.id, change)
+    current.rows = [...rows.filter((row) => row.id !== after.id), after]
+    trim()
 
-    return after;
-  };
+    return after
+  }
 
   const dirty = (id: string, dueAt: number, progress = false, progressKey?: string) => {
-    Schema.decodeSync(LaneId)(id);
-    Schema.decodeSync(Schema.Finite)(dueAt);
-    const row = read().find((row) => row.id === id);
-    const earliest = Math.min(current.deadlines.get(id) ?? dueAt, dueAt);
+    Schema.decodeSync(LaneId)(id)
+    Schema.decodeSync(Schema.Finite)(dueAt)
+    const row = read().find((row) => row.id === id)
+    const earliest = Math.min(current.deadlines.get(id) ?? dueAt, dueAt)
 
-    if (current.frame !== undefined) current.deadlines.set(id, earliest);
+    if (current.frame !== undefined) current.deadlines.set(id, earliest)
 
     return set(
       DueLane.make({
         id,
         revision: row === undefined ? 1 : row.revision + Number(progress),
-        dueAt:
-          row === undefined || progress
-            ? earliest
-            : Math.max(row.notBefore, Math.min(row.dueAt ?? Infinity, earliest)),
-        state:
-          progress || (row?.stalls ?? 0) < MaximumNoProgressRearms
-            ? "pending"
-            : (row?.state ?? "pending"),
+        dueAt: row === undefined || progress
+          ? earliest
+          : Math.max(row.notBefore, Math.min(row.dueAt ?? Infinity, earliest)),
+        state: progress || (row?.stalls ?? 0) < MaximumNoProgressRearms
+          ? 'pending'
+          : (row?.state ?? 'pending'),
         stalls: progress ? 0 : (row?.stalls ?? 0),
         notBefore: progress ? 0 : (row?.notBefore ?? 0),
         reported: progress ? 0 : (row?.reported ?? 0),
         progressKey: progressKey ?? row?.progressKey ?? null,
       }),
-    );
-  };
+    )
+  }
 
   /** Native checkpoints fence the generation, not each source commit. Once progress
    * resets a claimed lane, further native commits owe the same recovery opportunity.
    * A new claim, deadline, or retry budget makes the next commit advance it again. */
   const progressNative = (dueAt: number) => {
-    const row = read().find((row) => row.id === Native);
+    const row = read().find((row) => row.id === Native)
 
     if (
-      row?.state === "pending" &&
+      row?.state === 'pending' &&
       row.dueAt !== null &&
       row.dueAt <= dueAt &&
       row.stalls === 0 &&
       row.notBefore === 0 &&
       row.reported === 0
-    )
-      return;
-    dirty(Native, dueAt, true);
-  };
+    ) {
+      return
+    }
+    dirty(Native, dueAt, true)
+  }
 
   /** A strictly increasing source cursor; old or repeated notices cannot renew a budget. */
   const progress = (id: string, dueAt: number, cursor: bigint) => {
-    Schema.decodeSync(Schema.BigInt.check(Schema.isGreaterThanOrEqualToBigInt(0n)))(cursor);
-    const previous = read().find((row) => row.id === id)?.progressKey;
+    Schema.decodeSync(Schema.BigInt.check(Schema.isGreaterThanOrEqualToBigInt(0n)))(cursor)
+    const previous = read().find((row) => row.id === id)?.progressKey
 
-    if (previous !== undefined && previous !== null && cursor <= BigInt(previous)) return false;
-    dirty(id, dueAt, true, String(cursor));
+    if (previous !== undefined && previous !== null && cursor <= BigInt(previous)) return false
+    dirty(id, dueAt, true, String(cursor))
 
-    return true;
-  };
+    return true
+  }
 
   /** One initial native discovery wave; host lanes always require explicit enrollment. */
   const register = (id: string) => {
-    if (read().some((row) => row.id === id)) return;
+    if (read().some((row) => row.id === id)) return
     set(
       DueLane.make({
         id,
@@ -343,30 +348,30 @@ export const make = (storage: DurableObjectStorage) => {
         stalls: 0,
         progressKey: null,
         notBefore: 0,
-        state: "pending",
+        state: 'pending',
         reported: 0,
       }),
-    );
-  };
+    )
+  }
 
   /** This transaction must commit before fallible work: never defer a debit across a wave. */
   const claim = (lane: DueLane, nowMillis: number, native = false) => {
-    const row = read().find((row) => row.id === lane.id);
+    const row = read().find((row) => row.id === lane.id)
 
     if (
       row === undefined ||
       row.revision !== lane.revision ||
       row.dueAt === null ||
       !(row.dueAt <= nowMillis || (native && row.notBefore <= nowMillis))
-    )
-      return;
-    const stalls = Math.min(row.stalls + 1, MaximumNoProgressRearms);
+    ) {
+      return
+    }
+    const stalls = Math.min(row.stalls + 1, MaximumNoProgressRearms)
 
-    const notBefore =
-      nowMillis +
+    const notBefore = nowMillis +
       (stalls >= MaximumNoProgressRearms
         ? ParkedRetryMillis
-        : Math.min(60_000, MinimumRetryMillis * 2 ** row.stalls));
+        : Math.min(60_000, MinimumRetryMillis * 2 ** row.stalls))
 
     return set(
       DueLane.make({
@@ -374,56 +379,54 @@ export const make = (storage: DurableObjectStorage) => {
         stalls,
         notBefore,
         dueAt: notBefore,
-        state: stalls >= MaximumNoProgressRearms ? "parked" : "pending",
+        state: stalls >= MaximumNoProgressRearms ? 'parked' : 'pending',
       }),
-    );
-  };
+    )
+  }
 
   const complete = (lane: DueLane, dueAt: number | null) => {
-    Schema.decodeSync(Deadline)(dueAt);
-    const row = read().find((row) => row.id === lane.id);
+    Schema.decodeSync(Deadline)(dueAt)
+    const row = read().find((row) => row.id === lane.id)
 
-    if (row === undefined || row.revision !== lane.revision) return;
+    if (row === undefined || row.revision !== lane.revision) return
 
     const after = DueLane.make({
       ...row,
       dueAt: dueAt === null ? null : Math.max(dueAt, row.notBefore),
-      state: dueAt === null ? "idle" : row.stalls >= MaximumNoProgressRearms ? "parked" : "pending",
+      state: dueAt === null ? 'idle' : row.stalls >= MaximumNoProgressRearms ? 'parked' : 'pending',
       stalls: dueAt === null ? 0 : row.stalls,
       notBefore: dueAt === null ? 0 : row.notBefore,
       reported: dueAt === null ? 0 : row.reported,
-    });
+    })
 
-    return set(DueLane.make({ ...after, revision: row.revision + 1 }));
-  };
+    return set(DueLane.make({ ...after, revision: row.revision + 1 }))
+  }
 
   /** Native checkpoints already fence their own dirty/processed generation. */
   const checkpointNative = (dueAt: number | null) => {
-    Schema.decodeSync(Deadline)(dueAt);
-    const rows = read();
-    const row = rows.find((row) => row.id === Native);
+    Schema.decodeSync(Deadline)(dueAt)
+    const rows = read()
+    const row = rows.find((row) => row.id === Native)
 
-    if (row === undefined) return;
-    const publication = rows.find((row) => row.id === Publication);
+    if (row === undefined) return
+    const publication = rows.find((row) => row.id === Publication)
 
     set(
       DueLane.make({
         ...row,
-        dueAt:
-          dueAt === null || publication?.state === "parked" ? null : Math.max(dueAt, row.notBefore),
-        state:
-          dueAt === null ? "idle" : row.stalls >= MaximumNoProgressRearms ? "parked" : "pending",
+        dueAt: dueAt === null || publication?.state === 'parked' ? null : Math.max(dueAt, row.notBefore),
+        state: dueAt === null ? 'idle' : row.stalls >= MaximumNoProgressRearms ? 'parked' : 'pending',
         stalls: dueAt === null ? 0 : row.stalls,
         notBefore: dueAt === null ? 0 : row.notBefore,
         reported: dueAt === null ? 0 : row.reported,
       }),
-    );
-  };
+    )
+  }
 
   const takeParkedReports = () =>
     read()
-      .filter((row) => row.state === "parked" && row.reported === 0)
-      .map((row) => set(DueLane.make({ ...row, reported: 1 })));
+      .filter((row) => row.state === 'parked' && row.reported === 0)
+      .map((row) => set(DueLane.make({ ...row, reported: 1 })))
 
   return {
     initialize,
@@ -442,8 +445,8 @@ export const make = (storage: DurableObjectStorage) => {
     complete,
     checkpointNative,
     takeParkedReports,
-  };
-};
+  }
+}
 
 export const next = (rows: ReadonlyArray<DueLane>) =>
-  rows.reduce((next, row) => Math.min(next, row.dueAt ?? Infinity), Infinity);
+  rows.reduce((next, row) => Math.min(next, row.dueAt ?? Infinity), Infinity)

@@ -5,36 +5,36 @@ description: Exercise agent integrations with scripted models and check custom s
 
 <a id="deterministic-testing"></a>
 
-`@yielded/agent-testing` replaces the model provider with scripted responses while retaining the
+`@systemfsoftware/agent-testing` replaces the model provider with scripted responses while retaining the
 real interpreter, tools, and output validation. Use it to verify integration behavior without
 credentials, network calls, or model variance.
 
 ## Provide a scripted model layer
 
 ```ts twoslash
-import { ScriptedModel } from "@yielded/agent-testing/scripted-model";
-import { Model } from "effect/ai";
+import { ScriptedModel } from '@systemfsoftware/agent-testing/scripted-model'
+import { Model } from 'effect/ai'
 
 const TestModel = Model.make(
-  "scripted",
-  "test-model",
+  'scripted',
+  'test-model',
   ScriptedModel.layer([
     {
-      _tag: "Stream",
+      _tag: 'Stream',
       parts: [
-        { type: "text-start", id: "answer" },
-        { type: "text-delta", id: "answer", delta: "ready" },
-        { type: "text-end", id: "answer" },
+        { type: 'text-start', id: 'answer' },
+        { type: 'text-delta', id: 'answer', delta: 'ready' },
+        { type: 'text-end', id: 'answer' },
         {
-          type: "finish",
-          reason: "stop",
+          type: 'finish',
+          reason: 'stop',
           usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
         },
       ],
-      termination: { _tag: "Complete" },
+      termination: { _tag: 'Complete' },
     },
   ]),
-);
+)
 ```
 
 Provide `TestModel` in place of the provider Layer for a text-output Agent. Keep the application's
@@ -50,26 +50,26 @@ Choose assertions for your integration's actual risks: authorized tools, expecte
 cleanup, or the outcome after restart. A scripted model proves how the runtime handles the supplied
 response; it does not prove that a real model will choose that response.
 
-The [testing package](https://github.com/yielded-dev/agent/tree/main/packages/testing) includes
+The [testing package](https://github.com/systemfsoftware/agent/tree/main/packages/testing) includes
 executable travel-planner and researcher fixtures. Use live evaluation separately when the question
 is model quality.
 
 ## Check storage and coordinator behavior
 
 Run the shared storage-port cases against disposable storage to check each adapter's contract.
-The `@yielded/agent/testing/*-store-conformance` modules and
-`@yielded/agent/testing/submission-ledger-conformance` expose those cases independently.
+The `@systemfsoftware/agent/testing/*-store-conformance` modules and
+`@systemfsoftware/agent/testing/submission-ledger-conformance` expose those cases independently.
 
 For coordinator recovery, run `durableCoordinatorConformance` from
-`@yielded/agent-testing/durable-coordinator-conformance` in a TestClock-backed environment such
+`@systemfsoftware/agent-testing/durable-coordinator-conformance` in a TestClock-backed environment such
 as `it.effect`. Provide one combined Layer containing `SubmissionLedger`, `ThreadStore`,
 `SettlementPublisher`, `StorageOwner`, and `Digest` from `effect/crypto/Digest`. Use pristine disposable storage with native
 Thread verification. The helper discovers six scenario paths, injects faults, and checks bounded
 recovery through settled history; violations fail with `DurableCoordinatorConformanceViolation`.
-See the [coordinator conformance module](https://github.com/yielded-dev/agent/blob/main/packages/testing/src/DurableCoordinatorConformance.ts)
+See the [coordinator conformance module](https://github.com/systemfsoftware/agent/blob/main/packages/testing/src/DurableCoordinatorConformance.ts)
 for its contract.
 
 Injected faults do not establish recovery after process loss or eviction. Exercise actual restarts
 separately against the host and storage you deploy. Likewise, the reusable
-`@yielded/agent-testing/code-executor-conformance` checks executor behavior and declared metadata;
+`@systemfsoftware/agent-testing/code-executor-conformance` checks executor behavior and declared metadata;
 verify isolation against the actual executor.

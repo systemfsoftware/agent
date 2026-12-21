@@ -1,5 +1,5 @@
 {
-  "name": "@yielded/agent-pr-review-action",
+  "name": "@systemfsoftware/agent-pr-review-action",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,22 +8,21 @@
     "./review-repository": "./src/review-repository.ts"
   },
   "scripts": {
-    "check": "effect-tsgo tsrs --noEmit -p tsconfig.json",
-    "test": "vp test --passWithNoTests"
+    "typecheck": "tsc -b",
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@effect/ai-openai": "catalog:",
     "@effect/platform-node": "catalog:",
-    "@yielded/agent-pr-review": "workspace:*",
+    "@systemfsoftware/agent-pr-review": "workspace:*",
     "diff": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plus": "catalog:",
     "vitest": "catalog:"
   }
 }

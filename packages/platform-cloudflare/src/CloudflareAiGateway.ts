@@ -1,51 +1,51 @@
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as Headers from "effect/http/Headers";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientError from "effect/http/HttpClientError";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Redactable from "effect/Redactable";
-import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as FetchHttpClient from 'effect/http/FetchHttpClient'
+import * as Headers from 'effect/http/Headers'
+import * as HttpClient from 'effect/http/HttpClient'
+import * as HttpClientError from 'effect/http/HttpClientError'
+import * as HttpClientRequest from 'effect/http/HttpClientRequest'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Redactable from 'effect/Redactable'
+import * as Redacted from 'effect/Redacted'
+import * as Schema from 'effect/Schema'
 
 const Segment = Schema.NonEmptyString.check(
   Schema.isMaxLength(256),
   Schema.isPattern(/^[a-zA-Z0-9_-]+$/),
-);
+)
 
-const decodeSegment = Schema.decodeUnknownSync(Segment);
+const decodeSegment = Schema.decodeUnknownSync(Segment)
 
 /** Options understood by upstream Effect AI clients; no model or provider wrapper is created. */
 export interface ClientOptions {
-  readonly apiUrl: string;
-  readonly transformClient: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
+  readonly apiUrl: string
+  readonly transformClient: (client: HttpClient.HttpClient) => HttpClient.HttpClient
 }
 
 export interface ProviderOptions {
-  readonly accountId: string;
-  readonly gatewayId: string;
+  readonly accountId: string
+  readonly gatewayId: string
   /** Cloudflare's provider path, such as openai, anthropic, google-ai-studio, or perplexity-ai. */
-  readonly provider: string;
+  readonly provider: string
   /** Omit only for an unauthenticated gateway with a separately supplied provider key. */
-  readonly apiToken?: Redacted.Redacted<string>;
+  readonly apiToken?: Redacted.Redacted<string>
 }
 
 export interface RestOptions {
-  readonly accountId: string;
-  readonly gatewayId: string;
+  readonly accountId: string
+  readonly gatewayId: string
   /** Cloudflare API token with Workers AI Read permission. */
-  readonly apiToken: Redacted.Redacted<string>;
+  readonly apiToken: Redacted.Redacted<string>
   /** Matches the paths appended by the upstream Effect client. */
-  readonly protocol: "responses" | "chat-completions" | "messages";
+  readonly protocol: 'responses' | 'chat-completions' | 'messages'
 }
 
 /** Choose exactly one route: a native provider path or an account REST protocol. */
 export type RouteOptions =
   | (ProviderOptions & { readonly protocol?: never })
-  | (RestOptions & { readonly provider?: never });
+  | (RestOptions & { readonly provider?: never })
 
 const redactGatewayToken = (headers: Headers.Headers, tokenHeader: string): void => {
   // HTTP tracing can copy headers after preprocessing. Attach the public redaction
@@ -54,12 +54,12 @@ const redactGatewayToken = (headers: Headers.Headers, tokenHeader: string): void
     configurable: true,
     value: (context: Context.Context<never>) =>
       Headers.redact(headers, [...Context.get(context, Headers.CurrentRedactedNames), tokenHeader]),
-  });
-};
+  })
+}
 
 const clientOptions = (
   apiUrl: string,
-  tokenHeader: "authorization" | "cf-aig-authorization",
+  tokenHeader: 'authorization' | 'cf-aig-authorization',
   apiToken: Redacted.Redacted<string> | undefined,
   gatewayId?: string,
 ): ClientOptions =>
@@ -68,64 +68,62 @@ const clientOptions = (
     transformClient: (client: HttpClient.HttpClient) =>
       client.pipe(
         HttpClient.mapRequestEffect((request) => {
-          const url = URL.parse(request.url);
+          const url = URL.parse(request.url)
 
           // Check the normalized URL too: dot segments must not escape this account or gateway.
           if (
             url === null ||
-            url.username !== "" ||
-            url.password !== "" ||
+            url.username !== '' ||
+            url.password !== '' ||
             !(url.href === apiUrl || url.href.startsWith(`${apiUrl}/`))
           ) {
             return Effect.fail(
               new HttpClientError.HttpClientError({
                 reason: new HttpClientError.InvalidUrlError({
                   request,
-                  description: "Request is outside the configured Cloudflare AI Gateway endpoint",
+                  description: 'Request is outside the configured Cloudflare AI Gateway endpoint',
                 }),
               }),
-            );
+            )
           }
-          let prepared = request;
+          let prepared = request
 
           if (apiToken !== undefined) {
             prepared = HttpClientRequest.setHeader(
               prepared,
               tokenHeader,
               `Bearer ${Redacted.value(apiToken)}`,
-            );
+            )
           }
           if (gatewayId !== undefined) {
-            prepared = HttpClientRequest.setHeader(prepared, "cf-aig-gateway-id", gatewayId);
+            prepared = HttpClientRequest.setHeader(prepared, 'cf-aig-gateway-id', gatewayId)
           }
 
-          return Effect.succeed(prepared);
+          return Effect.succeed(prepared)
         }),
         HttpClient.transformResponse((effect) =>
-          Effect.gen(function* () {
-            const defaults = yield* Effect.serviceOption(FetchHttpClient.RequestInit);
+          Effect.gen(function*() {
+            const defaults = yield* Effect.serviceOption(FetchHttpClient.RequestInit)
 
             return yield* effect.pipe(
               Effect.provideService(FetchHttpClient.RequestInit, {
                 ...Option.getOrElse(defaults, () => ({})),
-                redirect: "error",
+                redirect: 'error',
               }),
-            );
-          }),
+            )
+          })
         ),
         HttpClient.transformResponse((effect) =>
           effect.pipe(
-            Effect.tap((response) =>
-              Effect.sync(() => redactGatewayToken(response.request.headers, tokenHeader)),
-            ),
+            Effect.tap((response) => Effect.sync(() => redactGatewayToken(response.request.headers, tokenHeader))),
             Effect.tapError((error) =>
-              Effect.sync(() => redactGatewayToken(error.reason.request.headers, tokenHeader)),
+              Effect.sync(() => redactGatewayToken(error.reason.request.headers, tokenHeader))
             ),
             Effect.updateService(Headers.CurrentRedactedNames, (names) => [...names, tokenHeader]),
-          ),
+          )
         ),
       ),
-  });
+  })
 
 /**
  * Provider-native proxy for model calls, streaming, embeddings, and hosted tools supported
@@ -136,10 +134,12 @@ const clientOptions = (
  */
 export const provider = (options: ProviderOptions): ClientOptions =>
   clientOptions(
-    `https://gateway.ai.cloudflare.com/v1/${decodeSegment(options.accountId)}/${decodeSegment(options.gatewayId)}/${decodeSegment(options.provider)}`,
-    "cf-aig-authorization",
+    `https://gateway.ai.cloudflare.com/v1/${decodeSegment(options.accountId)}/${decodeSegment(options.gatewayId)}/${
+      decodeSegment(options.provider)
+    }`,
+    'cf-aig-authorization',
     options.apiToken,
-  );
+  )
 
 /**
  * Cloudflare's account REST API (not the deprecated /compat API). Use provider-qualified
@@ -149,11 +149,13 @@ export const provider = (options: ProviderOptions): ClientOptions =>
  */
 export const rest = (options: RestOptions): ClientOptions =>
   clientOptions(
-    `https://api.cloudflare.com/client/v4/accounts/${decodeSegment(options.accountId)}/ai${options.protocol === "messages" ? "" : "/v1"}`,
-    "authorization",
+    `https://api.cloudflare.com/client/v4/accounts/${decodeSegment(options.accountId)}/ai${
+      options.protocol === 'messages' ? '' : '/v1'
+    }`,
+    'authorization',
     options.apiToken,
     decodeSegment(options.gatewayId),
-  );
+  )
 
 /**
  * Provide a Gateway-configured upstream client directly in a Layer pipeline.
@@ -171,4 +173,4 @@ export const rest = (options: RestOptions): ClientOptions =>
 export const provide = <Client, E, R>(
   clientLayer: (options: ClientOptions) => Layer.Layer<Client, E, R>,
   options: RouteOptions,
-) => Layer.provide(clientLayer(options.provider !== undefined ? provider(options) : rest(options)));
+) => Layer.provide(clientLayer(options.provider !== undefined ? provider(options) : rest(options)))

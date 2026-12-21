@@ -1,6 +1,6 @@
 /** Editable consumer source. Importing this module performs no I/O. */
 export const TRIP_APP_TEMPLATE_FILES: Readonly<Record<string, string>> = {
-  "package.json": `{
+  'package.json': `{
   "name": "elsewhere-trip",
   "private": true,
   "workspaces": [
@@ -8,11 +8,11 @@ export const TRIP_APP_TEMPLATE_FILES: Readonly<Record<string, string>> = {
   ],
   "type": "module",
   "scripts": {
-    "dev": "vp dev",
-    "build": "vp build && vp build --config vite.server.config.ts",
-    "build:web": "vp build",
-    "build:server": "vp build --config vite.server.config.ts",
-    "check": "vp check"
+    "dev": "vite dev",
+    "build": "vite build && vite build --config vite.server.config.ts",
+    "build:web": "vite build",
+    "build:server": "vite build --config vite.server.config.ts",
+    "check": "tsc --noEmit"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260825.1",
@@ -20,13 +20,12 @@ export const TRIP_APP_TEMPLATE_FILES: Readonly<Record<string, string>> = {
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.4",
     "typescript": "7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.1.0",
-    "vite-plus": "1.1.0"
+    "vite": "^7.3.8"
   },
-  "packageManager": "bun@1.4.2"
+  "packageManager": "pnpm@12.9.0"
 }
 `,
-  "tsconfig.json": `{
+  'tsconfig.json': `{
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -35,17 +34,16 @@ export const TRIP_APP_TEMPLATE_FILES: Readonly<Record<string, string>> = {
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "allowImportingTsExtensions": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": ["packages", "vite.config.ts", "vite.server.config.ts"]
 }
 `,
-  ".gitignore": `node_modules/
+  '.gitignore': `node_modules/
 dist/
 .vite/
 `,
-  "vite.config.ts": `import { defineConfig } from "vite-plus";
+  'vite.config.ts': `import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 export default defineConfig({
   root: "packages/web",
@@ -59,7 +57,7 @@ export default defineConfig({
   fmt: { ignorePatterns: ["**/node_modules/**", "dist/**"] },
 });
 `,
-  "vite.server.config.ts": `import { defineConfig } from "vite-plus";
+  'vite.server.config.ts': `import { defineConfig } from "vite";
 export default defineConfig({
   ssr: { noExternal: true, external: ["cloudflare:workers", "cloudflare:workflows"] },
   build: {
@@ -70,7 +68,7 @@ export default defineConfig({
   },
 });
 `,
-  "packages/contracts/package.json": `{
+  'packages/contracts/package.json': `{
   "name": "@trip/contracts",
   "private": true,
   "type": "module",
@@ -82,18 +80,18 @@ export default defineConfig({
   }
 }
 `,
-  "packages/server/package.json": `{
+  'packages/server/package.json': `{
   "name": "@trip/server",
   "private": true,
   "type": "module",
   "dependencies": {
     "@trip/contracts": "workspace:*",
-    "effect": "4.0.0",
-    "effect-cf": "0.53.0"
+    "effect": "^4.1.0",
+    "@systemfsoftware/effect-cf": "^0.60.0"
   }
 }
 `,
-  "packages/web/package.json": `{
+  'packages/web/package.json': `{
   "name": "@trip/web",
   "private": true,
   "type": "module",
@@ -108,7 +106,7 @@ export default defineConfig({
   }
 }
 `,
-  "packages/contracts/src/index.ts": `import { Schema } from "effect";
+  'packages/contracts/src/index.ts': `import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 const Label = Schema.String.check(Schema.isMaxLength(240));
@@ -154,8 +152,8 @@ export const TripApi = HttpApi.make("trip-app").add(
   ),
 );
 `,
-  "packages/server/src/index.ts": `import { Effect, Layer, Schema } from "effect";
-import { ServiceBinding, Worker } from "effect-cf";
+  'packages/server/src/index.ts': `import { Effect, Layer, Schema } from "effect";
+import { ServiceBinding, Worker } from "@systemfsoftware/effect-cf";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Trip, TripApi, TripUnavailable } from "@trip/contracts";
@@ -192,7 +190,7 @@ export default Worker.make(application, {
   }),
 });
 `,
-  "packages/web/index.html": `<!doctype html>
+  'packages/web/index.html': `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -207,7 +205,7 @@ export default Worker.make(application, {
   </body>
 </html>
 `,
-  "packages/web/src/state.ts": `import { FetchHttpClient } from "effect/http";
+  'packages/web/src/state.ts': `import { FetchHttpClient } from "effect/http";
 import { AtomHttpApi } from "effect/reactivity";
 import { TripApi } from "@trip/contracts";
 export class TripClient extends AtomHttpApi.Service<TripClient>()("TripClient", {
@@ -216,12 +214,13 @@ export class TripClient extends AtomHttpApi.Service<TripClient>()("TripClient", 
 }) {}
 export const tripAtom = TripClient.query("trip", "get", {});
 `,
-  "packages/web/public/favicon.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#e5eada"/><path d="M10 22 23 9M11 9h12v12" fill="none" stroke="#30483e" stroke-width="3"/></svg>`,
-  "packages/web/src/vite-env.d.ts": `/// <reference types="vite/client" />
+  'packages/web/public/favicon.svg':
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#e5eada"/><path d="M10 22 23 9M11 9h12v12" fill="none" stroke="#30483e" stroke-width="3"/></svg>`,
+  'packages/web/src/vite-env.d.ts': `/// <reference types="vite/client" />
 `,
-  "packages/web/src/main.tsx": `import { createRoot } from "react-dom/client";
+  'packages/web/src/main.tsx': `import { createRoot } from "react-dom/client";
 import { RegistryProvider } from "@effect/atom-react";
-import { App } from "./App.tsx";
+import { App } from "./App";
 import "./styles.css";
 const root = document.getElementById("root");
 if (root)
@@ -231,16 +230,16 @@ if (root)
     </RegistryProvider>,
   );
 `,
-  "packages/web/src/TripMap.tsx": `import type { Place } from "@trip/contracts";
+  'packages/web/src/TripMap.tsx': `import type { Place } from "@trip/contracts";
 /** Replace this module to add a map. Coordinates must come from the trip's trusted data. */
 export function TripMap(_props: { readonly places: readonly Place[] }) {
   return null;
 }
 `,
-  "packages/web/src/App.tsx": `import { useAtomValue } from "@effect/atom-react";
+  'packages/web/src/App.tsx': `import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import { tripAtom } from "./state.ts";
-import { TripMap } from "./TripMap.tsx";
+import { tripAtom } from "./state";
+import { TripMap } from "./TripMap";
 
 export function App() {
   const result = useAtomValue(tripAtom);
@@ -334,7 +333,7 @@ export function App() {
   );
 }
 `,
-  "packages/web/src/styles.css": `:root {
+  'packages/web/src/styles.css': `:root {
   font-family: ui-sans-serif, system-ui, sans-serif;
   color: #2d4439;
   background: #fafbf6;
@@ -489,13 +488,13 @@ footer {
   }
 }
 `,
-  "README.md": `# Your editable trip app
+  'README.md': `# Your editable trip app
 
 This is real source: change packages/web/src/App.tsx for layouts, styles.css for the visual design,
 packages/server/src/index.ts for server behavior, and packages/contracts/src/index.ts for shared schemas/API.
-Run vp install, vp check, and vp run build. Bun 1.4.2 and Vite+ 1.1.0 are pinned.
+Run pnpm install, pnpm run check, and pnpm run build. pnpm 12.9.0 and Vite 7 are pinned.
 The web output is dist/web; the bundled Worker entry is dist/server/index.js.
-vp dev previews the web UI; it requires the host's same-origin /api/trip route to load trip data.
+pnpm dev previews the web UI; it requires the host's same-origin /api/trip route to load trip data.
 
 GET /api/trip returns the shared Trip schema. Its server reads only the host-provided TRIP_DATA.fetch
 binding at https://trip-data/api/trip. The trusted host owns authentication, binds one trip, serves
@@ -513,11 +512,11 @@ not verified driving routes or directions. There is no frontend geocoding. Map d
 OpenStreetMap tiles with visible attribution. Respect https://operations.osmfoundation.org/policies/tiles/;
 use another tile provider if your traffic requires it. Leaflet is pinned in the web package up front.
 `,
-};
+}
 
 /** Ordinary source edits enabling a map with scoped, supplied coordinates. */
 export const TRIP_APP_MAP_FILES: Readonly<Record<string, string>> = {
-  "packages/web/src/TripMap.tsx": `import { useEffect, useRef } from "react";
+  'packages/web/src/TripMap.tsx': `import { useEffect, useRef } from "react";
 import * as L from "leaflet";
 import type { Place } from "@trip/contracts";
 import "leaflet/dist/leaflet.css";
@@ -594,7 +593,7 @@ export function TripMap({ places }: { readonly places: readonly Place[] }) {
   );
 }
 `,
-  "packages/web/src/map.css": `.journey-map {
+  'packages/web/src/map.css': `.journey-map {
   height: 420px;
   max-height: 65dvh;
   min-height: 260px;
@@ -624,4 +623,4 @@ export function TripMap({ places }: { readonly places: readonly Place[] }) {
   }
 }
 `,
-};
+}

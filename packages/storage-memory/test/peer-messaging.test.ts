@@ -1,119 +1,119 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { describe, expect, it } from "@effect/vitest";
-import { memoryMessageDeliveryStoreLayer } from "@yielded/agent-storage-memory/memory-message-delivery-store";
-import { MemorySubmissionLedgerLive } from "@yielded/agent-storage-memory/memory-submission-ledger";
-import { MemoryThreadStoreLive } from "@yielded/agent-storage-memory/memory-thread-store";
-import * as Agent from "@yielded/agent/agent";
-import { AgentPolicy } from "@yielded/agent/agent-policy";
-import { DurableWorkerBinding } from "@yielded/agent/agent-registration";
+import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
+import { describe, expect, it } from '@effect/vitest'
+import { memoryMessageDeliveryStoreLayer } from '@systemfsoftware/agent-storage-memory/memory-message-delivery-store'
+import { MemorySubmissionLedgerLive } from '@systemfsoftware/agent-storage-memory/memory-submission-ledger'
+import { MemoryThreadStoreLive } from '@systemfsoftware/agent-storage-memory/memory-thread-store'
+import * as Agent from '@systemfsoftware/agent/agent'
+import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
+import { DurableWorkerBinding } from '@systemfsoftware/agent/agent-registration'
 import {
   DurableAgentRuntime,
   DurableRuntimeConfig,
   type DurableSubmitOptions,
-} from "@yielded/agent/durable-agent-runtime";
-import { DurableRuntimeFailpoint } from "@yielded/agent/durable-failpoint";
-import { ThreadId } from "@yielded/agent/identifiers";
+} from '@systemfsoftware/agent/durable-agent-runtime'
+import { DurableRuntimeFailpoint } from '@systemfsoftware/agent/durable-failpoint'
+import { ThreadId } from '@systemfsoftware/agent/identifiers'
 import {
   MessageDeliveryDriver,
   MessageDeliveryFailpoint,
   MessageDeliveryFailpointError,
   MessageDeliveryStore,
-} from "@yielded/agent/message-delivery";
-import { MessageRef, MessagingError } from "@yielded/agent/messaging";
+} from '@systemfsoftware/agent/message-delivery'
+import { MessageRef, MessagingError } from '@systemfsoftware/agent/messaging'
 import {
+  type PeerAuthorizationRequest,
   PeerAuthorizer,
   PeerDeliveryLifetime,
   PeerMessageCapacity,
   PeerRoutes,
-  type PeerAuthorizationRequest,
-} from "@yielded/agent/messaging-host";
+} from '@systemfsoftware/agent/messaging-host'
 import {
+  PreparedInput,
   PreparedInputAdmission,
   PreparedInputRefused,
   PreparedInputRetryable,
-  PreparedInput,
-} from "@yielded/agent/prepared-input-admission";
-import { IdempotencyKey, Principal } from "@yielded/agent/receipt";
+} from '@systemfsoftware/agent/prepared-input-admission'
+import { IdempotencyKey, Principal } from '@systemfsoftware/agent/receipt'
 import {
+  type CanonicalRecordEnvelope,
   DefinitionDigests,
   DeploymentId,
   Digest,
   PersistedJson,
   ProducerId,
-  type CanonicalRecordEnvelope,
-} from "@yielded/agent/records";
-import { canonicalRecordBytes } from "@yielded/agent/run-continuation";
-import { RunToolAuthorization } from "@yielded/agent/run-options";
-import { layer as runStorageLayer } from "@yielded/agent/run-storage";
-import { SubmissionLedger, SubmissionLookupByKey } from "@yielded/agent/submission-ledger";
-import { ThreadTailRequest, ThreadRead, ThreadStore } from "@yielded/agent/thread-store";
-import { ToolReconciler } from "@yielded/agent/tool-reconciler";
-import { WakeScheduler } from "@yielded/agent/wake-scheduler";
-import * as LanguageModel from "effect/ai/LanguageModel";
-import * as Model from "effect/ai/Model";
-import type * as Response from "effect/ai/Response";
-import * as Toolkit from "effect/ai/Toolkit";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
+} from '@systemfsoftware/agent/records'
+import { canonicalRecordBytes } from '@systemfsoftware/agent/run-continuation'
+import { RunToolAuthorization } from '@systemfsoftware/agent/run-options'
+import { layer as runStorageLayer } from '@systemfsoftware/agent/run-storage'
+import { SubmissionLedger, SubmissionLookupByKey } from '@systemfsoftware/agent/submission-ledger'
+import { ThreadRead, ThreadStore, ThreadTailRequest } from '@systemfsoftware/agent/thread-store'
+import { ToolReconciler } from '@systemfsoftware/agent/tool-reconciler'
+import { WakeScheduler } from '@systemfsoftware/agent/wake-scheduler'
+import * as LanguageModel from 'effect/ai/LanguageModel'
+import * as Model from 'effect/ai/Model'
+import type * as Response from 'effect/ai/Response'
+import * as Toolkit from 'effect/ai/Toolkit'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
+import * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
+import * as TestClock from 'effect/testing/TestClock'
 
-const Input = Schema.Struct({ text: Schema.String });
+const Input = Schema.Struct({ text: Schema.String })
 
 const policy = AgentPolicy.make({
   maxTurns: 2,
   maxToolCalls: 2,
-  maxDuration: "10 seconds",
+  maxDuration: '10 seconds',
   toolConcurrency: 1,
-});
+})
 
-const source = Agent.make("peer-source", {
+const source = Agent.make('peer-source', {
   input: Input,
   output: Schema.String,
-  instructions: "Answer as JSON.",
+  instructions: 'Answer as JSON.',
   toolkit: Toolkit.empty,
   policy,
-});
+})
 
-const destination = Agent.make("peer-destination", {
+const destination = Agent.make('peer-destination', {
   input: Input,
   output: Schema.String,
-  instructions: "Answer as JSON.",
+  instructions: 'Answer as JSON.',
   toolkit: Toolkit.empty,
   policy,
-});
+})
 
-const sourceThread = Schema.decodeSync(ThreadId)("peer-source-thread");
-const destinationThread = Schema.decodeSync(ThreadId)("peer-destination-thread");
-const otherThread = Schema.decodeSync(ThreadId)("peer-other-thread");
-const caller = Schema.decodeSync(Principal)("peer-caller");
-const otherCaller = Schema.decodeSync(Principal)("peer-other-caller");
-const transport = Schema.decodeSync(Principal)("peer-transport");
-const otherTransport = Schema.decodeSync(Principal)("peer-other-transport");
-const key = (value: string) => Schema.decodeSync(IdempotencyKey)(value);
-const digest = Schema.decodeSync(Digest)("a".repeat(64));
-const definitions = DefinitionDigests.make({ agent: digest, model: digest, tools: digest });
-const peer = { name: "colleague", target: destination };
-const back = { name: "answer", target: source };
+const sourceThread = Schema.decodeSync(ThreadId)('peer-source-thread')
+const destinationThread = Schema.decodeSync(ThreadId)('peer-destination-thread')
+const otherThread = Schema.decodeSync(ThreadId)('peer-other-thread')
+const caller = Schema.decodeSync(Principal)('peer-caller')
+const otherCaller = Schema.decodeSync(Principal)('peer-other-caller')
+const transport = Schema.decodeSync(Principal)('peer-transport')
+const otherTransport = Schema.decodeSync(Principal)('peer-other-transport')
+const key = (value: string) => Schema.decodeSync(IdempotencyKey)(value)
+const digest = Schema.decodeSync(Digest)('a'.repeat(64))
+const definitions = DefinitionDigests.make({ agent: digest, model: digest, tools: digest })
+const peer = { name: 'colleague', target: destination }
+const back = { name: 'answer', target: source }
 
 const parts: ReadonlyArray<Response.StreamPartEncoded> = [
-  { type: "text-start", id: "answer" },
-  { type: "text-delta", id: "answer", delta: '"done"' },
-  { type: "text-end", id: "answer" },
-  { type: "finish", reason: "stop", usage: { inputTokens: {}, outputTokens: {} } },
-];
+  { type: 'text-start', id: 'answer' },
+  { type: 'text-delta', id: 'answer', delta: '"done"' },
+  { type: 'text-end', id: 'answer' },
+  { type: 'finish', reason: 'stop', usage: { inputTokens: {}, outputTokens: {} } },
+]
 
 /** Real stores and coordinator; only external policy, routes, model and fault boundary vary. */
-const makeHarness = Effect.fn(function* (
+const makeHarness = Effect.fn(function*(
   options: {
-    readonly lifetimeMillis?: number;
-    readonly maxMessagesPerSource?: number;
-    readonly maxPendingPerOwner?: number;
+    readonly lifetimeMillis?: number
+    readonly maxMessagesPerSource?: number
+    readonly maxPendingPerOwner?: number
   } = {},
 ) {
   const controls = {
@@ -121,20 +121,19 @@ const makeHarness = Effect.fn(function* (
     route: destinationThread,
     routeCalls: 0,
     denied: (_request: PeerAuthorizationRequest): boolean => false,
-    deliveryPrincipal: (principal: Principal): Principal =>
-      principal === otherCaller ? otherTransport : transport,
+    deliveryPrincipal: (principal: Principal): Principal => principal === otherCaller ? otherTransport : transport,
     authorizations: new Array<PeerAuthorizationRequest>(),
     modelCalls: new Array<string>(),
-  };
+  }
 
   const faults = Layer.succeed(MessageDeliveryFailpoint, {
     hit: (point) =>
       Effect.suspend(() =>
         point === controls.fault
           ? Effect.fail(MessageDeliveryFailpointError.make({ point }))
-          : Effect.void,
+          : Effect.void
       ),
-  });
+  })
 
   const originalShared = yield* Layer.build(
     Layer.mergeAll(
@@ -150,43 +149,43 @@ const makeHarness = Effect.fn(function* (
       ToolReconciler.uncertain,
       RunToolAuthorization.allowAll,
       DurableRuntimeConfig.layer({
-        deploymentId: yield* Schema.decodeEffect(DeploymentId)("peer-test").pipe(Effect.orDie),
-        producerId: yield* Schema.decodeEffect(ProducerId)("peer-test").pipe(Effect.orDie),
+        deploymentId: yield* Schema.decodeEffect(DeploymentId)('peer-test').pipe(Effect.orDie),
+        producerId: yield* Schema.decodeEffect(ProducerId)('peer-test').pipe(Effect.orDie),
         settlementPollInterval: Duration.millis(100),
       }),
       Layer.succeed(PeerAuthorizer, {
         authorize: (request) =>
           Effect.suspend(() => {
-            controls.authorizations.push(request);
+            controls.authorizations.push(request)
             if (controls.denied(request)) {
               return Effect.fail(
-                MessagingError.make({ operation: request.operation, reason: "denied" }),
-              );
+                MessagingError.make({ operation: request.operation, reason: 'denied' }),
+              )
             }
 
             return Effect.succeed(
-              request.access === "send"
+              request.access === 'send'
                 ? controls.deliveryPrincipal(request.principal)
                 : request.principal,
-            );
+            )
           }),
       }),
       Layer.succeed(PeerRoutes, {
         resolve: () =>
           Effect.sync(() => {
-            controls.routeCalls += 1;
+            controls.routeCalls += 1
 
-            return controls.route;
+            return controls.route
           }),
       }),
     ).pipe(Layer.provideMerge(faults), Layer.provideMerge(NodeCrypto.layer)),
-  );
+  )
 
-  const shared = originalShared;
+  const shared = originalShared
 
   const bindings = yield* Effect.forEach([source, destination], (definition) => {
     const model = Model.make(
-      "scripted",
+      'scripted',
       definition.id,
       Layer.effect(
         LanguageModel.LanguageModel,
@@ -194,34 +193,34 @@ const makeHarness = Effect.fn(function* (
           generateText: () => Effect.succeed([]),
           streamText: () =>
             Stream.suspend(() => {
-              controls.modelCalls.push(definition.id);
+              controls.modelCalls.push(definition.id)
 
-              return Stream.fromIterable(parts);
+              return Stream.fromIterable(parts)
             }),
         }),
       ),
-    );
+    )
 
-    return DurableWorkerBinding.make(Agent.withModel(definition, model), definitions);
-  });
+    return DurableWorkerBinding.make(Agent.withModel(definition, model), definitions)
+  })
 
-  const makeRuntime = Effect.fn(function* (lifetimeMillis = options.lifetimeMillis ?? 60_000) {
+  const makeRuntime = Effect.fn(function*(lifetimeMillis = options.lifetimeMillis ?? 60_000) {
     const context = yield* Layer.build(
       DurableAgentRuntime.layerWithBindings(bindings).pipe(Layer.provide(runStorageLayer)),
     ).pipe(
       Effect.provideService(PeerDeliveryLifetime, lifetimeMillis),
       Effect.provideService(PeerMessageCapacity, options.maxMessagesPerSource ?? 256),
       Effect.provide(shared),
-    );
+    )
 
-    return Context.get(context, DurableAgentRuntime);
-  });
+    return Context.get(context, DurableAgentRuntime)
+  })
 
-  const runtime = yield* makeRuntime();
+  const runtime = yield* makeRuntime()
 
   const makeAdmission = (
-    host: DurableAgentRuntime["Service"],
-  ): PreparedInputAdmission["Service"] => ({
+    host: DurableAgentRuntime['Service'],
+  ): PreparedInputAdmission['Service'] => ({
     submit: (envelope) =>
       host
         .submit({ definition: { id: envelope.agentId, input: PersistedJson } }, envelope.input, {
@@ -238,99 +237,98 @@ const makeHarness = Effect.fn(function* (
         })
         .pipe(
           Effect.mapError((error) =>
-            error._tag === "AdmissionPolicyError" && error.reason === "refused"
+            error._tag === 'AdmissionPolicyError' && error.reason === 'refused'
               ? PreparedInputRefused.make({ code: error.code })
-              : PreparedInputRetryable.make({ reason: "storage" }),
+              : PreparedInputRetryable.make({ reason: 'storage' })
           ),
         ),
     submissionStatus: (receipt) =>
       host
         .submissionStatus(receipt)
-        .pipe(Effect.mapError(() => PreparedInputRetryable.make({ reason: "storage" }))),
-  });
+        .pipe(Effect.mapError(() => PreparedInputRetryable.make({ reason: 'storage' }))),
+  })
 
-  const makeDriver = Effect.fn(function* (host = runtime) {
+  const makeDriver = Effect.fn(function*(host = runtime) {
     const context = yield* Layer.build(MessageDeliveryDriver.layer()).pipe(
       Effect.provideService(PreparedInputAdmission, makeAdmission(host)),
       Effect.provide(shared),
-    );
+    )
 
-    return Context.get(context, MessageDeliveryDriver);
-  });
+    return Context.get(context, MessageDeliveryDriver)
+  })
 
-  const store = Context.get(shared, ThreadStore);
-  const deliveries = Context.get(shared, MessageDeliveryStore);
-  const ledger = Context.get(shared, SubmissionLedger);
+  const store = Context.get(shared, ThreadStore)
+  const deliveries = Context.get(shared, MessageDeliveryStore)
+  const ledger = Context.get(shared, SubmissionLedger)
 
-  const seed = Effect.fn(function* (
+  const seed = Effect.fn(function*(
     threadId: ThreadId,
     definition: typeof source | typeof destination,
   ) {
     const receipt = yield* runtime.submit(
       { definition },
-      { text: "seed" },
+      { text: 'seed' },
       {
         threadId,
         principal: caller,
-        idempotencyKey: key("seed"),
+        idempotencyKey: key('seed'),
         definitions,
       },
-    );
+    )
 
-    yield* runtime.processThreadResolved(threadId);
-    expect((yield* runtime.submissionStatus(receipt))._tag).toBe("settled");
+    yield* runtime.processThreadResolved(threadId)
+    expect((yield* runtime.submissionStatus(receipt))._tag).toBe('settled')
 
-    return receipt;
-  });
+    return receipt
+  })
 
-  const sourceReceipt = yield* seed(sourceThread, source);
-  const destinationReceipt = yield* seed(destinationThread, destination);
-  const host = yield* runtime.messagingHost({ sourceThreadId: sourceThread, principal: caller });
+  const sourceReceipt = yield* seed(sourceThread, source)
+  const destinationReceipt = yield* seed(destinationThread, destination)
+  const host = yield* runtime.messagingHost({ sourceThreadId: sourceThread, principal: caller })
 
   const receiver = yield* runtime.messagingHost({
     sourceThreadId: destinationThread,
     principal: caller,
-  });
+  })
 
-  const driver = yield* makeDriver();
+  const driver = yield* makeDriver()
 
-  const history = Effect.fnUntraced(function* (threadId: ThreadId) {
-    const page = yield* store.inspectTail(ThreadTailRequest.make({ threadId }));
+  const history = Effect.fnUntraced(function*(threadId: ThreadId) {
+    const page = yield* store.inspectTail(ThreadTailRequest.make({ threadId }))
 
-    if (page.tailSequence > 1024) return yield* Effect.die("Fixture history exceeds 1024 records");
-    let bytes = 0;
-    const records: Array<CanonicalRecordEnvelope> = [];
+    if (page.tailSequence > 1024) return yield* Effect.die('Fixture history exceeds 1024 records')
+    let bytes = 0
+    const records: Array<CanonicalRecordEnvelope> = []
 
     yield* Stream.runForEach(store.read(ThreadRead.make({ threadId, limit: 1024 })), (entry) => {
-      bytes += canonicalRecordBytes(entry.record);
-      if (bytes > 32 * 1024 * 1024) return Effect.die("Fixture history exceeds 32 MiB");
-      records.push(entry);
+      bytes += canonicalRecordBytes(entry.record)
+      if (bytes > 32 * 1024 * 1024) return Effect.die('Fixture history exceeds 32 MiB')
+      records.push(entry)
 
-      return Effect.void;
-    });
+      return Effect.void
+    })
 
-    return { ...page, records };
-  });
+    return { ...page, records }
+  })
 
   const proofs = (threadId = sourceThread) =>
     history(threadId).pipe(
       Effect.map((log) =>
         log.records
           .map(({ record }) => record.payload)
-          .filter((payload) => payload._tag === "PeerMessagePrepared"),
+          .filter((payload) => payload._tag === 'PeerMessagePrepared')
       ),
-    );
+    )
 
-  const row = Effect.fn(function* (message: MessageRef) {
-    const found = yield* deliveries.get(message);
+  const row = Effect.fn(function*(message: MessageRef) {
+    const found = yield* deliveries.get(message)
 
-    if (found === null) throw new Error("Expected retained message delivery");
+    if (found === null) throw new Error('Expected retained message delivery')
 
-    return found;
-  });
+    return found
+  })
 
-  const send = (id = "message") =>
-    host.send({ ...peer, encodedInput: { text: "hello" }, idempotencyKey: key(id) });
+  const send = (id = 'message') => host.send({ ...peer, encodedInput: { text: 'hello' }, idempotencyKey: key(id) })
 
   const submitEnvelope = (envelope: PreparedInput, overrides: Partial<DurableSubmitOptions> = {}) =>
     runtime.submit({ definition: { id: envelope.agentId, input: PersistedJson } }, envelope.input, {
@@ -342,7 +340,7 @@ const makeHarness = Effect.fn(function* (
         ? {}
         : { messageAdmission: envelope.messageAdmission }),
       ...overrides,
-    });
+    })
 
   return {
     controls,
@@ -363,158 +361,159 @@ const makeHarness = Effect.fn(function* (
     row,
     send,
     submitEnvelope,
-  };
-});
+  }
+})
 
-describe("durable peer messaging boundaries", () => {
+describe('durable peer messaging boundaries', () => {
   // Requested regression for https://github.com/yielded-dev/agent/issues/785:
   // settled history must outlive a finite send-retention allowance.
   it.effect(
-    "keeps sending across settled Runs beyond the old lifetime cap",
+    'keeps sending across settled Runs beyond the old lifetime cap',
     () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness({ maxMessagesPerSource: 2, lifetimeMillis: 1_000 });
-        const first = yield* h.send("retained-0");
+      Effect.gen(function*() {
+        const h = yield* makeHarness({ maxMessagesPerSource: 2, lifetimeMillis: 1_000 })
+        const first = yield* h.send('retained-0')
 
-        yield* h.driver.process(first.message);
-        yield* h.runtime.processThreadResolved(destinationThread);
-        const original = yield* h.host.inspect({ ...peer, message: first.message });
+        yield* h.driver.process(first.message)
+        yield* h.runtime.processThreadResolved(destinationThread)
+        const original = yield* h.host.inspect({ ...peer, message: first.message })
 
-        expect(original.status).toBe("processed");
-        expect(yield* h.send("retained-0")).toEqual(original);
+        expect(original.status).toBe('processed')
+        expect(yield* h.send('retained-0')).toEqual(original)
 
-        const second = yield* h.send("retained-1");
+        const second = yield* h.send('retained-1')
 
-        yield* h.driver.process(second.message);
-        yield* h.runtime.processThreadResolved(destinationThread);
-        expect(yield* h.send("window-full").pipe(Effect.flip)).toMatchObject({
-          reason: "capacity",
-        });
-        yield* TestClock.adjust("1 second");
+        yield* h.driver.process(second.message)
+        yield* h.runtime.processThreadResolved(destinationThread)
+        expect(yield* h.send('window-full').pipe(Effect.flip)).toMatchObject({
+          reason: 'capacity',
+        })
+        yield* TestClock.adjust('1 second')
 
         for (let index = 2; index < 258; index++) {
-          const next = yield* h.send(`retained-${index}`);
+          const next = yield* h.send(`retained-${index}`)
 
-          yield* h.driver.process(next.message);
-          yield* h.runtime.processThreadResolved(destinationThread);
+          yield* h.driver.process(next.message)
+          yield* h.runtime.processThreadResolved(destinationThread)
           expect((yield* h.host.inspect({ ...peer, message: next.message })).status).toBe(
-            "processed",
-          );
-          yield* TestClock.adjust("1 second");
+            'processed',
+          )
+          yield* TestClock.adjust('1 second')
         }
-        expect(yield* h.host.inspect({ ...peer, message: first.message })).toEqual(original);
-        expect(yield* h.send("retained-0")).toEqual(original);
-        expect(yield* h.proofs()).toHaveLength(258);
+        expect(yield* h.host.inspect({ ...peer, message: first.message })).toEqual(original)
+        expect(yield* h.send('retained-0')).toEqual(original)
+        expect(yield* h.proofs()).toHaveLength(258)
 
-        const now = yield* Clock.currentTimeMillis;
+        const now = yield* Clock.currentTimeMillis
 
-        yield* TestClock.setTime(0);
-        expect(yield* h.send("clock-rollback").pipe(Effect.flip)).toMatchObject({
-          reason: "capacity",
-        });
-        yield* TestClock.setTime(now);
+        yield* TestClock.setTime(0)
+        expect(yield* h.send('clock-rollback').pipe(Effect.flip)).toMatchObject({
+          reason: 'capacity',
+        })
+        yield* TestClock.setTime(now)
 
-        const parked = yield* h.send("still-owed");
+        const parked = yield* h.send('still-owed')
 
-        yield* TestClock.adjust("1 second");
-        expect((yield* h.driver.process(parked.message)).status).toBe("parked");
-        yield* h.send("also-owed");
-        expect(yield* h.send("live-full").pipe(Effect.flip)).toMatchObject({ reason: "capacity" });
+        yield* TestClock.adjust('1 second')
+        expect((yield* h.driver.process(parked.message)).status).toBe('parked')
+        yield* h.send('also-owed')
+        expect(yield* h.send('live-full').pipe(Effect.flip)).toMatchObject({ reason: 'capacity' })
       }).pipe(Effect.scoped),
     { timeout: 60_000 },
-  );
+  )
 
   it.effect(
-    "replays the frozen route, input, principal and lifetime after canonical publication",
+    'replays the frozen route, input, principal and lifetime after canonical publication',
     () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness();
+      Effect.gen(function*() {
+        const h = yield* makeHarness()
 
-        h.controls.fault = "peer:after-prepared-append";
-        expect(yield* h.send().pipe(Effect.flip)).toMatchObject({ reason: "storage" });
-        const [proof] = yield* h.proofs();
+        h.controls.fault = 'peer:after-prepared-append'
+        expect(yield* h.send().pipe(Effect.flip)).toMatchObject({ reason: 'storage' })
+        const [proof] = yield* h.proofs()
 
-        if (proof === undefined)
-          throw new Error("Expected canonical proof before failed acknowledgement");
-        const envelope = yield* Schema.decodeUnknownEffect(PreparedInput)(proof.encodedEnvelope);
+        if (proof === undefined) {
+          throw new Error('Expected canonical proof before failed acknowledgement')
+        }
+        const envelope = yield* Schema.decodeUnknownEffect(PreparedInput)(proof.encodedEnvelope)
 
         expect(
           (yield* h.deliveries.list({ ownerThreadId: sourceThread, limit: 10 })).items,
-        ).toHaveLength(1);
-        h.controls.fault = undefined;
-        h.controls.route = otherThread;
-        yield* TestClock.adjust("1 second");
-        const restarted = yield* h.makeRuntime(120_000);
+        ).toHaveLength(1)
+        h.controls.fault = undefined
+        h.controls.route = otherThread
+        yield* TestClock.adjust('1 second')
+        const restarted = yield* h.makeRuntime(120_000)
 
         const host = yield* restarted.messagingHost({
           sourceThreadId: sourceThread,
           principal: caller,
-        });
+        })
 
         h.controls.denied = (request) =>
-          request.access === "send" && request.destination?.threadId === destinationThread;
+          request.access === 'send' && request.destination?.threadId === destinationThread
         expect(
           yield* host
-            .send({ ...peer, encodedInput: { text: "hello" }, idempotencyKey: key("message") })
+            .send({ ...peer, encodedInput: { text: 'hello' }, idempotencyKey: key('message') })
             .pipe(Effect.flip),
-        ).toMatchObject({ reason: "denied" });
+        ).toMatchObject({ reason: 'denied' })
         expect(
           (yield* h.deliveries.list({ ownerThreadId: sourceThread, limit: 10 })).items,
-        ).toHaveLength(1);
-        h.controls.denied = () => false;
+        ).toHaveLength(1)
+        h.controls.denied = () => false
 
         const replayed = yield* host.send({
           ...peer,
-          encodedInput: { text: "hello" },
-          idempotencyKey: key("message"),
-        });
+          encodedInput: { text: 'hello' },
+          idempotencyKey: key('message'),
+        })
 
-        const retained = yield* h.row(replayed.message);
+        const retained = yield* h.row(replayed.message)
 
-        expect(retained.envelope).toEqual(envelope);
-        expect(retained.envelope.threadId).toBe(destinationThread);
-        expect(retained.initialDeadlineAtMillis).toBe(proof.deadlineAtMillis);
-        expect(retained.deadlineAtMillis).toBe(proof.deadlineAtMillis);
-        expect(h.controls.routeCalls).toBe(1);
-        expect(yield* h.proofs()).toHaveLength(1);
-        const before = yield* h.history(sourceThread);
+        expect(retained.envelope).toEqual(envelope)
+        expect(retained.envelope.threadId).toBe(destinationThread)
+        expect(retained.initialDeadlineAtMillis).toBe(proof.deadlineAtMillis)
+        expect(retained.deadlineAtMillis).toBe(proof.deadlineAtMillis)
+        expect(h.controls.routeCalls).toBe(1)
+        expect(yield* h.proofs()).toHaveLength(1)
+        const before = yield* h.history(sourceThread)
 
         expect(
           yield* host
-            .send({ ...peer, encodedInput: { text: "changed" }, idempotencyKey: key("message") })
+            .send({ ...peer, encodedInput: { text: 'changed' }, idempotencyKey: key('message') })
             .pipe(Effect.flip),
-        ).toMatchObject({ reason: "conflict" });
-        expect((yield* h.history(sourceThread)).records).toEqual(before.records);
+        ).toMatchObject({ reason: 'conflict' })
+        expect((yield* h.history(sourceThread)).records).toEqual(before.records)
 
         expect(
           h.controls.authorizations.some(
             (request) =>
-              request.access === "send" &&
+              request.access === 'send' &&
               request.principal === caller &&
               request.destination?.threadId === destinationThread,
           ),
-        ).toBe(true);
-        h.controls.deliveryPrincipal = () => otherTransport;
+        ).toBe(true)
+        h.controls.deliveryPrincipal = () => otherTransport
         expect(
           yield* host
-            .send({ ...peer, encodedInput: { text: "hello" }, idempotencyKey: key("message") })
+            .send({ ...peer, encodedInput: { text: 'hello' }, idempotencyKey: key('message') })
             .pipe(Effect.flip),
-        ).toMatchObject({ reason: "denied" });
-        expect(yield* h.row(replayed.message)).toEqual(retained);
+        ).toMatchObject({ reason: 'denied' })
+        expect(yield* h.row(replayed.message)).toEqual(retained)
       }).pipe(Effect.scoped),
-  );
+  )
 
-  it.effect("deduplicates destination admission when its acknowledgement is lost", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness();
-      const pending = yield* h.send();
-      const frozen = yield* h.row(pending.message);
+  it.effect('deduplicates destination admission when its acknowledgement is lost', () =>
+    Effect.gen(function*() {
+      const h = yield* makeHarness()
+      const pending = yield* h.send()
+      const frozen = yield* h.row(pending.message)
 
-      h.controls.fault = "message-delivery:admission:after";
+      h.controls.fault = 'message-delivery:admission:after'
       expect(yield* h.driver.process(pending.message).pipe(Effect.flip)).toMatchObject({
-        _tag: "MessageDeliveryFailpointError",
-        point: "message-delivery:admission:after",
-      });
+        _tag: 'MessageDeliveryFailpointError',
+        point: 'message-delivery:admission:after',
+      })
 
       const admitted = yield* h.ledger.lookup(
         SubmissionLookupByKey.make({
@@ -522,51 +521,50 @@ describe("durable peer messaging boundaries", () => {
           principal: frozen.envelope.deliveryPrincipal,
           idempotencyKey: frozen.envelope.admissionKey,
         }),
-      );
+      )
 
-      expect(Option.isSome(admitted)).toBe(true);
-      if (Option.isNone(admitted)) throw new Error("Expected committed destination admission");
-      expect((yield* h.row(pending.message)).receipt).toBeNull();
-      h.controls.fault = undefined;
-      yield* TestClock.adjust("31 seconds");
-      const restarted = yield* h.makeRuntime();
-      const pump = yield* h.makeDriver(restarted);
-      const accepted = yield* pump.process(pending.message);
+      expect(Option.isSome(admitted)).toBe(true)
+      if (Option.isNone(admitted)) throw new Error('Expected committed destination admission')
+      expect((yield* h.row(pending.message)).receipt).toBeNull()
+      h.controls.fault = undefined
+      yield* TestClock.adjust('31 seconds')
+      const restarted = yield* h.makeRuntime()
+      const pump = yield* h.makeDriver(restarted)
+      const accepted = yield* pump.process(pending.message)
 
-      expect(accepted.status).toBe("parked");
+      expect(accepted.status).toBe('parked')
       expect(accepted.receipt).toMatchObject({
         submissionId: admitted.value.submissionId,
         receiptId: admitted.value.receiptId,
         threadId: admitted.value.threadId,
-      });
-      yield* restarted.processThreadResolved(destinationThread);
+      })
+      yield* restarted.processThreadResolved(destinationThread)
 
       const messages = (yield* h.history(destinationThread)).records.filter(
         ({ record }) =>
-          record.payload._tag === "UserInputRecorded" &&
+          record.payload._tag === 'UserInputRecorded' &&
           record.payload.messageAdmission !== undefined,
-      );
+      )
 
-      expect(messages).toHaveLength(1);
-      expect(h.controls.modelCalls).toEqual([source.id, destination.id, destination.id]);
-    }).pipe(Effect.scoped),
-  );
+      expect(messages).toHaveLength(1)
+      expect(h.controls.modelCalls).toEqual([source.id, destination.id, destination.id])
+    }).pipe(Effect.scoped))
 
   it.effect(
-    "refuses forged admission and altered sender, return address, correlation and delivery identity before mutation",
+    'refuses forged admission and altered sender, return address, correlation and delivery identity before mutation',
     () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness();
-        const pending = yield* h.send();
-        const { envelope } = yield* h.row(pending.message);
-        const metadata = envelope.messageAdmission;
+      Effect.gen(function*() {
+        const h = yield* makeHarness()
+        const pending = yield* h.send()
+        const { envelope } = yield* h.row(pending.message)
+        const metadata = envelope.messageAdmission
 
-        if (metadata === undefined) throw new Error("Expected peer metadata");
+        if (metadata === undefined) throw new Error('Expected peer metadata')
 
         const nonexistent = MessageRef.make({
           ownerThreadId: sourceThread,
-          messageId: key("not-prepared"),
-        });
+          messageId: key('not-prepared'),
+        })
 
         const cases: ReadonlyArray<Partial<DurableSubmitOptions>> = [
           {
@@ -588,16 +586,16 @@ describe("durable peer messaging boundaries", () => {
           },
           { messageAdmission: { ...metadata, inReplyTo: nonexistent } },
           { principal: otherTransport },
-          { idempotencyKey: key("different-admission") },
-        ];
+          { idempotencyKey: key('different-admission') },
+        ]
 
-        const before = yield* h.history(destinationThread);
+        const before = yield* h.history(destinationThread)
 
         for (const overrides of cases) {
           expect(yield* h.submitEnvelope(envelope, overrides).pipe(Effect.flip)).toMatchObject({
-            _tag: "AdmissionPolicyError",
-            reason: "refused",
-          });
+            _tag: 'AdmissionPolicyError',
+            reason: 'refused',
+          })
 
           expect(
             Option.isNone(
@@ -609,274 +607,269 @@ describe("durable peer messaging boundaries", () => {
                 }),
               ),
             ),
-          ).toBe(true);
+          ).toBe(true)
         }
         expect(
-          yield* h.submitEnvelope({ ...envelope, input: { text: "changed" } }).pipe(Effect.flip),
-        ).toMatchObject({ _tag: "AdmissionPolicyError", reason: "refused" });
+          yield* h.submitEnvelope({ ...envelope, input: { text: 'changed' } }).pipe(Effect.flip),
+        ).toMatchObject({ _tag: 'AdmissionPolicyError', reason: 'refused' })
 
-        expect((yield* h.history(destinationThread)).records).toEqual(before.records);
-        expect((yield* h.row(pending.message)).status).toBe("pending");
+        expect((yield* h.history(destinationThread)).records).toEqual(before.records)
+        expect((yield* h.row(pending.message)).status).toBe('pending')
       }).pipe(Effect.scoped),
-  );
+  )
 
   it.effect(
-    "requires canonical received input for replies; a correlation ref confers no authority",
+    'requires canonical received input for replies; a correlation ref confers no authority',
     () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness();
+      Effect.gen(function*() {
+        const h = yield* makeHarness()
 
         const correlation = MessageRef.make({
           ownerThreadId: sourceThread,
-          messageId: key("correlation-only"),
-        });
+          messageId: key('correlation-only'),
+        })
 
         const pending = yield* h.host.send({
           ...peer,
-          encodedInput: { text: "hello" },
-          idempotencyKey: key("message"),
+          encodedInput: { text: 'hello' },
+          idempotencyKey: key('message'),
           inReplyTo: correlation,
-        });
+        })
 
-        const before = yield* h.history(destinationThread);
+        const before = yield* h.history(destinationThread)
 
         for (const inReplyTo of [correlation, pending.message]) {
           expect(
             yield* h.receiver
               .reply({
                 ...back,
-                encodedInput: { text: "reply" },
-                idempotencyKey: key("reply"),
+                encodedInput: { text: 'reply' },
+                idempotencyKey: key('reply'),
                 inReplyTo,
               })
               .pipe(Effect.flip),
-          ).toMatchObject({ reason: "invalid-reference" });
+          ).toMatchObject({ reason: 'invalid-reference' })
         }
 
-        expect((yield* h.history(destinationThread)).records).toEqual(before.records);
-        expect(yield* h.proofs(destinationThread)).toHaveLength(0);
+        expect((yield* h.history(destinationThread)).records).toEqual(before.records)
+        expect(yield* h.proofs(destinationThread)).toHaveLength(0)
         expect(
           (yield* h.deliveries.list({ ownerThreadId: destinationThread, limit: 10 })).items,
-        ).toEqual([]);
-        yield* h.driver.process(pending.message);
-        yield* h.runtime.processThreadResolved(destinationThread);
+        ).toEqual([])
+        yield* h.driver.process(pending.message)
+        yield* h.runtime.processThreadResolved(destinationThread)
         expect(
           yield* h.receiver
             .reply({
               ...back,
-              encodedInput: { text: "reply" },
-              idempotencyKey: key("reply"),
+              encodedInput: { text: 'reply' },
+              idempotencyKey: key('reply'),
               inReplyTo: correlation,
             })
             .pipe(Effect.flip),
-        ).toMatchObject({ reason: "invalid-reference" });
+        ).toMatchObject({ reason: 'invalid-reference' })
       }).pipe(Effect.scoped),
-  );
+  )
 
   it.effect(
-    "keeps reply-only authority and the recorded return address through replay and ingress",
+    'keeps reply-only authority and the recorded return address through replay and ingress',
     () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness();
-        const inbound = yield* h.send();
+      Effect.gen(function*() {
+        const h = yield* makeHarness()
+        const inbound = yield* h.send()
 
-        yield* h.driver.process(inbound.message);
-        yield* h.runtime.processThreadResolved(destinationThread);
-        h.controls.route = otherThread;
-        h.controls.denied = (request) =>
-          request.source.threadId === destinationThread && request.operation === "send";
+        yield* h.driver.process(inbound.message)
+        yield* h.runtime.processThreadResolved(destinationThread)
+        h.controls.route = otherThread
+        h.controls.denied = (request) => request.source.threadId === destinationThread && request.operation === 'send'
         expect(
           yield* h.receiver
-            .send({ ...back, encodedInput: { text: "reply" }, idempotencyKey: key("reply") })
+            .send({ ...back, encodedInput: { text: 'reply' }, idempotencyKey: key('reply') })
             .pipe(Effect.flip),
-        ).toMatchObject({ reason: "denied" });
+        ).toMatchObject({ reason: 'denied' })
 
         const request = {
           ...back,
-          encodedInput: { text: "reply" },
-          idempotencyKey: key("reply"),
+          encodedInput: { text: 'reply' },
+          idempotencyKey: key('reply'),
           inReplyTo: inbound.message,
-        };
+        }
 
-        const reply = yield* h.receiver.reply(request);
+        const reply = yield* h.receiver.reply(request)
 
-        expect((yield* h.row(reply.message)).envelope.threadId).toBe(sourceThread);
-        expect((yield* h.receiver.reply(request)).message).toEqual(reply.message);
-        expect((yield* h.proofs(destinationThread))[0]?.operation).toBe("reply");
-        const restarted = yield* h.makeRuntime();
-        const pump = yield* h.makeDriver(restarted);
-        const accepted = yield* pump.process(reply.message);
+        expect((yield* h.row(reply.message)).envelope.threadId).toBe(sourceThread)
+        expect((yield* h.receiver.reply(request)).message).toEqual(reply.message)
+        expect((yield* h.proofs(destinationThread))[0]?.operation).toBe('reply')
+        const restarted = yield* h.makeRuntime()
+        const pump = yield* h.makeDriver(restarted)
+        const accepted = yield* pump.process(reply.message)
 
-        expect(accepted.status).toBe("parked");
-        yield* restarted.processThreadResolved(sourceThread);
-        const inbox = yield* h.host.inbox({ name: "answer", target: destination, limit: 10 });
+        expect(accepted.status).toBe('parked')
+        yield* restarted.processThreadResolved(sourceThread)
+        const inbox = yield* h.host.inbox({ name: 'answer', target: destination, limit: 10 })
 
-        expect(inbox.items[0]?.admission.inReplyTo).toEqual(inbound.message);
-        expect(inbox.items[0]?.admission.sender.threadId).toBe(destinationThread);
-        expect(h.controls.routeCalls).toBe(1);
+        expect(inbox.items[0]?.admission.inReplyTo).toEqual(inbound.message)
+        expect(inbox.items[0]?.admission.sender.threadId).toBe(destinationThread)
+        expect(h.controls.routeCalls).toBe(1)
       }).pipe(Effect.scoped),
-  );
+  )
 
   it.effect(
-    "separates read, send and control grants and reauthorizes each inbox sender Thread",
+    'separates read, send and control grants and reauthorizes each inbox sender Thread',
     () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness();
+      Effect.gen(function*() {
+        const h = yield* makeHarness()
 
-        h.controls.denied = (request) => request.access === "read" || request.access === "control";
-        expect((yield* h.host.context)._tag).toBe("programmatic");
-        const pending = yield* h.send();
+        h.controls.denied = (request) => request.access === 'read' || request.access === 'control'
+        expect((yield* h.host.context)._tag).toBe('programmatic')
+        const pending = yield* h.send()
 
         expect(
           yield* h.host.inspect({ ...peer, message: pending.message }).pipe(Effect.flip),
-        ).toMatchObject({ reason: "denied" });
+        ).toMatchObject({ reason: 'denied' })
         expect(
           yield* h.host.retry({ ...peer, message: pending.message }).pipe(Effect.flip),
-        ).toMatchObject({ reason: "denied" });
+        ).toMatchObject({ reason: 'denied' })
         expect(yield* h.receiver.inbox({ ...back, limit: 10 }).pipe(Effect.flip)).toMatchObject({
-          reason: "denied",
-        });
-        expect((yield* h.row(pending.message)).version).toBe(1);
-        h.controls.denied = () => false;
-        yield* h.driver.process(pending.message);
-        yield* h.runtime.processThreadResolved(destinationThread);
-        yield* h.seed(otherThread, source);
+          reason: 'denied',
+        })
+        expect((yield* h.row(pending.message)).version).toBe(1)
+        h.controls.denied = () => false
+        yield* h.driver.process(pending.message)
+        yield* h.runtime.processThreadResolved(destinationThread)
+        yield* h.seed(otherThread, source)
 
         const other = yield* h.runtime.messagingHost({
           sourceThreadId: otherThread,
           principal: caller,
-        });
+        })
 
         const another = yield* other.send({
           ...peer,
-          encodedInput: { text: "another sender" },
-          idempotencyKey: key("message"),
-        });
+          encodedInput: { text: 'another sender' },
+          idempotencyKey: key('message'),
+        })
 
-        yield* h.driver.process(another.message);
-        yield* h.runtime.processThreadResolved(destinationThread);
-        const firstPage = yield* h.receiver.inbox({ ...back, limit: 1 });
+        yield* h.driver.process(another.message)
+        yield* h.runtime.processThreadResolved(destinationThread)
+        const firstPage = yield* h.receiver.inbox({ ...back, limit: 1 })
 
-        expect(firstPage.items[0]?.admission.sender.threadId).toBe(sourceThread);
-        expect(firstPage.next).not.toBeNull();
-        h.controls.denied = (request) =>
-          request.access === "read" && request.destination?.threadId === otherThread;
+        expect(firstPage.items[0]?.admission.sender.threadId).toBe(sourceThread)
+        expect(firstPage.next).not.toBeNull()
+        h.controls.denied = (request) => request.access === 'read' && request.destination?.threadId === otherThread
         expect(yield* h.receiver.inbox({ ...back, limit: 10 }).pipe(Effect.flip)).toMatchObject({
-          reason: "denied",
-        });
+          reason: 'denied',
+        })
         expect(
           h.controls.authorizations.some(
             (request) =>
-              request.operation === "inbox" &&
+              request.operation === 'inbox' &&
               request.destination?.threadId === otherThread &&
               request.destination.agentId === source.id,
           ),
-        ).toBe(true);
+        ).toBe(true)
       }).pipe(Effect.scoped),
-  );
+  )
 
-  it.effect("rejects canonical publication when the delivery store is full", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness({ maxMessagesPerSource: 2, maxPendingPerOwner: 1 });
+  it.effect('rejects canonical publication when the delivery store is full', () =>
+    Effect.gen(function*() {
+      const h = yield* makeHarness({ maxMessagesPerSource: 2, maxPendingPerOwner: 1 })
 
-      yield* h.send("first");
-      expect(yield* h.send("second").pipe(Effect.flip)).toMatchObject({ reason: "capacity" });
-      expect(yield* h.proofs()).toHaveLength(1);
-      const before = yield* h.history(sourceThread);
+      yield* h.send('first')
+      expect(yield* h.send('second').pipe(Effect.flip)).toMatchObject({ reason: 'capacity' })
+      expect(yield* h.proofs()).toHaveLength(1)
+      const before = yield* h.history(sourceThread)
 
-      expect(yield* h.send("third").pipe(Effect.flip)).toMatchObject({ reason: "capacity" });
-      expect((yield* h.history(sourceThread)).records).toEqual(before.records);
+      expect(yield* h.send('third').pipe(Effect.flip)).toMatchObject({ reason: 'capacity' })
+      expect((yield* h.history(sourceThread)).records).toEqual(before.records)
 
       expect(
         (yield* h.deliveries.list({ ownerThreadId: sourceThread, limit: 10 })).items,
-      ).toHaveLength(1);
-      expect((yield* h.send("first")).status).toBe("pending");
-      expect(yield* h.send("second").pipe(Effect.flip)).toMatchObject({ reason: "capacity" });
-      expect(yield* h.proofs()).toHaveLength(1);
-    }).pipe(Effect.scoped),
-  );
+      ).toHaveLength(1)
+      expect((yield* h.send('first')).status).toBe('pending')
+      expect(yield* h.send('second').pipe(Effect.flip)).toMatchObject({ reason: 'capacity' })
+      expect(yield* h.proofs()).toHaveLength(1)
+    }).pipe(Effect.scoped))
 
-  it.effect("keeps principal identities distinct even when callers reuse the same client key", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness();
-      const first = yield* h.send();
+  it.effect('keeps principal identities distinct even when callers reuse the same client key', () =>
+    Effect.gen(function*() {
+      const h = yield* makeHarness()
+      const first = yield* h.send()
 
       const other = yield* h.runtime.messagingHost({
         sourceThreadId: sourceThread,
         principal: otherCaller,
-      });
+      })
 
       const second = yield* other.send({
         ...peer,
-        encodedInput: { text: "hello" },
-        idempotencyKey: key("message"),
-      });
+        encodedInput: { text: 'hello' },
+        idempotencyKey: key('message'),
+      })
 
-      expect(second.message).not.toEqual(first.message);
-      expect((yield* h.row(first.message)).envelope.deliveryPrincipal).toBe(transport);
-      expect((yield* h.row(second.message)).envelope.deliveryPrincipal).toBe(otherTransport);
+      expect(second.message).not.toEqual(first.message)
+      expect((yield* h.row(first.message)).envelope.deliveryPrincipal).toBe(transport)
+      expect((yield* h.row(second.message)).envelope.deliveryPrincipal).toBe(otherTransport)
       expect((yield* h.proofs()).map((proof) => proof.sourcePrincipal)).toEqual([
         caller,
         otherCaller,
-      ]);
-    }).pipe(Effect.scoped),
-  );
+      ])
+    }).pipe(Effect.scoped))
 
   it.effect(
     "reauthorizes parked retries and renews only the frozen envelope's delivery window",
     () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness({ lifetimeMillis: 1_000 });
-        const pending = yield* h.send();
-        const frozen = yield* h.row(pending.message);
+      Effect.gen(function*() {
+        const h = yield* makeHarness({ lifetimeMillis: 1_000 })
+        const pending = yield* h.send()
+        const frozen = yield* h.row(pending.message)
 
-        yield* TestClock.adjust("1001 millis");
-        const parked = yield* h.driver.process(pending.message);
+        yield* TestClock.adjust('1001 millis')
+        const parked = yield* h.driver.process(pending.message)
 
-        expect(parked.status).toBe("parked");
-        expect(parked.parkReason).toBe("deadline");
-        h.controls.route = otherThread;
-        h.controls.denied = (request) => request.access === "send";
+        expect(parked.status).toBe('parked')
+        expect(parked.parkReason).toBe('deadline')
+        h.controls.route = otherThread
+        h.controls.denied = (request) => request.access === 'send'
         expect(
           yield* h.host.retry({ ...peer, message: pending.message }).pipe(Effect.flip),
-        ).toMatchObject({ reason: "denied" });
-        expect(yield* h.row(pending.message)).toEqual(parked);
-        h.controls.denied = (request) => request.access === "control";
+        ).toMatchObject({ reason: 'denied' })
+        expect(yield* h.row(pending.message)).toEqual(parked)
+        h.controls.denied = (request) => request.access === 'control'
         expect(
           yield* h.host.retry({ ...peer, message: pending.message }).pipe(Effect.flip),
-        ).toMatchObject({ reason: "denied" });
-        expect(yield* h.row(pending.message)).toEqual(parked);
-        h.controls.denied = () => false;
-        expect((yield* h.host.retry({ ...peer, message: pending.message })).status).toBe("pending");
-        const recovered = yield* h.row(pending.message);
+        ).toMatchObject({ reason: 'denied' })
+        expect(yield* h.row(pending.message)).toEqual(parked)
+        h.controls.denied = () => false
+        expect((yield* h.host.retry({ ...peer, message: pending.message })).status).toBe('pending')
+        const recovered = yield* h.row(pending.message)
 
-        expect(recovered.envelope).toEqual(frozen.envelope);
-        expect(recovered.envelopeDigest).toBe(frozen.envelopeDigest);
-        expect(recovered.initialDeadlineAtMillis).toBe(frozen.initialDeadlineAtMillis);
-        expect(recovered.deadlineAtMillis).toBeGreaterThan(frozen.deadlineAtMillis);
-        expect(recovered.retry.generation).toBe(1);
-        expect((yield* h.driver.process(pending.message)).status).toBe("parked");
-        expect(h.controls.routeCalls).toBe(1);
+        expect(recovered.envelope).toEqual(frozen.envelope)
+        expect(recovered.envelopeDigest).toBe(frozen.envelopeDigest)
+        expect(recovered.initialDeadlineAtMillis).toBe(frozen.initialDeadlineAtMillis)
+        expect(recovered.deadlineAtMillis).toBeGreaterThan(frozen.deadlineAtMillis)
+        expect(recovered.retry.generation).toBe(1)
+        expect((yield* h.driver.process(pending.message)).status).toBe('parked')
+        expect(h.controls.routeCalls).toBe(1)
       }).pipe(Effect.scoped),
-  );
+  )
 
-  it.effect("permanently refuses revoked ingress without admitting input to the receiver", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness();
-      const pending = yield* h.send();
-      const before = yield* h.history(destinationThread);
+  it.effect('permanently refuses revoked ingress without admitting input to the receiver', () =>
+    Effect.gen(function*() {
+      const h = yield* makeHarness()
+      const pending = yield* h.send()
+      const before = yield* h.history(destinationThread)
 
-      h.controls.denied = (request) => request.access === "send";
-      const refused = yield* h.driver.process(pending.message);
+      h.controls.denied = (request) => request.access === 'send'
+      const refused = yield* h.driver.process(pending.message)
 
-      expect(refused.status).toBe("refused");
-      expect(refused.refusal).toBe("message-denied");
-      expect(refused.receipt).toBeNull();
-      expect((yield* h.history(destinationThread)).records).toEqual(before.records);
+      expect(refused.status).toBe('refused')
+      expect(refused.refusal).toBe('message-denied')
+      expect(refused.receipt).toBeNull()
+      expect((yield* h.history(destinationThread)).records).toEqual(before.records)
 
-      h.controls.denied = () => false;
-      expect(yield* h.driver.process(pending.message)).toEqual(refused);
-      expect((yield* h.send()).status).toBe("refused");
-    }).pipe(Effect.scoped),
-  );
-});
+      h.controls.denied = () => false
+      expect(yield* h.driver.process(pending.message)).toEqual(refused)
+      expect((yield* h.send()).status).toBe('refused')
+    }).pipe(Effect.scoped))
+})

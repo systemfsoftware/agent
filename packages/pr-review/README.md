@@ -1,4 +1,4 @@
-# @yielded/agent-pr-review
+# @systemfsoftware/agent-pr-review
 
 A provider-neutral agent that reviews an exact base-to-head change using a complete change
 index, paged diffs, and immutable source tools. One conversation follows related behavior across
@@ -215,8 +215,8 @@ dismissal authority or expands discovery scope. Discussion is bounded to 60 entr
 serialized characters, with at most 4,000 body characters per entry.
 
 ```ts
-const reviewer = makeReviewer({ model, guidance, costControl });
-const program = reviewer.review(request).pipe(Effect.provideService(ReviewRepository, repository));
+const reviewer = makeReviewer({ model, guidance, costControl })
+const program = reviewer.review(request).pipe(Effect.provideService(ReviewRepository, repository))
 ```
 
 `ReviewRepository` implementations provide typed Effect operations for `readFile`, `findFiles`,

@@ -1,0 +1,32 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.test.tsbuildinfo",
+    "types": [
+      "node"
+    ],
+    "composite": false,
+    "noEmit": false,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "outDir": "node_modules/.cache/tsc/test"
+  },
+  "include": [
+    "test"
+  ],
+  "references": [
+    {
+      "path": "../../packages/pr-review/tsconfig.app.json"
+    },
+    {
+      "path": "../../packages/pr-review-action/tsconfig.app.json"
+    },
+    {
+      "path": "../../packages/testing/tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.app.json"
+    }
+  ]
+}

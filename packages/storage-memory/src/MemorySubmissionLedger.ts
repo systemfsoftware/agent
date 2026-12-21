@@ -1,49 +1,44 @@
-import { canonicalJson, utf8ByteLength } from "@yielded/agent/digest";
+import { canonicalJson, utf8ByteLength } from '@systemfsoftware/agent/digest'
 import {
-  type ToolCallId,
-  type RunId,
+  type AgentId,
   AttemptId,
   ReceiptId,
-  SubmissionId,
-  type AgentId,
-  type ThreadId,
+  type RunId,
   type SettlementId,
-} from "@yielded/agent/identifiers";
-import { InputMessage } from "@yielded/agent/messaging";
+  SubmissionId,
+  type ThreadId,
+  type ToolCallId,
+} from '@systemfsoftware/agent/identifiers'
+import { InputMessage } from '@systemfsoftware/agent/messaging'
 import {
-  PersistedJson,
-  MAX_RUN_EVIDENCE_RECORDS,
-  MAX_RUN_EVIDENCE_BYTES,
-  WorkerAdmission,
   type DefinitionDigests,
   type DeploymentId,
   type Digest,
+  MAX_RUN_EVIDENCE_BYTES,
+  MAX_RUN_EVIDENCE_RECORDS,
+  PersistedJson,
   type RecordEnvelope,
   type SettlementOutcome,
-} from "@yielded/agent/records";
-import { runIdForSubmission } from "@yielded/agent/run-journal";
+  WorkerAdmission,
+} from '@systemfsoftware/agent/records'
+import { runIdForSubmission } from '@systemfsoftware/agent/run-journal'
 import {
-  SettlementPublisher,
   SettlementPublicationResult,
-  validatePublication,
+  SettlementPublisher,
   validateCanonicalSettlement,
   validateJoinedSettlement,
-} from "@yielded/agent/settlement-publisher";
+  validatePublication,
+} from '@systemfsoftware/agent/settlement-publisher'
 import {
-  FundingOwnerRequest,
-  FundingOwner,
-  type ParentLinkage,
   AbortCommand,
-  WorkerStopCommand,
-  WorkerLedgerState,
-  workerTerminalFromRecord,
+  AbortIntent,
+  AbortIntentRequest,
   AdmissionAdmitted,
   AdmissionConflict,
-  AdmissionPolicyError,
   AdmissionIndeterminate,
   AdmissionNotAdmitted,
+  AdmissionPolicyError,
   AdmissionRequest,
-  SubmissionAdmissionFence,
   AdmissionResult,
   ApprovalConflict,
   ApprovalDecisionCommand,
@@ -55,14 +50,20 @@ import {
   ChildBudgetReservationRequest,
   ChildBudgetReservationSnapshot,
   ChildReservationConflict,
+  type ChildReservationId,
+  type ChildReservationStatus,
   ChildSettledNotification,
+  type ChildSettledOutcome,
   Claim,
   ClaimJoiningRequest,
   ClaimRequest,
+  FundingOwner,
+  FundingOwnerRequest,
+  type IdempotencyKey,
   InputAppliedMarker,
-  JoinSnapshot,
   JoinedToHost,
   JoiningClaim,
+  JoinSnapshot,
   LedgerCapabilities,
   LedgerError,
   MarkInputAppliedRequest,
@@ -70,25 +71,30 @@ import {
   MarkReadyRequest,
   MarkUnknownRequest,
   OwnershipLost,
+  type ParentLinkage,
+  type Principal,
   QueueSequence,
   RecoverySnapshot,
   RecoverySnapshotRequest,
   ReleaseChildBudgetRequest,
   ReservedChildBudget,
   RevertJoiningRequest,
+  RunSettings,
   Settlement,
   SettlementConflict,
-  SettlementFinalization,
   settlementFailureFromRecord,
-  submissionSettlementRecordId,
-  AbortIntent,
-  AbortIntentRequest,
+  SettlementFinalization,
+  SubmissionAdmissionFence,
   SubmissionLedger,
   SubmissionLookup,
   SubmissionLookupByKey,
+  submissionSettlementRecordId,
   SubmissionSnapshot,
+  type SubmissionState,
   SubmissionWorkItem,
   SuspendRequest,
+  type SuspensionOutcome,
+  type SuspensionReason,
   SuspensionSnapshot,
   UnknownResolution,
   UnknownResolutionCommand,
@@ -96,49 +102,44 @@ import {
   UnknownResolutionIntent,
   unknownResolutionKind,
   unknownResolutionMatchesResult,
-  type ChildReservationId,
-  type ChildReservationStatus,
-  type ChildSettledOutcome,
-  type IdempotencyKey,
-  type Principal,
-  type SubmissionState,
-  type SuspensionOutcome,
-  type SuspensionReason,
-} from "@yielded/agent/submission-ledger";
+  WorkerLedgerState,
+  WorkerStopCommand,
+  workerTerminalFromRecord,
+} from '@systemfsoftware/agent/submission-ledger'
 import {
-  rebuildClosedSubmission,
   invalidThreadArchive,
+  rebuildClosedSubmission,
   RebuiltSubmission,
   ThreadImportRejected,
-} from "@yielded/agent/thread-import";
+} from '@systemfsoftware/agent/thread-import'
 import {
-  ThreadAdmission,
-  ThreadStoreError,
+  makeTransferFactCheck,
   ThreadAbortFact,
+  ThreadAdmission,
   ThreadApprovalFact,
   ThreadResolutionFact,
-  makeTransferFactCheck,
+  ThreadStoreError,
   transferPageFits,
-} from "@yielded/agent/thread-store";
-import { admissionWork } from "@yielded/agent/thread-work";
-import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
-import * as MutableRef from "effect/MutableRef";
-import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
-import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+} from '@systemfsoftware/agent/thread-store'
+import { admissionWork } from '@systemfsoftware/agent/thread-work'
+import * as Cause from 'effect/Cause'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
+import * as DateTime from 'effect/DateTime'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as Fiber from 'effect/Fiber'
+import * as Layer from 'effect/Layer'
+import * as MutableRef from 'effect/MutableRef'
+import * as Option from 'effect/Option'
+import * as Ref from 'effect/Ref'
+import * as Result from 'effect/Result'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 
-import { MemoryThreadStoreKernel } from "./internal/MemoryThreadStoreKernel.ts";
-import { boundedWorkSelection } from "./internal/WorkSelection.ts";
+import { MemoryThreadStoreKernel } from './internal/MemoryThreadStoreKernel'
+import { boundedWorkSelection } from './internal/WorkSelection'
 
 /**
  * Lifecycle ordering used to advance-but-never-regress the operational state marker: a reclaimed
@@ -150,67 +151,68 @@ const STATE_RANK: Record<SubmissionState, number> = {
   ready: 1,
   joining: 2,
   joined: 3,
-  "input-applied": 5,
+  'input-applied': 5,
   suspended: 6,
   unknown: 7,
   settled: 8,
-};
+}
 
 interface SubmissionRow {
-  readonly submissionId: SubmissionId;
-  readonly threadId: ThreadId;
-  readonly queueSequence: QueueSequence;
-  readonly principal: Principal;
-  readonly idempotencyKey: IdempotencyKey;
-  readonly agentId: AgentId;
-  readonly agentDigests: DefinitionDigests;
-  readonly deploymentId: DeploymentId;
-  readonly inputPayload: PersistedJson;
-  readonly inputDigest: Digest;
-  readonly receiptId: ReceiptId;
-  readonly state: SubmissionState;
-  readonly settledOutcome: SettlementOutcome | undefined;
-  readonly createdAtMillis: number;
-  readonly readyAtMillis: number | undefined;
+  readonly submissionId: SubmissionId
+  readonly threadId: ThreadId
+  readonly queueSequence: QueueSequence
+  readonly principal: Principal
+  readonly idempotencyKey: IdempotencyKey
+  readonly agentId: AgentId
+  readonly agentDigests: DefinitionDigests
+  readonly deploymentId: DeploymentId
+  readonly inputPayload: PersistedJson
+  readonly inputDigest: Digest
+  readonly receiptId: ReceiptId
+  readonly state: SubmissionState
+  readonly settledOutcome: SettlementOutcome | undefined
+  readonly createdAtMillis: number
+  readonly readyAtMillis: number | undefined
   /** Immutable child-side lineage recorded at admission (spec §12 step 5). */
-  readonly parentLinkage: ParentLinkage | undefined;
-  readonly admissionGroup?: string;
-  readonly admissionFence?: AdmissionRequest["admissionFence"];
-  readonly workerAdmissionJson?: string;
-  readonly messageAdmissionJson?: string;
+  readonly parentLinkage: ParentLinkage | undefined
+  readonly admissionGroup?: string
+  readonly admissionFence?: AdmissionRequest['admissionFence']
+  readonly runSettings?: AdmissionRequest['runSettings']
+  readonly workerAdmissionJson?: string
+  readonly messageAdmissionJson?: string
 }
 
 interface StoredFinalization {
-  readonly settlementId: SettlementId;
-  readonly finalizedAtMillis: number;
-  readonly recordId: RecordEnvelope["recordId"];
+  readonly settlementId: SettlementId
+  readonly finalizedAtMillis: number
+  readonly recordId: RecordEnvelope['recordId']
 }
 
 interface StoredSuspension {
-  readonly reason: SuspensionReason;
-  readonly suspendedAtMillis: number;
+  readonly reason: SuspensionReason
+  readonly suspendedAtMillis: number
 }
 
 interface StoredUnknownMark {
-  readonly reason: MarkUnknownRequest["reason"];
-  readonly toolCallIds: ReadonlyArray<ToolCallId>;
+  readonly reason: MarkUnknownRequest['reason']
+  readonly toolCallIds: ReadonlyArray<ToolCallId>
 }
 
 interface StoredUnknownResolution {
-  readonly intent: UnknownResolutionIntent;
+  readonly intent: UnknownResolutionIntent
 }
 
 interface StoredSubmission {
-  readonly row: SubmissionRow;
-  readonly inputApplied: InputAppliedMarker | undefined;
-  readonly finalization: StoredFinalization | undefined;
-  readonly abortIntent: AbortIntent | undefined;
+  readonly row: SubmissionRow
+  readonly inputApplied: InputAppliedMarker | undefined
+  readonly finalization: StoredFinalization | undefined
+  readonly abortIntent: AbortIntent | undefined
   /** Host linkage recorded at `claimJoining` time; cleared by `revertJoining` (DUR-016). */
-  readonly joinedHostSubmissionId: SubmissionId | undefined;
-  readonly suspension: StoredSuspension | undefined;
-  readonly unknownMark: StoredUnknownMark | undefined;
-  readonly approvalDecisions: ReadonlyMap<ToolCallId, ApprovalDecisionIntent>;
-  readonly unknownResolutions: ReadonlyMap<string, StoredUnknownResolution>;
+  readonly joinedHostSubmissionId: SubmissionId | undefined
+  readonly suspension: StoredSuspension | undefined
+  readonly unknownMark: StoredUnknownMark | undefined
+  readonly approvalDecisions: ReadonlyMap<ToolCallId, ApprovalDecisionIntent>
+  readonly unknownResolutions: ReadonlyMap<string, StoredUnknownResolution>
 }
 
 /**
@@ -219,61 +221,61 @@ interface StoredSubmission {
  * intent separately: abort authorizes cleanup and settlement, never ordinary Tool replay.
  */
 const BLOCKED_HEAD_STATES: ReadonlySet<SubmissionState> = new Set([
-  "joining",
-  "joined",
-  "suspended",
-]);
+  'joining',
+  'joined',
+  'suspended',
+])
 
 interface LaneState {
-  readonly nextQueueSequence: number;
+  readonly nextQueueSequence: number
 }
 
 /** One parent-owned child budget reservation row (spec §12 steps 2 and 6). */
 interface StoredChildReservation {
-  readonly reservationId: ChildReservationId;
-  readonly parentSubmissionId: SubmissionId;
-  readonly parentToolCallId: ToolCallId;
-  readonly childSubmissionId: SubmissionId | undefined;
-  readonly status: ChildReservationStatus;
-  readonly allocation: PersistedJson;
-  readonly allocationDigest: Digest;
-  readonly accounting: PersistedJson | undefined;
-  readonly reservedAtMillis: number;
-  readonly releaseBeganAtMillis: number | undefined;
-  readonly releasedAtMillis: number | undefined;
+  readonly reservationId: ChildReservationId
+  readonly parentSubmissionId: SubmissionId
+  readonly parentToolCallId: ToolCallId
+  readonly childSubmissionId: SubmissionId | undefined
+  readonly status: ChildReservationStatus
+  readonly allocation: PersistedJson
+  readonly allocationDigest: Digest
+  readonly accounting: PersistedJson | undefined
+  readonly reservedAtMillis: number
+  readonly releaseBeganAtMillis: number | undefined
+  readonly releasedAtMillis: number | undefined
 }
 
 interface ThreadDirectory {
-  readonly ordered: Array<SubmissionId>;
+  readonly ordered: Array<SubmissionId>
   readonly commands: {
-    readonly aborts: Array<CommandLocator>;
-    readonly approvals: Array<CommandLocator>;
-    readonly resolutions: Array<CommandLocator>;
-  };
-  children: number;
-  workers: number;
-  reservations: number;
+    readonly aborts: Array<CommandLocator>
+    readonly approvals: Array<CommandLocator>
+    readonly resolutions: Array<CommandLocator>
+  }
+  children: number
+  workers: number
+  reservations: number
 }
 interface CommandLocator {
-  readonly key: string;
-  readonly submissionId: SubmissionId;
-  readonly toolCallId?: ToolCallId;
-  readonly resolutionKey?: string;
+  readonly key: string
+  readonly submissionId: SubmissionId
+  readonly toolCallId?: ToolCallId
+  readonly resolutionKey?: string
 }
 
 const commandPosition = (entries: ReadonlyArray<CommandLocator>, key: string) => {
-  let low = 0;
-  let high = entries.length;
+  let low = 0
+  let high = entries.length
 
   while (low < high) {
-    const middle = Math.floor((low + high) / 2);
+    const middle = Math.floor((low + high) / 2)
 
-    if (entries[middle].key < key) low = middle + 1;
-    else high = middle;
+    if (entries[middle].key < key) low = middle + 1
+    else high = middle
   }
 
-  return low;
-};
+  return low
+}
 
 const retainCommand = (
   entries: Array<CommandLocator>,
@@ -282,43 +284,43 @@ const retainCommand = (
   resolutionKey?: string,
 ) => {
   // Acceptance order is native, stable and append-only; publishing a command never shifts history.
-  const key = String(entries.length + 1).padStart(16, "0");
+  const key = String(entries.length + 1).padStart(16, '0')
 
   entries.push({
     key,
     submissionId,
     ...(toolCallId === undefined ? {} : { toolCallId }),
     ...(resolutionKey === undefined ? {} : { resolutionKey }),
-  });
-};
+  })
+}
 
 interface LedgerState {
-  readonly byThread: Map<ThreadId, ThreadDirectory>;
-  readonly receipts: Map<ReceiptId, SubmissionId>;
-  readonly joinsByHost: Map<SubmissionId, Set<SubmissionId>>;
-  readonly childrenByParent: Map<SubmissionId, Set<ChildReservationId>>;
-  readonly submissions: Map<SubmissionId, StoredSubmission>;
-  readonly admissionIndex: Map<string, SubmissionId>;
-  readonly lanes: Map<ThreadId, LaneState>;
-  readonly childReservations: Map<ChildReservationId, StoredChildReservation>;
+  readonly byThread: Map<ThreadId, ThreadDirectory>
+  readonly receipts: Map<ReceiptId, SubmissionId>
+  readonly joinsByHost: Map<SubmissionId, Set<SubmissionId>>
+  readonly childrenByParent: Map<SubmissionId, Set<ChildReservationId>>
+  readonly submissions: Map<SubmissionId, StoredSubmission>
+  readonly admissionIndex: Map<string, SubmissionId>
+  readonly lanes: Map<ThreadId, LaneState>
+  readonly childReservations: Map<ChildReservationId, StoredChildReservation>
   /** Bounded local ordering for fresh work identities; imported facts never seed it. */
-  readonly freshAdmissionSequence: number;
-  readonly latestByThread: Map<ThreadId, SubmissionId>;
-  readonly activeByThread: Map<ThreadId, Set<SubmissionId>>;
-  readonly stoppedWorkers: Map<ThreadId, WorkerLedgerState["terminal"]>;
+  readonly freshAdmissionSequence: number
+  readonly latestByThread: Map<ThreadId, SubmissionId>
+  readonly activeByThread: Map<ThreadId, Set<SubmissionId>>
+  readonly stoppedWorkers: Map<ThreadId, WorkerLedgerState['terminal']>
 }
 
 type Decision<A, E> =
-  | { readonly _tag: "failure"; readonly error: E }
-  | { readonly _tag: "success"; readonly value: A };
+  | { readonly _tag: 'failure'; readonly error: E }
+  | { readonly _tag: 'success'; readonly value: A }
 
-const failure = <E>(error: E): Decision<never, E> => ({ _tag: "failure", error });
-const success = <A>(value: A): Decision<A, never> => ({ _tag: "success", value });
+const failure = <E>(error: E): Decision<never, E> => ({ _tag: 'failure', error })
+const success = <A>(value: A): Decision<A, never> => ({ _tag: 'success', value })
 
 const ledgerError = (operation: string, message: string, cause?: unknown): LedgerError =>
   cause === undefined
     ? LedgerError.make({ operation, message })
-    : LedgerError.make({ operation, message, cause });
+    : LedgerError.make({ operation, message, cause })
 
 const validate = <A, I>(
   schema: Schema.Codec<A, I>,
@@ -328,31 +330,31 @@ const validate = <A, I>(
   Schema.encodeUnknownEffect(schema)(value).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(schema)),
     Effect.mapError((error) => ledgerError(operation, `Invalid ${operation} request`, error)),
-  );
+  )
 
-const decodeSubmissionId = Schema.decodeSync(SubmissionId);
-const decodeReceiptId = Schema.decodeSync(ReceiptId);
-const decodeAttemptId = Schema.decodeSync(AttemptId);
+const decodeSubmissionId = Schema.decodeSync(SubmissionId)
+const decodeReceiptId = Schema.decodeSync(ReceiptId)
+const decodeAttemptId = Schema.decodeSync(AttemptId)
 // Imported identities are opaque facts and never influence fresh identity sizes.
-const MemoryIdentityNonce = Schema.String.check(Schema.isUUID(4));
-const decodeQueueSequence = Schema.decodeSync(QueueSequence);
-const equivalentPersistedJson = Schema.toEquivalence(PersistedJson);
-const equivalentUnknownResolution = Schema.toEquivalence(UnknownResolution);
-const admissionFitsTransfer = makeTransferFactCheck(ThreadAdmission);
-const abortFitsTransfer = makeTransferFactCheck(ThreadAbortFact);
-const approvalFitsTransfer = makeTransferFactCheck(ThreadApprovalFact);
-const resolutionFitsTransfer = makeTransferFactCheck(ThreadResolutionFact);
+const MemoryIdentityNonce = Schema.String.check(Schema.isUUID(4))
+const decodeQueueSequence = Schema.decodeSync(QueueSequence)
+const equivalentPersistedJson = Schema.toEquivalence(PersistedJson)
+const equivalentUnknownResolution = Schema.toEquivalence(UnknownResolution)
+const admissionFitsTransfer = makeTransferFactCheck(ThreadAdmission)
+const abortFitsTransfer = makeTransferFactCheck(ThreadAbortFact)
+const approvalFitsTransfer = makeTransferFactCheck(ThreadApprovalFact)
+const resolutionFitsTransfer = makeTransferFactCheck(ThreadResolutionFact)
 
 const transferCapacityError = (operation: string) =>
-  ledgerError(operation, "Accepted fact exceeds its bounded transfer representation");
+  ledgerError(operation, 'Accepted fact exceeds its bounded transfer representation')
 
-const utc = (millis: number): DateTime.Utc => DateTime.toUtc(DateTime.makeUnsafe(millis));
+const utc = (millis: number): DateTime.Utc => DateTime.toUtc(DateTime.makeUnsafe(millis))
 
 const admissionKey = (
   threadId: ThreadId,
   principal: Principal,
   idempotencyKey: IdempotencyKey,
-): string => JSON.stringify([threadId, principal, idempotencyKey]);
+): string => JSON.stringify([threadId, principal, idempotencyKey])
 
 const toSnapshot = (row: SubmissionRow): SubmissionSnapshot =>
   SubmissionSnapshot.make({
@@ -371,24 +373,25 @@ const toSnapshot = (row: SubmissionRow): SubmissionSnapshot =>
     createdAt: utc(row.createdAtMillis),
     ...(row.admissionGroup === undefined ? {} : { admissionGroup: row.admissionGroup }),
     ...(row.admissionFence === undefined ? {} : { admissionFence: row.admissionFence }),
+    ...(row.runSettings === undefined ? {} : { runSettings: row.runSettings }),
     ...(row.workerAdmissionJson === undefined
       ? {}
       : {
-          workerAdmission: Schema.decodeSync(Schema.fromJsonString(WorkerAdmission))(
-            row.workerAdmissionJson,
-          ),
-        }),
+        workerAdmission: Schema.decodeSync(Schema.fromJsonString(WorkerAdmission))(
+          row.workerAdmissionJson,
+        ),
+      }),
     ...(row.messageAdmissionJson === undefined
       ? {}
       : {
-          messageAdmission: Schema.decodeSync(Schema.fromJsonString(InputMessage))(
-            row.messageAdmissionJson,
-          ),
-        }),
+        messageAdmission: Schema.decodeSync(Schema.fromJsonString(InputMessage))(
+          row.messageAdmissionJson,
+        ),
+      }),
     ...(row.settledOutcome === undefined ? {} : { settledOutcome: row.settledOutcome }),
     ...(row.readyAtMillis === undefined ? {} : { readyAt: utc(row.readyAtMillis) }),
     ...(row.parentLinkage === undefined ? {} : { parentLinkage: row.parentLinkage }),
-  });
+  })
 
 const toReservationSnapshot = (row: StoredChildReservation): ChildBudgetReservationSnapshot =>
   ChildBudgetReservationSnapshot.make({
@@ -405,15 +408,14 @@ const toReservationSnapshot = (row: StoredChildReservation): ChildBudgetReservat
       ? {}
       : { releaseBeganAt: utc(row.releaseBeganAtMillis) }),
     ...(row.releasedAtMillis === undefined ? {} : { releasedAt: utc(row.releasedAtMillis) }),
-  });
+  })
 
 const fromRebuilt = (rebuilt: RebuiltSubmission): StoredSubmission => {
-  const admission = rebuilt.admission;
-  const threadId = admission.threadId;
-  const canonicalSettlement = rebuilt.settlement?.payload;
+  const admission = rebuilt.admission
+  const threadId = admission.threadId
+  const canonicalSettlement = rebuilt.settlement?.payload
 
-  const settlement =
-    canonicalSettlement?._tag === "SubmissionSettled" ? canonicalSettlement : undefined;
+  const settlement = canonicalSettlement?._tag === 'SubmissionSettled' ? canonicalSettlement : undefined
 
   return {
     row: {
@@ -431,57 +433,56 @@ const fromRebuilt = (rebuilt: RebuiltSubmission): StoredSubmission => {
       state: rebuilt.state,
       settledOutcome: settlement?.outcome,
       createdAtMillis: DateTime.toEpochMillis(admission.createdAt),
-      readyAtMillis:
-        rebuilt.state === "ready" ? DateTime.toEpochMillis(admission.createdAt) : undefined,
+      readyAtMillis: rebuilt.state === 'ready' ? DateTime.toEpochMillis(admission.createdAt) : undefined,
       parentLinkage: admission.parentLinkage,
       ...(admission.workerAdmission === undefined
         ? {}
         : {
-            workerAdmissionJson: Schema.encodeSync(Schema.fromJsonString(WorkerAdmission))(
-              admission.workerAdmission,
-            ),
-          }),
+          workerAdmissionJson: Schema.encodeSync(Schema.fromJsonString(WorkerAdmission))(
+            admission.workerAdmission,
+          ),
+        }),
       ...(admission.messageAdmission === undefined
         ? {}
         : {
-            messageAdmissionJson: Schema.encodeSync(Schema.fromJsonString(InputMessage))(
-              admission.messageAdmission,
-            ),
-          }),
+          messageAdmissionJson: Schema.encodeSync(Schema.fromJsonString(InputMessage))(
+            admission.messageAdmission,
+          ),
+        }),
       ...(admission.admissionGroup === undefined
         ? {}
         : { admissionGroup: admission.admissionGroup }),
       ...(admission.admissionFence === undefined
         ? {}
         : { admissionFence: admission.admissionFence }),
+      ...(admission.runSettings === undefined
+        ? {}
+        : { runSettings: admission.runSettings }),
     },
     inputApplied: rebuilt.inputApplied,
-    finalization:
-      settlement === undefined ||
-      rebuilt.settlement === undefined ||
-      admission.settledAt === undefined
-        ? undefined
-        : {
-            settlementId: settlement.settlementId,
-            recordId: rebuilt.settlement.recordId,
-            finalizedAtMillis: DateTime.toEpochMillis(admission.settledAt),
-          },
+    finalization: settlement === undefined ||
+        rebuilt.settlement === undefined ||
+        admission.settledAt === undefined
+      ? undefined
+      : {
+        settlementId: settlement.settlementId,
+        recordId: rebuilt.settlement.recordId,
+        finalizedAtMillis: DateTime.toEpochMillis(admission.settledAt),
+      },
     abortIntent: rebuilt.abort,
     joinedHostSubmissionId: rebuilt.joinedHostSubmissionId,
-    suspension:
-      rebuilt.suspension === undefined
-        ? undefined
-        : {
-            reason: rebuilt.suspension.reason,
-            suspendedAtMillis: DateTime.toEpochMillis(rebuilt.suspension.suspendedAt),
-          },
-    unknownMark:
-      rebuilt.unknownToolCallIds.length === 0
-        ? undefined
-        : {
-            reason: "Unresolved Tool execution recovered from the canonical log",
-            toolCallIds: rebuilt.unknownToolCallIds,
-          },
+    suspension: rebuilt.suspension === undefined
+      ? undefined
+      : {
+        reason: rebuilt.suspension.reason,
+        suspendedAtMillis: DateTime.toEpochMillis(rebuilt.suspension.suspendedAt),
+      },
+    unknownMark: rebuilt.unknownToolCallIds.length === 0
+      ? undefined
+      : {
+        reason: 'Unresolved Tool execution recovered from the canonical log',
+        toolCallIds: rebuilt.unknownToolCallIds,
+      },
     approvalDecisions: new Map(rebuilt.approvals.map((intent) => [intent.toolCallId, intent])),
     unknownResolutions: new Map(
       rebuilt.resolutions.map((intent) => [
@@ -489,8 +490,8 @@ const fromRebuilt = (rebuilt: RebuiltSubmission): StoredSubmission => {
         { intent },
       ]),
     ),
-  };
-};
+  }
+}
 
 /** Linkage equality: both absent, or both present naming the same parent Tool Call. */
 const sameParentLinkage = (
@@ -501,15 +502,15 @@ const sameParentLinkage = (
     ? right === undefined
     : right !== undefined &&
       left.parentSubmissionId === right.parentSubmissionId &&
-      left.parentToolCallId === right.parentToolCallId;
+      left.parentToolCallId === right.parentToolCallId
 
 const ownershipLost = (stored: StoredSubmission): OwnershipLost =>
-  OwnershipLost.make({ submissionId: stored.row.submissionId });
+  OwnershipLost.make({ submissionId: stored.row.submissionId })
 
 const withSubmission = (state: LedgerState, stored: StoredSubmission): LedgerState => {
-  const row = stored.row;
-  const previous = state.submissions.get(row.submissionId);
-  let directory = state.byThread.get(row.threadId);
+  const row = stored.row
+  const previous = state.submissions.get(row.submissionId)
+  let directory = state.byThread.get(row.threadId)
 
   if (directory === undefined) {
     directory = {
@@ -518,146 +519,155 @@ const withSubmission = (state: LedgerState, stored: StoredSubmission): LedgerSta
       children: 0,
       workers: 0,
       reservations: 0,
-    };
-    state.byThread.set(row.threadId, directory);
+    }
+    state.byThread.set(row.threadId, directory)
   }
   if (previous === undefined) {
-    let low = 0;
-    let high = directory.ordered.length;
+    let low = 0
+    let high = directory.ordered.length
 
     while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      const candidate = state.submissions.get(directory.ordered[middle]);
+      const middle = Math.floor((low + high) / 2)
+      const candidate = state.submissions.get(directory.ordered[middle])
 
-      if (candidate !== undefined && candidate.row.queueSequence < row.queueSequence)
-        low = middle + 1;
-      else high = middle;
+      if (candidate !== undefined && candidate.row.queueSequence < row.queueSequence) {
+        low = middle + 1
+      } else high = middle
     }
-    directory.ordered.splice(low, 0, row.submissionId);
-    state.receipts.set(row.receiptId, row.submissionId);
+    directory.ordered.splice(low, 0, row.submissionId)
+    state.receipts.set(row.receiptId, row.submissionId)
     state.admissionIndex.set(
       admissionKey(row.threadId, row.principal, row.idempotencyKey),
       row.submissionId,
-    );
-    const latest = state.latestByThread.get(row.threadId);
+    )
+    const latest = state.latestByThread.get(row.threadId)
 
     if (
       latest === undefined ||
       (state.submissions.get(latest)?.row.queueSequence ?? -1) < row.queueSequence
-    )
-      state.latestByThread.set(row.threadId, row.submissionId);
+    ) {
+      state.latestByThread.set(row.threadId, row.submissionId)
+    }
   }
-  directory.children +=
-    Number(row.state !== "settled" && row.parentLinkage !== undefined) -
+  directory.children += Number(row.state !== 'settled' && row.parentLinkage !== undefined) -
     Number(
       previous !== undefined &&
-        previous.row.state !== "settled" &&
+        previous.row.state !== 'settled' &&
         previous.row.parentLinkage !== undefined,
-    );
-  directory.workers +=
-    Number(row.state !== "settled" && row.workerAdmissionJson !== undefined) -
+    )
+  directory.workers += Number(row.state !== 'settled' && row.workerAdmissionJson !== undefined) -
     Number(
       previous !== undefined &&
-        previous.row.state !== "settled" &&
+        previous.row.state !== 'settled' &&
         previous.row.workerAdmissionJson !== undefined,
-    );
-  if (stored.abortIntent !== undefined && previous?.abortIntent === undefined)
-    retainCommand(directory.commands.aborts, row.submissionId);
-  if (stored.approvalDecisions !== previous?.approvalDecisions)
-    for (const id of stored.approvalDecisions.keys())
-      if (!previous?.approvalDecisions.has(id))
-        retainCommand(directory.commands.approvals, row.submissionId, id);
-  if (stored.unknownResolutions !== previous?.unknownResolutions)
-    for (const [id, value] of stored.unknownResolutions)
-      if (!previous?.unknownResolutions.has(id))
+    )
+  if (stored.abortIntent !== undefined && previous?.abortIntent === undefined) {
+    retainCommand(directory.commands.aborts, row.submissionId)
+  }
+  if (stored.approvalDecisions !== previous?.approvalDecisions) {
+    for (const id of stored.approvalDecisions.keys()) {
+      if (!previous?.approvalDecisions.has(id)) {
+        retainCommand(directory.commands.approvals, row.submissionId, id)
+      }
+    }
+  }
+  if (stored.unknownResolutions !== previous?.unknownResolutions) {
+    for (const [id, value] of stored.unknownResolutions) {
+      if (!previous?.unknownResolutions.has(id)) {
         retainCommand(
           directory.commands.resolutions,
           row.submissionId,
           value.intent.toolCallId,
           id,
-        );
+        )
+      }
+    }
+  }
   if (
     previous?.joinedHostSubmissionId !== undefined &&
     previous.joinedHostSubmissionId !== stored.joinedHostSubmissionId
-  )
-    state.joinsByHost.get(previous.joinedHostSubmissionId)?.delete(row.submissionId);
-  if (stored.joinedHostSubmissionId !== undefined) {
-    let joins = state.joinsByHost.get(stored.joinedHostSubmissionId);
-
-    if (joins === undefined)
-      state.joinsByHost.set(stored.joinedHostSubmissionId, (joins = new Set()));
-    joins.add(row.submissionId);
+  ) {
+    state.joinsByHost.get(previous.joinedHostSubmissionId)?.delete(row.submissionId)
   }
-  let active = state.activeByThread.get(row.threadId);
+  if (stored.joinedHostSubmissionId !== undefined) {
+    let joins = state.joinsByHost.get(stored.joinedHostSubmissionId)
 
-  if (active === undefined) state.activeByThread.set(row.threadId, (active = new Set()));
-  if (row.state === "settled") active.delete(row.submissionId);
-  else active.add(row.submissionId);
-  state.submissions.set(row.submissionId, stored);
+    if (joins === undefined) {
+      state.joinsByHost.set(stored.joinedHostSubmissionId, joins = new Set())
+    }
+    joins.add(row.submissionId)
+  }
+  let active = state.activeByThread.get(row.threadId)
 
-  return state;
-};
+  if (active === undefined) state.activeByThread.set(row.threadId, active = new Set())
+  if (row.state === 'settled') active.delete(row.submissionId)
+  else active.add(row.submissionId)
+  state.submissions.set(row.submissionId, stored)
+
+  return state
+}
 
 const withChildReservation = (
   state: LedgerState,
   reservation: StoredChildReservation,
 ): LedgerState => {
-  const previous = state.childReservations.get(reservation.reservationId);
+  const previous = state.childReservations.get(reservation.reservationId)
 
-  state.childReservations.set(reservation.reservationId, reservation);
-  let children = state.childrenByParent.get(reservation.parentSubmissionId);
+  state.childReservations.set(reservation.reservationId, reservation)
+  let children = state.childrenByParent.get(reservation.parentSubmissionId)
 
-  if (children === undefined)
-    state.childrenByParent.set(reservation.parentSubmissionId, (children = new Set()));
-  children.add(reservation.reservationId);
-  const parent = state.submissions.get(reservation.parentSubmissionId);
+  if (children === undefined) {
+    state.childrenByParent.set(reservation.parentSubmissionId, children = new Set())
+  }
+  children.add(reservation.reservationId)
+  const parent = state.submissions.get(reservation.parentSubmissionId)
 
   if (parent !== undefined) {
-    const directory = state.byThread.get(parent.row.threadId);
+    const directory = state.byThread.get(parent.row.threadId)
 
     if (directory !== undefined) {
-      directory.reservations +=
-        Number(reservation.status !== "released") -
-        Number(previous !== undefined && previous.status !== "released");
+      directory.reservations += Number(reservation.status !== 'released') -
+        Number(previous !== undefined && previous.status !== 'released')
     }
   }
 
-  return state;
-};
+  return state
+}
 
 const findHead = (state: LedgerState, threadId: ThreadId): StoredSubmission | undefined => {
-  let head: StoredSubmission | undefined;
+  let head: StoredSubmission | undefined
 
   for (const id of state.activeByThread.get(threadId) ?? []) {
-    const stored = state.submissions.get(id);
+    const stored = state.submissions.get(id)
 
     if (
       stored === undefined ||
-      (stored.row.state === "unknown" && stored.abortIntent === undefined)
-    )
-      continue;
-    if (head === undefined || stored.row.queueSequence < head.row.queueSequence) head = stored;
+      (stored.row.state === 'unknown' && stored.abortIntent === undefined)
+    ) {
+      continue
+    }
+    if (head === undefined || stored.row.queueSequence < head.row.queueSequence) head = stored
   }
 
-  return head;
-};
+  return head
+}
 
 function* threadRows(state: LedgerState, threadId: ThreadId, after = -1) {
-  const ordered = state.byThread.get(threadId)?.ordered ?? [];
-  let low = 0;
-  let high = ordered.length;
+  const ordered = state.byThread.get(threadId)?.ordered ?? []
+  let low = 0
+  let high = ordered.length
 
   while (low < high) {
-    const middle = Math.floor((low + high) / 2);
+    const middle = Math.floor((low + high) / 2)
 
-    if ((state.submissions.get(ordered[middle])?.row.queueSequence ?? -1) <= after)
-      low = middle + 1;
-    else high = middle;
+    if ((state.submissions.get(ordered[middle])?.row.queueSequence ?? -1) <= after) {
+      low = middle + 1
+    } else high = middle
   }
   for (let index = low; index < ordered.length; index++) {
-    const stored = state.submissions.get(ordered[index]);
+    const stored = state.submissions.get(ordered[index])
 
-    if (stored !== undefined) yield stored;
+    if (stored !== undefined) yield stored
   }
 }
 
@@ -673,15 +683,15 @@ const makeSubmissionLedger = Effect.fnUntraced(
    * Admission resolution is strongly consistent; resolveAdmissionFault injects the
    * Indeterminate outcome for existing caller conformance workflows.
    */
-  function* (options: MemorySubmissionLedgerOptions = {}) {
-    const journal = yield* MemoryThreadStoreKernel;
-    const crypto = yield* SecureRandom.SecureRandom;
+  function*(options: MemorySubmissionLedgerOptions = {}) {
+    const journal = yield* MemoryThreadStoreKernel
+    const crypto = yield* SecureRandom.SecureRandom
 
     const mintIdentity = (operation: string) =>
       crypto.uuidV4().pipe(
         Effect.flatMap(Schema.decodeEffect(MemoryIdentityNonce)),
-        Effect.mapError((cause) => ledgerError(operation, "Cannot mint a Memory identity", cause)),
-      );
+        Effect.mapError((cause) => ledgerError(operation, 'Cannot mint a Memory identity', cause)),
+      )
 
     const state = yield* Ref.make<LedgerState>({
       byThread: new Map(),
@@ -696,9 +706,9 @@ const makeSubmissionLedger = Effect.fnUntraced(
       stoppedWorkers: new Map(),
       latestByThread: new Map(),
       activeByThread: new Map(),
-    });
+    })
 
-    yield* journal.registerWorkOwner("admissions", {
+    yield* journal.registerWorkOwner('admissions', {
       threads: (request) =>
         Ref.get(state).pipe(
           Effect.map((current) => {
@@ -706,100 +716,99 @@ const makeSubmissionLedger = Effect.fnUntraced(
               request.limit,
               (id) => id,
               request.afterThreadId,
-            );
+            )
 
-            for (const [threadId, ids] of current.activeByThread)
-              if (ids.size > 0) candidates.add(threadId);
-            const threadIds = candidates.values;
+            for (const [threadId, ids] of current.activeByThread) {
+              if (ids.size > 0) candidates.add(threadId)
+            }
+            const threadIds = candidates.values
 
-            const afterThreadId = threadIds.length === request.limit ? threadIds.at(-1) : undefined;
+            const afterThreadId = threadIds.length === request.limit ? threadIds.at(-1) : undefined
 
             return {
               threadIds,
               ...(afterThreadId === undefined ? {} : { afterThreadId }),
-            };
+            }
           }),
         ),
-      page: Effect.fnUntraced(function* (threadId, after, limit) {
-        const current = yield* Ref.get(state);
+      page: Effect.fnUntraced(function*(threadId, after, limit) {
+        const current = yield* Ref.get(state)
 
-        const candidates = boundedWorkSelection<SubmissionId>(limit + 1, (id) => id, after);
+        const candidates = boundedWorkSelection<SubmissionId>(limit + 1, (id) => id, after)
 
-        for (const id of current.activeByThread.get(threadId) ?? []) candidates.add(id);
-        const ids = candidates.values;
+        for (const id of current.activeByThread.get(threadId) ?? []) candidates.add(id)
+        const ids = candidates.values
 
-        const entries = [];
+        const entries = []
 
         for (const id of ids.slice(0, limit)) {
-          const stored = current.submissions.get(id);
+          const stored = current.submissions.get(id)
 
           if (
             stored === undefined ||
             stored.row.threadId !== threadId ||
-            stored.row.state === "settled"
-          )
+            stored.row.state === 'settled'
+          ) {
             return yield* ThreadStoreError.make({
-              operation: "admission work",
-              message: "Active admission index is incomplete or corrupt",
-            });
-          const entry = admissionWork(stored.row);
+              operation: 'admission work',
+              message: 'Active admission index is incomplete or corrupt',
+            })
+          }
+          const entry = admissionWork(stored.row)
 
           entries.push(
             stored.suspension === undefined
               ? entry
               : {
-                  ...entry,
-                  wait:
-                    stored.suspension.reason._tag === "WaitingForChild"
-                      ? ("child" as const)
-                      : ("approval" as const),
-                },
-          );
+                ...entry,
+                wait: stored.suspension.reason._tag === 'WaitingForChild'
+                  ? ('child' as const)
+                  : ('approval' as const),
+              },
+          )
         }
-        const next = ids.length > limit ? ids[limit - 1] : undefined;
+        const next = ids.length > limit ? ids[limit - 1] : undefined
 
-        return { entries, ...(next === undefined ? {} : { after: next }) };
+        return { entries, ...(next === undefined ? {} : { after: next }) }
       }),
-    });
+    })
 
-    const admissionFence = yield* SubmissionAdmissionFence;
+    const admissionFence = yield* SubmissionAdmissionFence
 
-    const capabilities = Effect.succeed(LedgerCapabilities.make({ durability: "non-durable" }));
+    const capabilities = Effect.succeed(LedgerCapabilities.make({ durability: 'non-durable' }))
 
-    const admit: SubmissionLedger["Service"]["admit"] = Effect.fnUntraced(function* (unvalidated) {
-      const request = yield* validate(AdmissionRequest, "admit", unvalidated);
+    const admit: SubmissionLedger['Service']['admit'] = Effect.fnUntraced(function*(unvalidated) {
+      const request = yield* validate(AdmissionRequest, 'admit', unvalidated)
 
-      const workerAdmissionJson =
-        request.workerAdmission === undefined
-          ? undefined
-          : yield* Schema.encodeEffect(Schema.fromJsonString(WorkerAdmission))(
-              request.workerAdmission,
-            ).pipe(
-              Effect.mapError(() => ledgerError("admit", "Invalid worker admission metadata")),
-            );
+      const workerAdmissionJson = request.workerAdmission === undefined
+        ? undefined
+        : yield* Schema.encodeEffect(Schema.fromJsonString(WorkerAdmission))(
+          request.workerAdmission,
+        ).pipe(
+          Effect.mapError(() => ledgerError('admit', 'Invalid worker admission metadata')),
+        )
 
-      const messageAdmissionJson =
-        request.messageAdmission === undefined
-          ? undefined
-          : yield* Schema.encodeEffect(Schema.fromJsonString(InputMessage))(
-              request.messageAdmission,
-            ).pipe(
-              Effect.mapError(() => ledgerError("admit", "Invalid message admission metadata")),
-            );
+      const messageAdmissionJson = request.messageAdmission === undefined
+        ? undefined
+        : yield* Schema.encodeEffect(Schema.fromJsonString(InputMessage))(
+          request.messageAdmission,
+        ).pipe(
+          Effect.mapError(() => ledgerError('admit', 'Invalid message admission metadata')),
+        )
 
       yield* journal
         .checkThreadCapacity(request.threadId)
-        .pipe(Effect.mapError((cause) => ledgerError("admit", cause.message, cause)));
-      const nowMillis = yield* Clock.currentTimeMillis;
-      const retained = yield* Ref.get(state);
+        .pipe(Effect.mapError((cause) => ledgerError('admit', cause.message, cause)))
+      const nowMillis = yield* Clock.currentTimeMillis
+      const retained = yield* Ref.get(state)
 
       const identity = retained.admissionIndex.has(
-        admissionKey(request.threadId, request.principal, request.idempotencyKey),
-      )
-        ? Result.fail(ledgerError("admit", "Retained admission disappeared"))
-        : yield* Effect.result(mintIdentity("admit"));
+          admissionKey(request.threadId, request.principal, request.idempotencyKey),
+        )
+        ? Result.fail(ledgerError('admit', 'Retained admission disappeared'))
+        : yield* Effect.result(mintIdentity('admit'))
 
-      const services = yield* Effect.context<never>();
+      const services = yield* Effect.context<never>()
 
       const decision = yield* Ref.modify(
         state,
@@ -808,21 +817,21 @@ const makeSubmissionLedger = Effect.fnUntraced(
         ): readonly [
           (
             | Decision<AdmissionResult, AdmissionConflict | AdmissionPolicyError | LedgerError>
-            | { readonly _tag: "cause"; readonly cause: Cause.Cause<AdmissionPolicyError> }
+            | { readonly _tag: 'cause'; readonly cause: Cause.Cause<AdmissionPolicyError> }
           ),
           LedgerState,
         ] => {
-          const key = admissionKey(request.threadId, request.principal, request.idempotencyKey);
-          const existingId = current.admissionIndex.get(key);
+          const key = admissionKey(request.threadId, request.principal, request.idempotencyKey)
+          const existingId = current.admissionIndex.get(key)
 
           if (existingId !== undefined) {
-            const existing = current.submissions.get(existingId);
+            const existing = current.submissions.get(existingId)
 
             if (existing === undefined) {
               return [
-                failure(ledgerError("admit", "Admission index references a missing Submission")),
+                failure(ledgerError('admit', 'Admission index references a missing Submission')),
                 current,
-              ];
+              ]
             }
             // A replay must repeat the exact canonical input AND the exact parent linkage
             // (or its absence): linkage is immutable lineage (spec §12 step 5, SUB-016).
@@ -834,21 +843,25 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 existing.row.workerAdmissionJson === undefined
                   ? undefined
                   : Schema.decodeSync(Schema.fromJsonString(WorkerAdmission))(
-                      existing.row.workerAdmissionJson,
-                    ),
+                    existing.row.workerAdmissionJson,
+                  ),
                 request.workerAdmission,
               ) ||
               !Schema.toEquivalence(Schema.optional(InputMessage))(
                 existing.row.messageAdmissionJson === undefined
                   ? undefined
                   : Schema.decodeSync(Schema.fromJsonString(InputMessage))(
-                      existing.row.messageAdmissionJson,
-                    ),
+                    existing.row.messageAdmissionJson,
+                  ),
                 request.messageAdmission,
               ) ||
               !Schema.toEquivalence(Schema.optional(Schema.Json))(
                 existing.row.admissionFence,
                 request.admissionFence,
+              ) ||
+              !Schema.toEquivalence(Schema.optional(RunSettings))(
+                existing.row.runSettings,
+                request.runSettings,
               )
             ) {
               return [
@@ -862,7 +875,7 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
 
             return [
@@ -876,85 +889,89 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 }),
               ),
               current,
-            ];
+            ]
           }
 
-          if (current.stoppedWorkers.has(request.threadId))
+          if (current.stoppedWorkers.has(request.threadId)) {
             return [
-              failure(AdmissionPolicyError.make({ reason: "refused", code: "worker-stopped" })),
+              failure(AdmissionPolicyError.make({ reason: 'refused', code: 'worker-stopped' })),
               current,
-            ];
+            ]
+          }
 
           // A Thread's first admission fixes its worker origin before canonical materialization.
-          const first = threadRows(current, request.threadId).next().value;
+          const first = threadRows(current, request.threadId).next().value
 
           if (first !== undefined) {
-            const previous =
-              first.row.workerAdmissionJson === undefined
-                ? undefined
-                : Schema.decodeSync(Schema.fromJsonString(WorkerAdmission))(
-                    first.row.workerAdmissionJson,
-                  );
+            const previous = first.row.workerAdmissionJson === undefined
+              ? undefined
+              : Schema.decodeSync(Schema.fromJsonString(WorkerAdmission))(
+                first.row.workerAdmissionJson,
+              )
 
             if (
               !Schema.toEquivalence(Schema.optional(WorkerAdmission.fields.origin))(
                 previous?.origin,
                 request.workerAdmission?.origin,
               )
-            )
+            ) {
               return [
                 failure(
                   AdmissionPolicyError.make({
-                    reason: "refused",
-                    code: "worker-origin-conflict",
+                    reason: 'refused',
+                    code: 'worker-origin-conflict',
                   }),
                 ),
                 current,
-              ];
+              ]
+            }
           }
           // A memory policy and the ledger mutation share one synchronous critical section.
           // An asynchronous policy cannot fence this Ref and therefore fails closed.
-          const checked = Effect.runSyncExitWith(services)(admissionFence.check(request));
+          const checked = Effect.runSyncExitWith(services)(admissionFence.check(request))
 
           if (Exit.isFailure(checked)) {
-            return [{ _tag: "cause", cause: checked.cause }, current];
+            return [{ _tag: 'cause', cause: checked.cause }, current]
           }
           if (
             request.admissionGroup !== undefined &&
             Array.from(current.activeByThread.get(request.threadId) ?? []).some(
               (id) => current.submissions.get(id)?.row.admissionGroup === request.admissionGroup,
             )
-          )
+          ) {
             return [
-              failure(AdmissionPolicyError.make({ reason: "occupied", code: "admission-group" })),
+              failure(AdmissionPolicyError.make({ reason: 'occupied', code: 'admission-group' })),
               current,
-            ];
+            ]
+          }
 
           // A concurrent matching acceptance still wins over a failed fresh allocation.
-          if (Result.isFailure(identity)) return [failure(identity.failure), current];
+          if (Result.isFailure(identity)) return [failure(identity.failure), current]
 
           const lane = current.lanes.get(request.threadId) ?? {
             nextQueueSequence: 1,
-          };
+          }
 
-          const freshAdmissionSequence = current.freshAdmissionSequence + 1;
+          const freshAdmissionSequence = current.freshAdmissionSequence + 1
 
-          if (!Number.isSafeInteger(freshAdmissionSequence))
+          if (!Number.isSafeInteger(freshAdmissionSequence)) {
             return [
-              failure(ledgerError("admit", "Fresh admission sequence is exhausted")),
+              failure(ledgerError('admit', 'Fresh admission sequence is exhausted')),
               current,
-            ];
+            ]
+          }
 
           // Native work scans compare Submission identities lexically.
-          const orderedIdentity = `${String(freshAdmissionSequence).padStart(16, "0")}-${identity.success}`;
-          const submissionId = decodeSubmissionId(`submission-memory-${orderedIdentity}`);
-          const receiptId = decodeReceiptId(`receipt-memory-${orderedIdentity}`);
+          const orderedIdentity = `${String(freshAdmissionSequence).padStart(16, '0')}-${identity.success}`
+          const submissionId = decodeSubmissionId(`submission-memory-${orderedIdentity}`)
+          const receiptId = decodeReceiptId(`receipt-memory-${orderedIdentity}`)
 
-          if (current.submissions.has(submissionId) || current.receipts.has(receiptId))
+          if (current.submissions.has(submissionId) || current.receipts.has(receiptId)) {
             return [
-              failure(ledgerError("admit", "Fresh admission identity already exists")),
+              failure(ledgerError('admit', 'Fresh admission identity already exists')),
               current,
-            ];
+            ]
+          }
 
           const row: SubmissionRow = {
             submissionId,
@@ -968,7 +985,7 @@ const makeSubmissionLedger = Effect.fnUntraced(
             inputPayload: request.inputPayload,
             inputDigest: request.inputDigest,
             receiptId,
-            state: "admitted",
+            state: 'admitted',
             settledOutcome: undefined,
             createdAtMillis: nowMillis,
             readyAtMillis: undefined,
@@ -981,7 +998,10 @@ const makeSubmissionLedger = Effect.fnUntraced(
             ...(request.admissionFence === undefined
               ? {}
               : { admissionFence: request.admissionFence }),
-          };
+            ...(request.runSettings === undefined
+              ? {}
+              : { runSettings: request.runSettings }),
+          }
 
           const stored: StoredSubmission = {
             row,
@@ -993,17 +1013,18 @@ const makeSubmissionLedger = Effect.fnUntraced(
             unknownMark: undefined,
             approvalDecisions: new Map<ToolCallId, ApprovalDecisionIntent>(),
             unknownResolutions: new Map<string, StoredUnknownResolution>(),
-          };
+          }
 
-          if (!admissionFitsTransfer(request.threadId, toAdmission(row)))
-            return [failure(transferCapacityError("admit")), current];
+          if (!admissionFitsTransfer(request.threadId, toAdmission(row))) {
+            return [failure(transferCapacityError('admit')), current]
+          }
 
-          journal.initializeWork(request.threadId);
-          const admissionIndex = current.admissionIndex;
+          journal.initializeWork(request.threadId)
+          const admissionIndex = current.admissionIndex
 
           const lanes = current.lanes.set(request.threadId, {
             nextQueueSequence: lane.nextQueueSequence + 1,
-          });
+          })
 
           return [
             success(
@@ -1021,123 +1042,120 @@ const makeSubmissionLedger = Effect.fnUntraced(
               lanes,
               freshAdmissionSequence,
             },
-          ];
+          ]
         },
-      );
+      )
 
-      if (decision._tag === "failure") return yield* decision.error;
-      if (decision._tag === "cause") {
+      if (decision._tag === 'failure') return yield* decision.error
+      if (decision._tag === 'cause') {
         for (const reason of decision.cause.reasons) {
           if (Cause.isDieReason(reason) && Cause.isAsyncFiberError(reason.defect)) {
-            yield* Fiber.interrupt(reason.defect.fiber);
+            yield* Fiber.interrupt(reason.defect.fiber)
 
             return yield* AdmissionPolicyError.make({
-              reason: "unavailable",
-              code: "synchronous-memory-policy-required",
-            });
+              reason: 'unavailable',
+              code: 'synchronous-memory-policy-required',
+            })
           }
         }
 
-        return yield* Effect.failCause(decision.cause);
+        return yield* Effect.failCause(decision.cause)
       }
 
-      return decision.value;
-    }, Effect.uninterruptible);
+      return decision.value
+    }, Effect.uninterruptible)
 
-    const markReady: SubmissionLedger["Service"]["markReady"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(MarkReadyRequest, "markReady", unvalidated);
-        const nowMillis = yield* Clock.currentTimeMillis;
+    const markReady: SubmissionLedger['Service']['markReady'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(MarkReadyRequest, 'markReady', unvalidated)
+        const nowMillis = yield* Clock.currentTimeMillis
 
         const decision = yield* Ref.modify(
           state,
           (current): readonly [Decision<void, LedgerError>, LedgerState] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
-                failure(ledgerError("markReady", `Unknown Submission ${request.submissionId}`)),
+                failure(ledgerError('markReady', `Unknown Submission ${request.submissionId}`)),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state !== "admitted") return [success(undefined), current];
+            if (stored.row.state !== 'admitted') return [success(undefined), current]
 
             return [
               success(undefined),
               withSubmission(current, {
                 ...stored,
-                row: { ...stored.row, state: "ready", readyAtMillis: nowMillis },
+                row: { ...stored.row, state: 'ready', readyAtMillis: nowMillis },
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
       },
-    );
+    )
 
-    const lookup: SubmissionLedger["Service"]["lookup"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(SubmissionLookup, "lookup", unvalidated);
-        const current = yield* Ref.get(state);
+    const lookup: SubmissionLedger['Service']['lookup'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(SubmissionLookup, 'lookup', unvalidated)
+        const current = yield* Ref.get(state)
 
-        const submissionId =
-          request._tag === "SubmissionLookupById"
-            ? request.submissionId
-            : current.admissionIndex.get(
-                admissionKey(request.threadId, request.principal, request.idempotencyKey),
-              );
+        const submissionId = request._tag === 'SubmissionLookupById'
+          ? request.submissionId
+          : current.admissionIndex.get(
+            admissionKey(request.threadId, request.principal, request.idempotencyKey),
+          )
 
-        const stored =
-          submissionId === undefined ? undefined : current.submissions.get(submissionId);
+        const stored = submissionId === undefined ? undefined : current.submissions.get(submissionId)
 
-        return stored === undefined ? Option.none() : Option.some(toSnapshot(stored.row));
+        return stored === undefined ? Option.none() : Option.some(toSnapshot(stored.row))
       },
-    );
+    )
 
-    const resolveAdmission: SubmissionLedger["Service"]["resolveAdmission"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(SubmissionLookupByKey, "resolveAdmission", unvalidated);
+    const resolveAdmission: SubmissionLedger['Service']['resolveAdmission'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(SubmissionLookupByKey, 'resolveAdmission', unvalidated)
 
         // Test-only fault seam: lets suites exercise the Indeterminate classification that a
         // single strongly consistent store never produces on its own (SUB-031, P6 honesty).
         if (options.resolveAdmissionFault !== undefined) {
-          const fault = yield* options.resolveAdmissionFault;
+          const fault = yield* options.resolveAdmissionFault
 
           if (Option.isSome(fault)) {
-            return AdmissionIndeterminate.make({ reason: fault.value });
+            return AdmissionIndeterminate.make({ reason: fault.value })
           }
         }
-        const current = yield* Ref.get(state);
+        const current = yield* Ref.get(state)
 
         const submissionId = current.admissionIndex.get(
           admissionKey(request.threadId, request.principal, request.idempotencyKey),
-        );
+        )
 
-        const stored =
-          submissionId === undefined ? undefined : current.submissions.get(submissionId);
+        const stored = submissionId === undefined ? undefined : current.submissions.get(submissionId)
 
         return stored === undefined
           ? AdmissionNotAdmitted.make()
-          : AdmissionAdmitted.make({ submission: toSnapshot(stored.row) });
+          : AdmissionAdmitted.make({ submission: toSnapshot(stored.row) })
       },
-    );
+    )
 
-    const selectHead: SubmissionLedger["Service"]["selectHead"] = Effect.fn(
-      "MemorySubmissionLedger.selectHead",
+    const selectHead: SubmissionLedger['Service']['selectHead'] = Effect.fn(
+      'MemorySubmissionLedger.selectHead',
     )((unvalidated) =>
-      Effect.gen(function* () {
-        const request = yield* validate(ClaimRequest, "claim", unvalidated);
-        const identity = yield* mintIdentity("claim");
+      Effect.gen(function*() {
+        const request = yield* validate(ClaimRequest, 'claim', unvalidated)
+        const identity = yield* mintIdentity('claim')
 
         const decision = yield* Ref.modify(
           state,
           (current): readonly [Decision<Option.Option<Claim>, LedgerError>, LedgerState] => {
-            if (journal.owner.hasOwner(request.threadId)) return [success(Option.none()), current];
-            let head = findHead(current, request.threadId);
+            if (journal.owner.hasOwner(request.threadId)) return [success(Option.none()), current]
+            let head = findHead(current, request.threadId)
 
             if (request.handoff !== undefined) {
-              const handoff = request.handoff;
+              const handoff = request.handoff
 
               const candidates = Array.from(
                 current.activeByThread.get(request.threadId) ?? [],
@@ -1146,31 +1164,33 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 .filter(
                   (entry): entry is StoredSubmission =>
                     entry !== undefined &&
-                    !(entry.row.state === "unknown" && entry.abortIntent === undefined),
+                    !(entry.row.state === 'unknown' && entry.abortIntent === undefined),
                 )
-                .sort((a, b) => a.row.queueSequence - b.row.queueSequence);
+                .sort((a, b) => a.row.queueSequence - b.row.queueSequence)
 
               for (const candidate of candidates) {
                 if (candidate.row.submissionId === handoff.submissionId) {
-                  head = candidate;
-                  break;
+                  head = candidate
+                  break
                 }
                 if (
                   !handoff.deferredSubmissionIds.includes(candidate.row.submissionId) ||
-                  candidate.row.state !== "input-applied" ||
+                  candidate.row.state !== 'input-applied' ||
                   candidate.abortIntent !== undefined
-                )
-                  return [success(Option.none()), current];
+                ) {
+                  return [success(Option.none()), current]
+                }
               }
               if (
                 head?.row.submissionId !== handoff.submissionId ||
-                (head.row.state !== "ready" && head.row.state !== "input-applied")
-              )
-                return [success(Option.none()), current];
+                (head.row.state !== 'ready' && head.row.state !== 'input-applied')
+              ) {
+                return [success(Option.none()), current]
+              }
             }
 
-            if (head === undefined) return [success(Option.none()), current];
-            if (BLOCKED_HEAD_STATES.has(head.row.state)) return [success(Option.none()), current];
+            if (head === undefined) return [success(Option.none()), current]
+            if (BLOCKED_HEAD_STATES.has(head.row.state)) return [success(Option.none()), current]
 
             return [
               success(
@@ -1183,35 +1203,35 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 ),
               ),
               current,
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
-      }),
-    );
+        return decision.value
+      })
+    )
 
-    const markInputApplied: SubmissionLedger["Service"]["markInputApplied"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(MarkInputAppliedRequest, "markInputApplied", unvalidated);
+    const markInputApplied: SubmissionLedger['Service']['markInputApplied'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(MarkInputAppliedRequest, 'markInputApplied', unvalidated)
 
         const decision = yield* Ref.modify(
           state,
           (current): readonly [Decision<void, OwnershipLost | LedgerError>, LedgerState] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
                 failure(
-                  ledgerError("markInputApplied", `Unknown Submission ${request.submissionId}`),
+                  ledgerError('markInputApplied', `Unknown Submission ${request.submissionId}`),
                 ),
                 current,
-              ];
+              ]
             }
             if (!journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId)) {
-              return [failure(ownershipLost(stored)), current];
+              return [failure(ownershipLost(stored)), current]
             }
 
             if (stored.inputApplied !== undefined) {
@@ -1219,184 +1239,191 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 stored.inputApplied.recordId === request.recordId &&
                 stored.inputApplied.sequence === request.sequence
               ) {
-                return [success(undefined), current];
+                return [success(undefined), current]
               }
 
               return [
                 failure(
                   ledgerError(
-                    "markInputApplied",
+                    'markInputApplied',
                     `A different canonical input marker is already recorded for Submission ${request.submissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
 
             const marker = InputAppliedMarker.make({
               recordId: request.recordId,
               sequence: request.sequence,
-            });
+            })
 
-            const row: SubmissionRow =
-              STATE_RANK[stored.row.state] < STATE_RANK["input-applied"]
-                ? { ...stored.row, state: "input-applied" }
-                : stored.row;
+            const row: SubmissionRow = STATE_RANK[stored.row.state] < STATE_RANK['input-applied']
+              ? { ...stored.row, state: 'input-applied' }
+              : stored.row
 
             return [
               success(undefined),
               withSubmission(current, { ...stored, row, inputApplied: marker }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
       },
-    );
+    )
 
-    const canonicalSettlement = Effect.fnUntraced(function* (submission: SubmissionRow) {
+    const canonicalSettlement = Effect.fnUntraced(function*(submission: SubmissionRow) {
       const record = yield* journal.record(
         submission.threadId,
         submissionSettlementRecordId(submission.submissionId),
-      );
+      )
 
-      if (record === undefined) return undefined;
-      const settlement = yield* validateCanonicalSettlement(record, submission);
+      if (record === undefined) return undefined
+      const settlement = yield* validateCanonicalSettlement(record, submission)
 
-      return { record, settlement };
-    });
+      return { record, settlement }
+    })
 
-    const publish: SettlementPublisher["Service"]["publish"] = Effect.fn(
-      "MemorySettlementPublisher.publish",
-    )(function* (input) {
-      const { request, record, settlement } = yield* validatePublication(input);
-      const prepared = yield* journal.prepareAppend(request.append);
+    const publish: SettlementPublisher['Service']['publish'] = Effect.fn(
+      'MemorySettlementPublisher.publish',
+    )(function*(input) {
+      const { request, record, settlement } = yield* validatePublication(input)
+      const prepared = yield* journal.prepareAppend(request.append)
 
       return yield* journal.owner.withProgress(
         request.append.threadId,
         journal.withMutation(
-          Effect.gen(function* () {
-            const current = yield* Ref.get(state);
-            const stored = current.submissions.get(request.submissionId);
+          Effect.gen(function*() {
+            const current = yield* Ref.get(state)
+            const stored = current.submissions.get(request.submissionId)
 
-            if (stored === undefined)
-              return yield* ledgerError("publish settlement", "Unknown Submission");
-            if (stored.row.threadId !== prepared.request.threadId)
-              return yield* ledgerError("publish settlement", "Publication targets another Thread");
-            yield* validateCanonicalSettlement(record, stored.row);
-            const existing = yield* canonicalSettlement(stored.row);
-            const tail = yield* journal.tail(stored.row.threadId);
+            if (stored === undefined) {
+              return yield* ledgerError('publish settlement', 'Unknown Submission')
+            }
+            if (stored.row.threadId !== prepared.request.threadId) {
+              return yield* ledgerError('publish settlement', 'Publication targets another Thread')
+            }
+            yield* validateCanonicalSettlement(record, stored.row)
+            const existing = yield* canonicalSettlement(stored.row)
+            const tail = yield* journal.tail(stored.row.threadId)
 
             // Replay still requires authority: finalization releases Owned tokens, while
             // retained host linkage or abort intent can authorize tokenless settled replay.
             switch (request.authority._tag) {
-              case "Owned":
-                if (!journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId))
-                  return yield* ownershipLost(stored);
+              case 'Owned':
+                if (!journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId)) {
+                  return yield* ownershipLost(stored)
+                }
                 yield* validateCanonicalSettlement(record, {
                   submissionId: request.submissionId,
                   receiptId: stored.row.receiptId,
-                  ...(settlement.outcome === "aborted" && settlement.runId === undefined
+                  ...(settlement.outcome === 'aborted' && settlement.runId === undefined
                     ? {}
                     : { runId: runIdForSubmission(request.submissionId) }),
-                });
-                break;
-              case "Joined": {
+                })
+                break
+              case 'Joined': {
                 if (
-                  (stored.row.state !== "joined" &&
-                    !(stored.row.state === "settled" && existing !== undefined)) ||
+                  (stored.row.state !== 'joined' &&
+                    !(stored.row.state === 'settled' && existing !== undefined)) ||
                   stored.joinedHostSubmissionId !== request.authority.hostSubmissionId
-                )
+                ) {
                   return yield* ledgerError(
-                    "publish settlement",
-                    "Submission is not joined to this host",
-                  );
-                const host = current.submissions.get(request.authority.hostSubmissionId);
+                    'publish settlement',
+                    'Submission is not joined to this host',
+                  )
+                }
+                const host = current.submissions.get(request.authority.hostSubmissionId)
 
-                const canonicalHost =
-                  host === undefined || host.row.threadId !== stored.row.threadId
-                    ? undefined
-                    : yield* canonicalSettlement(host.row);
+                const canonicalHost = host === undefined || host.row.threadId !== stored.row.threadId
+                  ? undefined
+                  : yield* canonicalSettlement(host.row)
 
-                if (canonicalHost === undefined)
+                if (canonicalHost === undefined) {
                   return yield* ledgerError(
-                    "publish settlement",
-                    "Joined host has no canonical settlement",
-                  );
-                yield* validateJoinedSettlement(settlement, canonicalHost.settlement);
-                break;
+                    'publish settlement',
+                    'Joined host has no canonical settlement',
+                  )
+                }
+                yield* validateJoinedSettlement(settlement, canonicalHost.settlement)
+                break
               }
-              case "QueuedAbort":
+              case 'QueuedAbort':
                 if (
-                  (stored.row.state !== "ready" &&
-                    !(stored.row.state === "settled" && existing !== undefined)) ||
+                  (stored.row.state !== 'ready' &&
+                    !(stored.row.state === 'settled' && existing !== undefined)) ||
                   stored.abortIntent === undefined ||
                   journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId) ||
-                  settlement.outcome !== "aborted"
-                )
+                  settlement.outcome !== 'aborted'
+                ) {
                   return yield* ledgerError(
-                    "publish settlement",
-                    "Submission is not an unclaimed queued abort",
-                  );
+                    'publish settlement',
+                    'Submission is not an unclaimed queued abort',
+                  )
+                }
                 yield* validateCanonicalSettlement(record, {
                   submissionId: request.submissionId,
                   receiptId: stored.row.receiptId,
                   runId: undefined,
-                });
-                break;
+                })
+                break
             }
-            if (existing !== undefined)
+            if (existing !== undefined) {
               return SettlementPublicationResult.make({
                 record: existing.record,
                 tailSequence: tail.tailSequence,
                 replayed: true,
-              });
-            if (stored.row.state === "settled")
+              })
+            }
+            if (stored.row.state === 'settled') {
               return yield* ledgerError(
-                "publish settlement",
-                "Finalized Submission has no canonical settlement",
-              );
-            const appended = yield* journal.appendPrepared(prepared);
+                'publish settlement',
+                'Finalized Submission has no canonical settlement',
+              )
+            }
+            const appended = yield* journal.appendPrepared(prepared)
 
             return SettlementPublicationResult.make({
               record,
               tailSequence: appended.lastSequence,
               replayed: false,
-            });
+            })
           }),
         ),
-      );
-    });
+      )
+    })
 
-    const finalizeSettlement: SubmissionLedger["Service"]["finalizeSettlement"] = Effect.fn(
-      "MemorySubmissionLedger.finalizeSettlement",
+    const finalizeSettlement: SubmissionLedger['Service']['finalizeSettlement'] = Effect.fn(
+      'MemorySubmissionLedger.finalizeSettlement',
     )((unvalidated) =>
-      Effect.gen(function* () {
-        const request = yield* validate(SettlementFinalization, "finalizeSettlement", unvalidated);
-        const before = (yield* Ref.get(state)).submissions.get(request.submissionId);
-        const canonical = before === undefined ? undefined : yield* canonicalSettlement(before.row);
+      Effect.gen(function*() {
+        const request = yield* validate(SettlementFinalization, 'finalizeSettlement', unvalidated)
+        const before = (yield* Ref.get(state)).submissions.get(request.submissionId)
+        const canonical = before === undefined ? undefined : yield* canonicalSettlement(before.row)
 
-        if (canonical === undefined)
-          return yield* ledgerError("finalizeSettlement", "Submission has no canonical settlement");
-        const { record, settlement } = canonical;
-        const nowMillis = yield* Clock.currentTimeMillis;
+        if (canonical === undefined) {
+          return yield* ledgerError('finalizeSettlement', 'Submission has no canonical settlement')
+        }
+        const { record, settlement } = canonical
+        const nowMillis = yield* Clock.currentTimeMillis
 
         const decision = yield* Ref.modify(
           state,
           (
             current,
           ): readonly [Decision<Settlement, SettlementConflict | LedgerError>, LedgerState] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
                 failure(
-                  ledgerError("finalizeSettlement", `Unknown Submission ${request.submissionId}`),
+                  ledgerError('finalizeSettlement', `Unknown Submission ${request.submissionId}`),
                 ),
                 current,
-              ];
+              ]
             }
-            const settlementFailure = settlementFailureFromRecord(record);
+            const settlementFailure = settlementFailureFromRecord(record)
 
             if (settlement.settlementId !== request.settlementId) {
               return [
@@ -1407,24 +1434,25 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
             if (stored.finalization !== undefined) {
               if (
-                stored.row.state !== "settled" ||
+                stored.row.state !== 'settled' ||
                 stored.row.settledOutcome !== settlement.outcome ||
                 stored.finalization.settlementId !== request.settlementId ||
                 stored.finalization.recordId !== record.recordId
-              )
+              ) {
                 return [
                   failure(
                     ledgerError(
-                      "finalizeSettlement",
-                      "Finalized identity disagrees with canonical settlement",
+                      'finalizeSettlement',
+                      'Finalized identity disagrees with canonical settlement',
                     ),
                   ),
                   current,
-                ];
+                ]
+              }
 
               return [
                 success(
@@ -1438,49 +1466,49 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state === "settled")
+            if (stored.row.state === 'settled') {
               return [
-                failure(ledgerError("finalizeSettlement", "Finalized timestamp is missing")),
+                failure(ledgerError('finalizeSettlement', 'Finalized timestamp is missing')),
                 current,
-              ];
+              ]
+            }
 
-            const terminal =
-              stored.row.workerAdmissionJson === undefined
-                ? undefined
-                : workerTerminalFromRecord(toSnapshot(stored.row), record);
+            const terminal = stored.row.workerAdmissionJson === undefined
+              ? undefined
+              : workerTerminalFromRecord(toSnapshot(stored.row), record)
 
-            const latestId = current.latestByThread.get(stored.row.threadId);
-            const latest = latestId === undefined ? undefined : current.submissions.get(latestId);
+            const latestId = current.latestByThread.get(stored.row.threadId)
+            const latest = latestId === undefined ? undefined : current.submissions.get(latestId)
 
-            const pendingNewer =
-              terminal === "completed" &&
+            const pendingNewer = terminal === 'completed' &&
               latest !== undefined &&
               latest.row.queueSequence > stored.row.queueSequence &&
               !(
                 latest.joinedHostSubmissionId === stored.row.submissionId &&
                 latest.inputApplied !== undefined
-              );
+              )
 
-            let sealed = current;
+            let sealed = current
 
             if (
               terminal !== undefined &&
               !pendingNewer &&
               !current.stoppedWorkers.has(stored.row.threadId)
             ) {
-              const submissions = current.submissions;
+              const submissions = current.submissions
 
-              if (!transferPageFits(stored.row.threadId))
-                return [failure(transferCapacityError("finalizeSettlement")), current];
+              if (!transferPageFits(stored.row.threadId)) {
+                return [failure(transferCapacityError('finalizeSettlement')), current]
+              }
 
               // Validate every fresh fact before mutating, without retaining a second active set.
               for (const apply of [false, true]) {
                 for (const id of current.activeByThread.get(stored.row.threadId) ?? []) {
-                  const other = submissions.get(id);
+                  const other = submissions.get(id)
 
-                  if (other === undefined) continue;
+                  if (other === undefined) continue
                   if (
                     id !== stored.row.submissionId &&
                     !(
@@ -1494,15 +1522,17 @@ const makeSubmissionLedger = Effect.fnUntraced(
                       author: stored.row.principal,
                       reason: `Worker assignment ${terminal}`,
                       requestedAt: utc(nowMillis),
-                    });
+                    })
 
-                    if (!apply && !abortFitsTransfer(other.row.threadId, abortIntent))
-                      return [failure(transferCapacityError("finalizeSettlement")), current];
-                    if (apply)
+                    if (!apply && !abortFitsTransfer(other.row.threadId, abortIntent)) {
+                      return [failure(transferCapacityError('finalizeSettlement')), current]
+                    }
+                    if (apply) {
                       withSubmission(current, {
                         ...other,
                         abortIntent,
-                      });
+                      })
+                    }
                   }
                 }
               }
@@ -1510,18 +1540,18 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 ...current,
                 submissions,
                 stoppedWorkers: current.stoppedWorkers.set(stored.row.threadId, terminal),
-              };
+              }
             }
 
             const next = withSubmission(sealed, {
               ...stored,
-              row: { ...stored.row, state: "settled", settledOutcome: settlement.outcome },
+              row: { ...stored.row, state: 'settled', settledOutcome: settlement.outcome },
               finalization: {
                 settlementId: settlement.settlementId,
                 recordId: record.recordId,
                 finalizedAtMillis: nowMillis,
               },
-            });
+            })
 
             return [
               success(
@@ -1535,74 +1565,78 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 }),
               ),
               next,
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        if (before !== undefined)
-          journal.owner.closeSubmission(before.row.threadId, request.submissionId);
+        if (before !== undefined) {
+          journal.owner.closeSubmission(before.row.threadId, request.submissionId)
+        }
 
-        return decision.value;
-      }),
-    );
+        return decision.value
+      })
+    )
 
-    const inspectWorker = Effect.fnUntraced(function* (threadId: ThreadId) {
-      const current = yield* Ref.get(state);
-      const latestId = current.latestByThread.get(threadId);
-      const latest = latestId === undefined ? undefined : current.submissions.get(latestId);
+    const inspectWorker = Effect.fnUntraced(function*(threadId: ThreadId) {
+      const current = yield* Ref.get(state)
+      const latestId = current.latestByThread.get(threadId)
+      const latest = latestId === undefined ? undefined : current.submissions.get(latestId)
 
       const active = [...(current.activeByThread.get(threadId) ?? [])]
         .flatMap((id) => {
-          const row = current.submissions.get(id);
+          const row = current.submissions.get(id)
 
-          return row === undefined ? [] : [row];
+          return row === undefined ? [] : [row]
         })
-        .sort((a, b) => a.row.queueSequence - b.row.queueSequence)[0];
+        .sort((a, b) => a.row.queueSequence - b.row.queueSequence)[0]
 
-      const terminal = current.stoppedWorkers.get(threadId);
+      const terminal = current.stoppedWorkers.get(threadId)
 
       return WorkerLedgerState.make({
         latest: latest === undefined ? null : toSnapshot(latest.row),
         active: active === undefined ? null : toSnapshot(active.row),
         stopped: current.stoppedWorkers.has(threadId),
         ...(terminal === undefined ? {} : { terminal }),
-      });
-    });
+      })
+    })
 
-    const stopWorker = Effect.fnUntraced(function* (unvalidated: WorkerStopCommand) {
-      const request = yield* validate(WorkerStopCommand, "stopWorker", unvalidated);
-      const now = yield* Clock.currentTimeMillis;
+    const stopWorker = Effect.fnUntraced(function*(unvalidated: WorkerStopCommand) {
+      const request = yield* validate(WorkerStopCommand, 'stopWorker', unvalidated)
+      const now = yield* Clock.currentTimeMillis
 
       const decision = yield* Ref.modify(
         state,
         (current): readonly [Decision<number, LedgerError>, LedgerState] => {
-          const submissions = current.submissions;
-          let owned = 0;
+          const submissions = current.submissions
+          let owned = 0
 
-          if (!current.stoppedWorkers.has(request.threadId) && !transferPageFits(request.threadId))
-            return [failure(transferCapacityError("stopWorker")), current];
+          if (!current.stoppedWorkers.has(request.threadId) && !transferPageFits(request.threadId)) {
+            return [failure(transferCapacityError('stopWorker')), current]
+          }
 
           // Both passes run in this Ref.modify; no mutation precedes complete validation.
           for (const apply of [false, true]) {
             for (const id of current.activeByThread.get(request.threadId) ?? []) {
-              const stored = submissions.get(id);
+              const stored = submissions.get(id)
 
-              if (stored === undefined) continue;
-              if (!apply && journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId))
-                owned++;
+              if (stored === undefined) continue
+              if (!apply && journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId)) {
+                owned++
+              }
               if (stored.abortIntent === undefined) {
                 const abortIntent = AbortIntent.make({
                   submissionId: id,
                   author: request.author,
-                  reason: "Worker owner stopped the worker",
+                  reason: 'Worker owner stopped the worker',
                   requestedAt: utc(now),
-                });
+                })
 
-                if (!apply && !abortFitsTransfer(stored.row.threadId, abortIntent))
-                  return [failure(transferCapacityError("stopWorker")), current];
-                if (apply) withSubmission(current, { ...stored, abortIntent });
+                if (!apply && !abortFitsTransfer(stored.row.threadId, abortIntent)) {
+                  return [failure(transferCapacityError('stopWorker')), current]
+                }
+                if (apply) withSubmission(current, { ...stored, abortIntent })
               }
             }
           }
@@ -1616,19 +1650,19 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 ? current.stoppedWorkers
                 : current.stoppedWorkers.set(request.threadId, undefined),
             },
-          ] as const;
+          ] as const
         },
-      );
+      )
 
-      if (decision._tag === "failure") return yield* decision.error;
+      if (decision._tag === 'failure') return yield* decision.error
 
-      return decision.value;
-    });
+      return decision.value
+    })
 
-    const requestAbort: SubmissionLedger["Service"]["requestAbort"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(AbortCommand, "requestAbort", unvalidated);
-        const nowMillis = yield* Clock.currentTimeMillis;
+    const requestAbort: SubmissionLedger['Service']['requestAbort'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(AbortCommand, 'requestAbort', unvalidated)
+        const nowMillis = yield* Clock.currentTimeMillis
 
         const decision = yield* Ref.modify(
           state,
@@ -1638,28 +1672,28 @@ const makeSubmissionLedger = Effect.fnUntraced(
             Decision<AbortIntent, SettlementConflict | JoinedToHost | LedgerError>,
             LedgerState,
           ] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
-                failure(ledgerError("requestAbort", `Unknown Submission ${request.submissionId}`)),
+                failure(ledgerError('requestAbort', `Unknown Submission ${request.submissionId}`)),
                 current,
-              ];
+              ]
             }
             // A joined Submission settles WITH its host; the abort target is the host (plan
             // §2.5). A joining Submission still records the intent: it is honored only if the
             // host has not consumed the input (revert-then-abort).
-            if (stored.row.state === "joined") {
+            if (stored.row.state === 'joined') {
               if (stored.joinedHostSubmissionId === undefined) {
                 return [
                   failure(
                     ledgerError(
-                      "requestAbort",
+                      'requestAbort',
                       `Joined Submission ${request.submissionId} is missing its host linkage`,
                     ),
                   ),
                   current,
-                ];
+                ]
               }
 
               return [
@@ -1670,19 +1704,19 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state === "settled") {
+            if (stored.row.state === 'settled') {
               if (stored.row.settledOutcome === undefined) {
                 return [
                   failure(
                     ledgerError(
-                      "requestAbort",
+                      'requestAbort',
                       `Settled Submission ${request.submissionId} is missing its outcome`,
                     ),
                   ),
                   current,
-                ];
+                ]
               }
 
               return [
@@ -1693,45 +1727,47 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
-            if (stored.abortIntent !== undefined) return [success(stored.abortIntent), current];
+            if (stored.abortIntent !== undefined) return [success(stored.abortIntent), current]
 
             const intent = AbortIntent.make({
               submissionId: request.submissionId,
               author: request.author,
               reason: request.reason,
               requestedAt: utc(nowMillis),
-            });
+            })
 
-            if (!abortFitsTransfer(stored.row.threadId, intent))
-              return [failure(transferCapacityError("requestAbort")), current];
+            if (!abortFitsTransfer(stored.row.threadId, intent)) {
+              return [failure(transferCapacityError('requestAbort')), current]
+            }
 
-            return [success(intent), withSubmission(current, { ...stored, abortIntent: intent })];
+            return [success(intent), withSubmission(current, { ...stored, abortIntent: intent })]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
+        return decision.value
       },
-    );
+    )
 
-    const claimJoining: SubmissionLedger["Service"]["claimJoining"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(ClaimJoiningRequest, "claimJoining", unvalidated);
-        const published = new Map<SubmissionId, Settlement["outcome"]>();
+    const claimJoining: SubmissionLedger['Service']['claimJoining'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(ClaimJoiningRequest, 'claimJoining', unvalidated)
+        const published = new Map<SubmissionId, Settlement['outcome']>()
 
-        const before = yield* Ref.get(state);
+        const before = yield* Ref.get(state)
 
         for (const id of before.activeByThread.get(request.threadId) ?? []) {
-          const stored = before.submissions.get(id);
+          const stored = before.submissions.get(id)
 
-          if (stored === undefined || stored.row.state !== "ready") continue;
-          const canonical = yield* canonicalSettlement(stored.row);
+          if (stored === undefined || stored.row.state !== 'ready') continue
+          const canonical = yield* canonicalSettlement(stored.row)
 
-          if (canonical !== undefined)
-            published.set(stored.row.submissionId, canonical.settlement.outcome);
+          if (canonical !== undefined) {
+            published.set(stored.row.submissionId, canonical.settlement.outcome)
+          }
         }
 
         const decision = yield* Ref.modify(
@@ -1742,260 +1778,263 @@ const makeSubmissionLedger = Effect.fnUntraced(
             Decision<ReadonlyArray<JoiningClaim>, OwnershipLost | LedgerError>,
             LedgerState,
           ] => {
-            if (current.stoppedWorkers.has(request.threadId)) return [success([]), current];
+            if (current.stoppedWorkers.has(request.threadId)) return [success([]), current]
 
-            const host = current.submissions.get(request.hostSubmissionId);
+            const host = current.submissions.get(request.hostSubmissionId)
 
             if (host === undefined) {
               return [
                 failure(
-                  ledgerError("claimJoining", `Unknown Submission ${request.hostSubmissionId}`),
+                  ledgerError('claimJoining', `Unknown Submission ${request.hostSubmissionId}`),
                 ),
                 current,
-              ];
+              ]
             }
             if (host.row.threadId !== request.threadId) {
               return [
                 failure(
                   ledgerError(
-                    "claimJoining",
+                    'claimJoining',
                     `Host Submission ${request.hostSubmissionId} does not belong to Thread ${request.threadId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             if (!journal.owner.hasOwner(host.row.threadId, host.row.submissionId)) {
-              return [failure(ownershipLost(host)), current];
+              return [failure(ownershipLost(host)), current]
             }
 
-            const later = threadRows(current, request.threadId, host.row.queueSequence);
+            const later = threadRows(current, request.threadId, host.row.queueSequence)
 
-            const claims: Array<JoiningClaim> = [];
-            const submissions = current.submissions;
+            const claims: Array<JoiningClaim> = []
+            const submissions = current.submissions
 
             for (const stored of later) {
-              if (claims.length >= request.maxCount) break;
+              if (claims.length >= request.maxCount) break
               // Rows already claimed by THIS host extend its contiguous prefix and are skipped;
               // the coordinator re-delivers already-joined input through the coverage rule.
               if (
-                (stored.row.state === "joining" || stored.row.state === "joined") &&
+                (stored.row.state === 'joining' || stored.row.state === 'joined') &&
                 stored.joinedHostSubmissionId === request.hostSubmissionId
               ) {
-                continue;
+                continue
               }
               // P7 §7(c): an aborted-settled row is a CLOSED obligation, not a gap — recovery
               // settles aborted never-claimed queued work immediately, and settlement order of
               // never-run work is not execution order (DUR-004 bounds execution).
-              if (stored.row.state === "settled" && stored.row.settledOutcome === "aborted") {
-                continue;
+              if (stored.row.state === 'settled' && stored.row.settledOutcome === 'aborted') {
+                continue
               }
               // Any other non-ready row — an admitted-not-ready gap in particular — breaks the
               // contiguous ready prefix (plan §2.5); later ready work stays queued (DUR-004).
-              if (stored.row.state !== "ready") break;
-              const terminal = published.get(stored.row.submissionId);
+              if (stored.row.state !== 'ready') break
+              const terminal = published.get(stored.row.submissionId)
 
-              if (terminal === "aborted") continue;
-              if (terminal !== undefined) break;
+              if (terminal === 'aborted') continue
+              if (terminal !== undefined) break
               withSubmission(current, {
                 ...stored,
-                row: { ...stored.row, state: "joining" },
+                row: { ...stored.row, state: 'joining' },
                 joinedHostSubmissionId: request.hostSubmissionId,
-              });
+              })
               claims.push(
                 JoiningClaim.make({
                   submissionId: stored.row.submissionId,
                   queueSequence: stored.row.queueSequence,
                   inputPayload: stored.row.inputPayload,
                 }),
-              );
+              )
             }
 
-            return [success(claims), { ...current, submissions }];
+            return [success(claims), { ...current, submissions }]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
+        return decision.value
       },
-    );
+    )
 
-    const markJoined: SubmissionLedger["Service"]["markJoined"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(MarkJoinedRequest, "markJoined", unvalidated);
+    const markJoined: SubmissionLedger['Service']['markJoined'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(MarkJoinedRequest, 'markJoined', unvalidated)
 
         const decision = yield* Ref.modify(
           state,
           (current): readonly [Decision<void, OwnershipLost | LedgerError>, LedgerState] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
-                failure(ledgerError("markJoined", `Unknown Submission ${request.submissionId}`)),
+                failure(ledgerError('markJoined', `Unknown Submission ${request.submissionId}`)),
                 current,
-              ];
+              ]
             }
             if (stored.joinedHostSubmissionId === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "markJoined",
+                    'markJoined',
                     `Submission ${request.submissionId} was never claimed for joining`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
-            const host = current.submissions.get(stored.joinedHostSubmissionId);
+            const host = current.submissions.get(stored.joinedHostSubmissionId)
 
             if (host === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "markJoined",
+                    'markJoined',
                     `Host Submission ${stored.joinedHostSubmissionId} is missing`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             // The lane is host-owned: the presented token must own the HOST's ownership period,
             // which also lets a later host Attempt repair a lost marker from history (DUR-016).
             if (!journal.owner.hasOwner(host.row.threadId, host.row.submissionId)) {
-              return [failure(ownershipLost(host)), current];
+              return [failure(ownershipLost(host)), current]
             }
             if (stored.inputApplied !== undefined) {
               if (
                 stored.inputApplied.recordId === request.recordId &&
                 stored.inputApplied.sequence === request.sequence
               ) {
-                return [success(undefined), current];
+                return [success(undefined), current]
               }
 
               return [
                 failure(
                   ledgerError(
-                    "markJoined",
+                    'markJoined',
                     `A different join marker is already recorded for Submission ${request.submissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state !== "joining" && stored.row.state !== "joined") {
+            if (stored.row.state !== 'joining' && stored.row.state !== 'joined') {
               return [
                 failure(
                   ledgerError(
-                    "markJoined",
+                    'markJoined',
                     `Cannot mark Submission ${request.submissionId} joined from state ${stored.row.state}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
 
             const marker = InputAppliedMarker.make({
               recordId: request.recordId,
               sequence: request.sequence,
-            });
+            })
 
             return [
               success(undefined),
               withSubmission(current, {
                 ...stored,
-                row: { ...stored.row, state: "joined" },
+                row: { ...stored.row, state: 'joined' },
                 inputApplied: marker,
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
       },
-    );
+    )
 
-    const revertJoining: SubmissionLedger["Service"]["revertJoining"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(RevertJoiningRequest, "revertJoining", unvalidated);
+    const revertJoining: SubmissionLedger['Service']['revertJoining'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(RevertJoiningRequest, 'revertJoining', unvalidated)
 
         const decision = yield* Ref.modify(
           state,
           (current): readonly [Decision<void, LedgerError>, LedgerState] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
-                failure(ledgerError("revertJoining", `Unknown Submission ${request.submissionId}`)),
+                failure(ledgerError('revertJoining', `Unknown Submission ${request.submissionId}`)),
                 current,
-              ];
+              ]
             }
             // Idempotent and recovery-only: only a still-`joining` Submission reverts; an
             // already-joined (or already-reverted) Submission is a no-op (DUR-016).
-            if (stored.row.state !== "joining") return [success(undefined), current];
+            if (stored.row.state !== 'joining') return [success(undefined), current]
 
-            const guard = request.guard;
+            const guard = request.guard
 
             if (guard !== undefined) {
-              if (stored.joinedHostSubmissionId !== guard.hostSubmissionId)
-                return [success(undefined), current];
-              const host = current.submissions.get(guard.hostSubmissionId);
+              if (stored.joinedHostSubmissionId !== guard.hostSubmissionId) {
+                return [success(undefined), current]
+              }
+              const host = current.submissions.get(guard.hostSubmissionId)
 
               if (host === undefined || host.row.threadId !== stored.row.threadId) {
                 return [
                   failure(
                     ledgerError(
-                      "revertJoining",
+                      'revertJoining',
                       `Host Submission ${guard.hostSubmissionId} is missing or belongs to another Thread`,
                     ),
                   ),
                   current,
-                ];
+                ]
               }
               if (
-                host.row.state !== "settled" &&
+                host.row.state !== 'settled' &&
                 !journal.owner.hasOwner(host.row.threadId, host.row.submissionId)
-              )
+              ) {
                 return [
                   failure(
-                    ledgerError("revertJoining", "The linked host has no active local session"),
+                    ledgerError('revertJoining', 'The linked host has no active local session'),
                   ),
                   current,
-                ];
+                ]
+              }
             }
 
             return [
               success(undefined),
               withSubmission(current, {
                 ...stored,
-                row: { ...stored.row, state: "ready" },
+                row: { ...stored.row, state: 'ready' },
                 joinedHostSubmissionId: undefined,
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
       },
-    );
+    )
 
-    const suspend: SubmissionLedger["Service"]["suspend"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(SuspendRequest, "suspend", unvalidated);
-        const nowMillis = yield* Clock.currentTimeMillis;
+    const suspend: SubmissionLedger['Service']['suspend'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(SuspendRequest, 'suspend', unvalidated)
+        const nowMillis = yield* Clock.currentTimeMillis
 
-        const target = (yield* Ref.get(state)).submissions.get(request.submissionId);
-        const canonical = target === undefined ? undefined : yield* canonicalSettlement(target.row);
-        const announcedChildren = new Set<SubmissionId>();
+        const target = (yield* Ref.get(state)).submissions.get(request.submissionId)
+        const canonical = target === undefined ? undefined : yield* canonicalSettlement(target.row)
+        const announcedChildren = new Set<SubmissionId>()
 
-        if (request.reason._tag === "WaitingForChild") {
-          const current = yield* Ref.get(state);
+        if (request.reason._tag === 'WaitingForChild') {
+          const current = yield* Ref.get(state)
 
           for (const { childSubmissionId } of request.reason.children) {
-            const child = current.submissions.get(childSubmissionId);
+            const child = current.submissions.get(childSubmissionId)
 
-            if (child !== undefined && (yield* canonicalSettlement(child.row)) !== undefined)
-              announcedChildren.add(childSubmissionId);
+            if (child !== undefined && (yield* canonicalSettlement(child.row)) !== undefined) {
+              announcedChildren.add(childSubmissionId)
+            }
           }
         }
 
@@ -2007,25 +2046,25 @@ const makeSubmissionLedger = Effect.fnUntraced(
             Decision<SuspensionOutcome, OwnershipLost | SettlementConflict | LedgerError>,
             LedgerState,
           ] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
-                failure(ledgerError("suspend", `Unknown Submission ${request.submissionId}`)),
+                failure(ledgerError('suspend', `Unknown Submission ${request.submissionId}`)),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state === "settled") {
+            if (stored.row.state === 'settled') {
               if (stored.row.settledOutcome === undefined) {
                 return [
                   failure(
                     ledgerError(
-                      "suspend",
+                      'suspend',
                       `Settled Submission ${request.submissionId} is missing its outcome`,
                     ),
                   ),
                   current,
-                ];
+                ]
               }
 
               return [
@@ -2036,7 +2075,7 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
             // Canonical publication wins over a late parking transition.
             if (canonical !== undefined) {
@@ -2048,58 +2087,56 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
             if (!journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId)) {
-              return [failure(ownershipLost(stored)), current];
+              return [failure(ownershipLost(stored)), current]
             }
 
             // A covering event that raced ahead of the suspend transaction (an approval decision,
             // or a child settlement observed directly from the child's row in this single store)
             // resumes the caller immediately WITHOUT releasing the lane (plan §2.6, spec §12).
-            const alreadyCovered =
-              request.reason._tag === "ApprovalPending"
-                ? approvalDecisionsCover(
-                    request.reason.toolCallIds,
-                    (toolCallId) => stored.approvalDecisions.get(toolCallId)?.decision,
-                  )
-                : request.reason.children.every((child) =>
-                    announcedChildren.has(child.childSubmissionId),
-                  );
+            const alreadyCovered = request.reason._tag === 'ApprovalPending'
+              ? approvalDecisionsCover(
+                request.reason.toolCallIds,
+                (toolCallId) => stored.approvalDecisions.get(toolCallId)?.decision,
+              )
+              : request.reason.children.every((child) => announcedChildren.has(child.childSubmissionId))
 
             if (alreadyCovered) {
-              return [success("resume-immediately" as const), current];
+              return [success('resume-immediately' as const), current]
             }
 
             return [
-              success("suspended" as const),
+              success('suspended' as const),
               withSubmission(current, {
                 ...stored,
-                row: { ...stored.row, state: "suspended" },
+                row: { ...stored.row, state: 'suspended' },
                 suspension: { reason: request.reason, suspendedAtMillis: nowMillis },
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        if (decision.value === "suspended" && target !== undefined)
-          journal.owner.closeSubmission(target.row.threadId, request.submissionId);
+        if (decision.value === 'suspended' && target !== undefined) {
+          journal.owner.closeSubmission(target.row.threadId, request.submissionId)
+        }
 
-        return decision.value;
+        return decision.value
       },
-    );
+    )
 
-    const recordApprovalDecision: SubmissionLedger["Service"]["recordApprovalDecision"] =
-      Effect.fnUntraced(function* (unvalidated) {
+    const recordApprovalDecision: SubmissionLedger['Service']['recordApprovalDecision'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const command = yield* validate(
           ApprovalDecisionCommand,
-          "recordApprovalDecision",
+          'recordApprovalDecision',
           unvalidated,
-        );
+        )
 
-        const nowMillis = yield* Clock.currentTimeMillis;
+        const nowMillis = yield* Clock.currentTimeMillis
 
         const decision = yield* Ref.modify(
           state,
@@ -2109,30 +2146,30 @@ const makeSubmissionLedger = Effect.fnUntraced(
             Decision<ApprovalDecisionIntent, ApprovalConflict | SettlementConflict | LedgerError>,
             LedgerState,
           ] => {
-            const stored = current.submissions.get(command.submissionId);
+            const stored = current.submissions.get(command.submissionId)
 
             if (stored === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "recordApprovalDecision",
+                    'recordApprovalDecision',
                     `Unknown Submission ${command.submissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state === "settled") {
+            if (stored.row.state === 'settled') {
               if (stored.row.settledOutcome === undefined) {
                 return [
                   failure(
                     ledgerError(
-                      "recordApprovalDecision",
+                      'recordApprovalDecision',
                       `Settled Submission ${command.submissionId} is missing its outcome`,
                     ),
                   ),
                   current,
-                ];
+                ]
               }
 
               return [
@@ -2143,9 +2180,9 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
-            const existing = stored.approvalDecisions.get(command.toolCallId);
+            const existing = stored.approvalDecisions.get(command.toolCallId)
 
             if (existing !== undefined) {
               if (existing.decision !== command.decision) {
@@ -2158,10 +2195,10 @@ const makeSubmissionLedger = Effect.fnUntraced(
                     }),
                   ),
                   current,
-                ];
+                ]
               }
 
-              return [success(existing), current];
+              return [success(existing), current]
             }
 
             const intent = ApprovalDecisionIntent.make({
@@ -2171,74 +2208,75 @@ const makeSubmissionLedger = Effect.fnUntraced(
               resolver: command.resolver,
               reason: command.reason,
               decidedAt: utc(nowMillis),
-            });
+            })
 
-            if (!approvalFitsTransfer(stored.row.threadId, intent))
-              return [failure(transferCapacityError("recordApprovalDecision")), current];
+            if (!approvalFitsTransfer(stored.row.threadId, intent)) {
+              return [failure(transferCapacityError('recordApprovalDecision')), current]
+            }
 
             const approvalDecisions = new Map(stored.approvalDecisions).set(
               command.toolCallId,
               intent,
-            );
+            )
 
             // A denial or decisions for every pending call wake an ApprovalPending lane:
             // suspended → input-applied. A WaitingForChild suspension wakes
             // only through recordChildSettled.
-            const wakes =
-              stored.row.state === "suspended" &&
+            const wakes = stored.row.state === 'suspended' &&
               stored.suspension !== undefined &&
-              stored.suspension.reason._tag === "ApprovalPending" &&
+              stored.suspension.reason._tag === 'ApprovalPending' &&
               approvalDecisionsCover(
                 stored.suspension.reason.toolCallIds,
                 (toolCallId) => approvalDecisions.get(toolCallId)?.decision,
-              );
+              )
 
             return [
               success(intent),
               withSubmission(current, {
                 ...stored,
-                row: wakes ? { ...stored.row, state: "input-applied" } : stored.row,
+                row: wakes ? { ...stored.row, state: 'input-applied' } : stored.row,
                 suspension: wakes ? undefined : stored.suspension,
                 approvalDecisions,
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
-      });
+        return decision.value
+      },
+    )
 
-    const markUnknown: SubmissionLedger["Service"]["markUnknown"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(MarkUnknownRequest, "markUnknown", unvalidated);
+    const markUnknown: SubmissionLedger['Service']['markUnknown'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(MarkUnknownRequest, 'markUnknown', unvalidated)
 
-        const target = (yield* Ref.get(state)).submissions.get(request.submissionId);
-        const canonical = target === undefined ? undefined : yield* canonicalSettlement(target.row);
+        const target = (yield* Ref.get(state)).submissions.get(request.submissionId)
+        const canonical = target === undefined ? undefined : yield* canonicalSettlement(target.row)
 
         const decision = yield* Ref.modify(
           state,
           (current): readonly [Decision<void, SettlementConflict | LedgerError>, LedgerState] => {
-            const stored = current.submissions.get(request.submissionId);
+            const stored = current.submissions.get(request.submissionId)
 
             if (stored === undefined) {
               return [
-                failure(ledgerError("markUnknown", `Unknown Submission ${request.submissionId}`)),
+                failure(ledgerError('markUnknown', `Unknown Submission ${request.submissionId}`)),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state === "settled") {
+            if (stored.row.state === 'settled') {
               if (stored.row.settledOutcome === undefined) {
                 return [
                   failure(
                     ledgerError(
-                      "markUnknown",
+                      'markUnknown',
                       `Settled Submission ${request.submissionId} is missing its outcome`,
                     ),
                   ),
                   current,
-                ];
+                ]
               }
 
               return [
@@ -2249,7 +2287,7 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
             // Canonical publication wins over a late Unknown marking.
             if (canonical !== undefined) {
@@ -2261,82 +2299,83 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
             // Idempotent merge: repeating is a no-op; additional open calls extend the marked
             // set while the first recorded reason is kept.
-            const existing = stored.unknownMark;
-            const known = new Set(existing?.toolCallIds ?? []);
+            const existing = stored.unknownMark
+            const known = new Set(existing?.toolCallIds ?? [])
 
             const merged = [
               ...(existing?.toolCallIds ?? []),
               ...request.toolCallIds.filter((toolCallId) => !known.has(toolCallId)),
-            ];
+            ]
 
             return [
               success(undefined),
               withSubmission(current, {
                 ...stored,
-                row:
-                  stored.row.state === "unknown" ? stored.row : { ...stored.row, state: "unknown" },
+                row: stored.row.state === 'unknown' ? stored.row : { ...stored.row, state: 'unknown' },
                 unknownMark: { reason: existing?.reason ?? request.reason, toolCallIds: merged },
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
       },
-    );
+    )
 
-    const recordUnknownResolution: SubmissionLedger["Service"]["recordUnknownResolution"] =
-      Effect.fnUntraced(function* (unvalidated) {
+    const recordUnknownResolution: SubmissionLedger['Service']['recordUnknownResolution'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const command = yield* validate(
           UnknownResolutionCommand,
-          "recordUnknownResolution",
+          'recordUnknownResolution',
           unvalidated,
-        );
+        )
 
-        const nowMillis = yield* Clock.currentTimeMillis;
+        const nowMillis = yield* Clock.currentTimeMillis
 
-        const before = (yield* Ref.get(state)).submissions.get(command.submissionId);
-        const kind = unknownResolutionKind(command.resolution);
+        const before = (yield* Ref.get(state)).submissions.get(command.submissionId)
+        const kind = unknownResolutionKind(command.resolution)
 
         if (
           before !== undefined &&
-          kind === "factual" &&
+          kind === 'factual' &&
           !before.unknownResolutions.has(JSON.stringify([command.toolCallId, kind]))
         ) {
-          const runId = runIdForSubmission(before.row.submissionId);
+          const runId = runIdForSubmission(before.row.submissionId)
 
           const outcomes = yield* journal.toolCallResults(
             before.row.threadId,
             runId,
             command.toolCallId,
-          );
+          )
 
-          const result = outcomes[0]?.payload;
+          const result = outcomes[0]?.payload
 
           if (
             outcomes.length > 1 ||
             (result !== undefined &&
-              (result._tag !== "ToolCallSettled" ||
+              (result._tag !== 'ToolCallSettled' ||
                 result.runId !== runId ||
                 result.toolCallId !== command.toolCallId))
-          )
+          ) {
             return yield* ledgerError(
-              "recordUnknownResolution",
-              "Canonical Tool result identity is inconsistent",
-            );
+              'recordUnknownResolution',
+              'Canonical Tool result identity is inconsistent',
+            )
+          }
 
           if (
-            result?._tag === "ToolCallSettled" &&
+            result?._tag === 'ToolCallSettled' &&
             !unknownResolutionMatchesResult(command.resolution, result)
-          )
+          ) {
             return yield* UnknownResolutionConflict.make({
               submissionId: command.submissionId,
               toolCallId: command.toolCallId,
-            });
+            })
+          }
         }
 
         const decision = yield* Ref.modify(
@@ -2350,37 +2389,37 @@ const makeSubmissionLedger = Effect.fnUntraced(
             >,
             LedgerState,
           ] => {
-            const stored = current.submissions.get(command.submissionId);
+            const stored = current.submissions.get(command.submissionId)
 
             if (stored === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "recordUnknownResolution",
+                    'recordUnknownResolution',
                     `Unknown Submission ${command.submissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
-            if (stored.row.state === "settled") {
+            if (stored.row.state === 'settled') {
               if (stored.row.settledOutcome === undefined) {
                 return [
                   failure(
                     ledgerError(
-                      "recordUnknownResolution",
+                      'recordUnknownResolution',
                       `Settled Submission ${command.submissionId} is missing its outcome`,
                     ),
                   ),
                   current,
-                ];
+                ]
               }
 
               // Factual closure may outlive settlement; it never restores execution authority.
               if (
-                command.resolution._tag !== "CompletedWithResult" &&
-                command.resolution._tag !== "NeverHappened"
-              )
+                command.resolution._tag !== 'CompletedWithResult' &&
+                command.resolution._tag !== 'NeverHappened'
+              ) {
                 return [
                   failure(
                     SettlementConflict.make({
@@ -2389,17 +2428,18 @@ const makeSubmissionLedger = Effect.fnUntraced(
                     }),
                   ),
                   current,
-                ];
+                ]
+              }
             }
-            const key = JSON.stringify([command.toolCallId, kind]);
-            const existing = stored.unknownResolutions.get(key);
+            const key = JSON.stringify([command.toolCallId, kind])
+            const existing = stored.unknownResolutions.get(key)
 
             if (
               (existing !== undefined &&
                 !equivalentUnknownResolution(existing.intent.resolution, command.resolution)) ||
               (existing === undefined &&
-                kind === "execution" &&
-                stored.unknownResolutions.has(JSON.stringify([command.toolCallId, "factual"])))
+                kind === 'execution' &&
+                stored.unknownResolutions.has(JSON.stringify([command.toolCallId, 'factual'])))
             ) {
               return [
                 failure(
@@ -2409,11 +2449,10 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
 
-            const intent =
-              existing?.intent ??
+            const intent = existing?.intent ??
               UnknownResolutionIntent.make({
                 submissionId: command.submissionId,
                 toolCallId: command.toolCallId,
@@ -2421,149 +2460,148 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 reason: command.reason,
                 resolution: command.resolution,
                 resolvedAt: utc(nowMillis),
-              });
+              })
 
-            if (existing === undefined && !resolutionFitsTransfer(stored.row.threadId, intent))
-              return [failure(transferCapacityError("recordUnknownResolution")), current];
+            if (existing === undefined && !resolutionFitsTransfer(stored.row.threadId, intent)) {
+              return [failure(transferCapacityError('recordUnknownResolution')), current]
+            }
 
-            const unknownResolutions =
-              existing !== undefined
-                ? stored.unknownResolutions
-                : new Map(stored.unknownResolutions).set(key, {
-                    intent,
-                  });
+            const unknownResolutions = existing !== undefined
+              ? stored.unknownResolutions
+              : new Map(stored.unknownResolutions).set(key, {
+                intent,
+              })
 
             // The lane reopens only when EVERY marked open call has a durable resolution
             // intent: unknown → input-applied (DUR-017). Replays re-run the coverage check so
             // a recovering caller can wake the lane idempotently.
-            const wakes =
-              stored.row.state === "unknown" &&
+            const wakes = stored.row.state === 'unknown' &&
               stored.unknownMark !== undefined &&
               stored.unknownMark.toolCallIds.every(
                 (toolCallId) =>
-                  unknownResolutions.has(JSON.stringify([toolCallId, "execution"])) ||
-                  unknownResolutions.has(JSON.stringify([toolCallId, "factual"])),
-              );
+                  unknownResolutions.has(JSON.stringify([toolCallId, 'execution'])) ||
+                  unknownResolutions.has(JSON.stringify([toolCallId, 'factual'])),
+              )
 
             return [
               success(intent),
               withSubmission(current, {
                 ...stored,
-                row: wakes ? { ...stored.row, state: "input-applied" } : stored.row,
+                row: wakes ? { ...stored.row, state: 'input-applied' } : stored.row,
                 unknownMark: wakes ? undefined : stored.unknownMark,
                 unknownResolutions,
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
-      });
+        return decision.value
+      },
+    )
 
-    const recordChildSettled: SubmissionLedger["Service"]["recordChildSettled"] = Effect.fnUntraced(
-      function* (unvalidated) {
+    const recordChildSettled: SubmissionLedger['Service']['recordChildSettled'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const request = yield* validate(
           ChildSettledNotification,
-          "recordChildSettled",
+          'recordChildSettled',
           unvalidated,
-        );
+        )
 
-        const before = yield* Ref.get(state);
-        const waiting = before.submissions.get(request.parentSubmissionId)?.suspension?.reason;
+        const before = yield* Ref.get(state)
+        const waiting = before.submissions.get(request.parentSubmissionId)?.suspension?.reason
 
         const ids = new Set([
           request.childSubmissionId,
-          ...(waiting?._tag === "WaitingForChild"
+          ...(waiting?._tag === 'WaitingForChild'
             ? waiting.children.map((child) => child.childSubmissionId)
             : []),
-        ]);
+        ])
 
-        const announcedChildren = new Set<SubmissionId>();
+        const announcedChildren = new Set<SubmissionId>()
 
         for (const id of ids) {
-          const child = before.submissions.get(id);
+          const child = before.submissions.get(id)
 
-          if (child !== undefined && (yield* canonicalSettlement(child.row)) !== undefined)
-            announcedChildren.add(id);
+          if (child !== undefined && (yield* canonicalSettlement(child.row)) !== undefined) {
+            announcedChildren.add(id)
+          }
         }
 
         const decision = yield* Ref.modify(
           state,
           (current): readonly [Decision<ChildSettledOutcome, LedgerError>, LedgerState] => {
-            const parent = current.submissions.get(request.parentSubmissionId);
+            const parent = current.submissions.get(request.parentSubmissionId)
 
             if (parent === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "recordChildSettled",
+                    'recordChildSettled',
                     `Unknown Submission ${request.parentSubmissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             // Canonical publication is visible before child ledger finalization.
-            const announced = announcedChildren.has(request.childSubmissionId);
+            const announced = announcedChildren.has(request.childSubmissionId)
 
             if (!announced) {
               return [
                 failure(
                   ledgerError(
-                    "recordChildSettled",
+                    'recordChildSettled',
                     `Child Submission ${request.childSubmissionId} has no recorded settlement`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             if (
-              parent.row.state !== "suspended" ||
+              parent.row.state !== 'suspended' ||
               parent.suspension === undefined ||
-              parent.suspension.reason._tag !== "WaitingForChild"
+              parent.suspension.reason._tag !== 'WaitingForChild'
             ) {
-              return [success("not-waiting" as const), current];
+              return [success('not-waiting' as const), current]
             }
-            const children = parent.suspension.reason.children;
+            const children = parent.suspension.reason.children
 
             if (!children.some((entry) => entry.childSubmissionId === request.childSubmissionId)) {
-              return [success("not-waiting" as const), current];
+              return [success('not-waiting' as const), current]
             }
 
-            const allSettled = children.every((entry) =>
-              announcedChildren.has(entry.childSubmissionId),
-            );
+            const allSettled = children.every((entry) => announcedChildren.has(entry.childSubmissionId))
 
-            if (!allSettled) return [success("still-waiting" as const), current];
+            if (!allSettled) return [success('still-waiting' as const), current]
 
             return [
-              success("woken" as const),
+              success('woken' as const),
               withSubmission(current, {
                 ...parent,
-                row: { ...parent.row, state: "input-applied" },
+                row: { ...parent.row, state: 'input-applied' },
                 suspension: undefined,
               }),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
+        return decision.value
       },
-    );
+    )
 
-    const reserveChildBudget: SubmissionLedger["Service"]["reserveChildBudget"] = Effect.fnUntraced(
-      function* (unvalidated) {
+    const reserveChildBudget: SubmissionLedger['Service']['reserveChildBudget'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const request = yield* validate(
           ChildBudgetReservationRequest,
-          "reserveChildBudget",
+          'reserveChildBudget',
           unvalidated,
-        );
+        )
 
-        const nowMillis = yield* Clock.currentTimeMillis;
+        const nowMillis = yield* Clock.currentTimeMillis
 
         const decision = yield* Ref.modify(
           state,
@@ -2573,16 +2611,15 @@ const makeSubmissionLedger = Effect.fnUntraced(
             Decision<ReservedChildBudget, ChildReservationConflict | OwnershipLost | LedgerError>,
             LedgerState,
           ] => {
-            const existing = current.childReservations.get(request.reservationId);
+            const existing = current.childReservations.get(request.reservationId)
 
             if (existing !== undefined) {
               // Identical replays short-circuit before the fence, retaining the first committed allocation:
               // a replay creates nothing, so a recovering caller resumes rather than duplicates.
-              const identical =
-                existing.parentSubmissionId === request.parentSubmissionId &&
+              const identical = existing.parentSubmissionId === request.parentSubmissionId &&
                 existing.parentToolCallId === request.parentToolCallId &&
                 existing.allocationDigest === request.allocationDigest &&
-                equivalentPersistedJson(existing.allocation, request.allocation);
+                equivalentPersistedJson(existing.allocation, request.allocation)
 
               if (!identical) {
                 return [
@@ -2591,11 +2628,11 @@ const makeSubmissionLedger = Effect.fnUntraced(
                       reservationId: request.reservationId,
                       status: existing.status,
                       message:
-                        "A reservation with this identity exists with a different parent Tool Call or allocation.",
+                        'A reservation with this identity exists with a different parent Tool Call or allocation.',
                     }),
                   ),
                   current,
-                ];
+                ]
               }
 
               return [
@@ -2606,12 +2643,12 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
             for (const id of current.childrenByParent.get(request.parentSubmissionId) ?? []) {
-              const reservation = current.childReservations.get(id);
+              const reservation = current.childReservations.get(id)
 
-              if (reservation === undefined) continue;
+              if (reservation === undefined) continue
               if (
                 reservation.parentSubmissionId === request.parentSubmissionId &&
                 reservation.parentToolCallId === request.parentToolCallId
@@ -2621,30 +2658,31 @@ const makeSubmissionLedger = Effect.fnUntraced(
                     ChildReservationConflict.make({
                       reservationId: request.reservationId,
                       status: reservation.status,
-                      message: `Parent Tool Call ${request.parentToolCallId} already owns reservation ${reservation.reservationId}.`,
+                      message:
+                        `Parent Tool Call ${request.parentToolCallId} already owns reservation ${reservation.reservationId}.`,
                     }),
                   ),
                   current,
-                ];
+                ]
               }
             }
-            const parent = current.submissions.get(request.parentSubmissionId);
+            const parent = current.submissions.get(request.parentSubmissionId)
 
             if (parent === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "reserveChildBudget",
+                    'reserveChildBudget',
                     `Unknown Submission ${request.parentSubmissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             // Creation is fenced by the parent lane's live ownership (spec §12 step 2): a stale
             // parent Attempt can never create new reservation state.
             if (!journal.owner.hasOwner(parent.row.threadId, parent.row.submissionId)) {
-              return [failure(ownershipLost(parent)), current];
+              return [failure(ownershipLost(parent)), current]
             }
 
             const reservation: StoredChildReservation = {
@@ -2652,14 +2690,14 @@ const makeSubmissionLedger = Effect.fnUntraced(
               parentSubmissionId: request.parentSubmissionId,
               parentToolCallId: request.parentToolCallId,
               childSubmissionId: undefined,
-              status: "reserved",
+              status: 'reserved',
               allocation: request.allocation,
               allocationDigest: request.allocationDigest,
               accounting: undefined,
               reservedAtMillis: nowMillis,
               releaseBeganAtMillis: undefined,
               releasedAtMillis: undefined,
-            };
+            }
 
             return [
               success(
@@ -2669,23 +2707,23 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 }),
               ),
               withChildReservation(current, reservation),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
+        return decision.value
       },
-    );
+    )
 
-    const attachChildToReservation: SubmissionLedger["Service"]["attachChildToReservation"] =
-      Effect.fnUntraced(function* (unvalidated) {
+    const attachChildToReservation: SubmissionLedger['Service']['attachChildToReservation'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const request = yield* validate(
           AttachChildToReservationRequest,
-          "attachChildToReservation",
+          'attachChildToReservation',
           unvalidated,
-        );
+        )
 
         const decision = yield* Ref.modify(
           state,
@@ -2698,23 +2736,23 @@ const makeSubmissionLedger = Effect.fnUntraced(
             >,
             LedgerState,
           ] => {
-            const reservation = current.childReservations.get(request.reservationId);
+            const reservation = current.childReservations.get(request.reservationId)
 
             if (reservation === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "attachChildToReservation",
+                    'attachChildToReservation',
                     `Unknown child reservation ${request.reservationId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             if (reservation.childSubmissionId !== undefined) {
               // Idempotent replay of the recorded attachment (unfenced — it mutates nothing).
               if (reservation.childSubmissionId === request.childSubmissionId) {
-                return [success(toReservationSnapshot(reservation)), current];
+                return [success(toReservationSnapshot(reservation)), current]
               }
 
               return [
@@ -2722,29 +2760,30 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   ChildReservationConflict.make({
                     reservationId: request.reservationId,
                     status: reservation.status,
-                    message: `Reservation ${request.reservationId} already records child ${reservation.childSubmissionId}.`,
+                    message:
+                      `Reservation ${request.reservationId} already records child ${reservation.childSubmissionId}.`,
                   }),
                 ),
                 current,
-              ];
+              ]
             }
-            const parent = current.submissions.get(reservation.parentSubmissionId);
+            const parent = current.submissions.get(reservation.parentSubmissionId)
 
             if (parent === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "attachChildToReservation",
+                    'attachChildToReservation',
                     `Unknown Submission ${reservation.parentSubmissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             if (!journal.owner.hasOwner(parent.row.threadId, parent.row.submissionId)) {
-              return [failure(ownershipLost(parent)), current];
+              return [failure(ownershipLost(parent)), current]
             }
-            if (reservation.status !== "reserved") {
+            if (reservation.status !== 'reserved') {
               return [
                 failure(
                   ChildReservationConflict.make({
@@ -2754,7 +2793,7 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   }),
                 ),
                 current,
-              ];
+              ]
             }
             // Single-store latitude: the admitted child must exist here, so a dangling
             // attachment can never enter the recovery view.
@@ -2762,40 +2801,41 @@ const makeSubmissionLedger = Effect.fnUntraced(
               return [
                 failure(
                   ledgerError(
-                    "attachChildToReservation",
+                    'attachChildToReservation',
                     `Unknown child Submission ${request.childSubmissionId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
 
             const attached: StoredChildReservation = {
               ...reservation,
               childSubmissionId: request.childSubmissionId,
-            };
+            }
 
             return [
               success(toReservationSnapshot(attached)),
               withChildReservation(current, attached),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
-      });
+        return decision.value
+      },
+    )
 
-    const beginChildBudgetRelease: SubmissionLedger["Service"]["beginChildBudgetRelease"] =
-      Effect.fnUntraced(function* (unvalidated) {
+    const beginChildBudgetRelease: SubmissionLedger['Service']['beginChildBudgetRelease'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const request = yield* validate(
           BeginChildBudgetReleaseRequest,
-          "beginChildBudgetRelease",
+          'beginChildBudgetRelease',
           unvalidated,
-        );
+        )
 
-        const nowMillis = yield* Clock.currentTimeMillis;
+        const nowMillis = yield* Clock.currentTimeMillis
 
         const decision = yield* Ref.modify(
           state,
@@ -2805,27 +2845,27 @@ const makeSubmissionLedger = Effect.fnUntraced(
             Decision<ChildBudgetReservationSnapshot, ChildReservationConflict | LedgerError>,
             LedgerState,
           ] => {
-            const reservation = current.childReservations.get(request.reservationId);
+            const reservation = current.childReservations.get(request.reservationId)
 
             if (reservation === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "beginChildBudgetRelease",
+                    'beginChildBudgetRelease',
                     `Unknown child reservation ${request.reservationId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
-            if (reservation.status !== "reserved") {
+            if (reservation.status !== 'reserved') {
               // The accounting decision was already frozen exactly once; an identical replay is
               // a no-op and a divergent decision conflicts (spec §12 join step 6).
               if (
                 reservation.accounting !== undefined &&
                 equivalentPersistedJson(reservation.accounting, request.accounting)
               ) {
-                return [success(toReservationSnapshot(reservation)), current];
+                return [success(toReservationSnapshot(reservation)), current]
               }
 
               return [
@@ -2833,39 +2873,39 @@ const makeSubmissionLedger = Effect.fnUntraced(
                   ChildReservationConflict.make({
                     reservationId: request.reservationId,
                     status: reservation.status,
-                    message:
-                      "A different accounting decision is already frozen for this reservation.",
+                    message: 'A different accounting decision is already frozen for this reservation.',
                   }),
                 ),
                 current,
-              ];
+              ]
             }
 
             const frozen: StoredChildReservation = {
               ...reservation,
-              status: "releasePending",
+              status: 'releasePending',
               accounting: request.accounting,
               releaseBeganAtMillis: nowMillis,
-            };
+            }
 
-            return [success(toReservationSnapshot(frozen)), withChildReservation(current, frozen)];
+            return [success(toReservationSnapshot(frozen)), withChildReservation(current, frozen)]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
-      });
+        return decision.value
+      },
+    )
 
-    const releaseChildBudget: SubmissionLedger["Service"]["releaseChildBudget"] = Effect.fnUntraced(
-      function* (unvalidated) {
+    const releaseChildBudget: SubmissionLedger['Service']['releaseChildBudget'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const request = yield* validate(
           ReleaseChildBudgetRequest,
-          "releaseChildBudget",
+          'releaseChildBudget',
           unvalidated,
-        );
+        )
 
-        const nowMillis = yield* Clock.currentTimeMillis;
+        const nowMillis = yield* Clock.currentTimeMillis
 
         const decision = yield* Ref.modify(
           state,
@@ -2875,126 +2915,125 @@ const makeSubmissionLedger = Effect.fnUntraced(
             Decision<ChildBudgetReservationSnapshot, ChildReservationConflict | LedgerError>,
             LedgerState,
           ] => {
-            const reservation = current.childReservations.get(request.reservationId);
+            const reservation = current.childReservations.get(request.reservationId)
 
             if (reservation === undefined) {
               return [
                 failure(
                   ledgerError(
-                    "releaseChildBudget",
+                    'releaseChildBudget',
                     `Unknown child reservation ${request.reservationId}`,
                   ),
                 ),
                 current,
-              ];
+              ]
             }
             // Applied exactly once: replaying a released reservation returns the stored row
             // unchanged (spec §12: "never available twice").
-            if (reservation.status === "released") {
-              return [success(toReservationSnapshot(reservation)), current];
+            if (reservation.status === 'released') {
+              return [success(toReservationSnapshot(reservation)), current]
             }
-            if (reservation.status !== "releasePending") {
+            if (reservation.status !== 'releasePending') {
               return [
                 failure(
                   ChildReservationConflict.make({
                     reservationId: request.reservationId,
                     status: reservation.status,
-                    message:
-                      "Cannot release a reservation whose accounting decision is not frozen.",
+                    message: 'Cannot release a reservation whose accounting decision is not frozen.',
                   }),
                 ),
                 current,
-              ];
+              ]
             }
 
             const released: StoredChildReservation = {
               ...reservation,
-              status: "released",
+              status: 'released',
               releasedAtMillis: nowMillis,
-            };
+            }
 
             return [
               success(toReservationSnapshot(released)),
               withChildReservation(current, released),
-            ];
+            ]
           },
-        );
+        )
 
-        if (decision._tag === "failure") return yield* decision.error;
+        if (decision._tag === 'failure') return yield* decision.error
 
-        return decision.value;
+        return decision.value
       },
-    );
+    )
 
-    const scanNonterminal: SubmissionLedger["Service"]["scanNonterminal"] = Stream.paginate<
+    const scanNonterminal: SubmissionLedger['Service']['scanNonterminal'] = Stream.paginate<
       string | undefined,
       SubmissionWorkItem,
       never
     >(undefined, (after) =>
       Effect.sync(() => {
-        const current = MutableRef.get(state.ref);
+        const current = MutableRef.get(state.ref)
 
         const candidates = boundedWorkSelection<StoredSubmission>(
           8,
-          (stored) =>
-            `${stored.row.threadId}\u0000${String(stored.row.queueSequence).padStart(16, "0")}`,
+          (stored) => `${stored.row.threadId}\u0000${String(stored.row.queueSequence).padStart(16, '0')}`,
           after,
-        );
+        )
 
-        for (const ids of current.activeByThread.values())
+        for (const ids of current.activeByThread.values()) {
           for (const id of ids) {
-            const stored = current.submissions.get(id);
+            const stored = current.submissions.get(id)
 
-            if (stored !== undefined) candidates.add(stored);
+            if (stored !== undefined) candidates.add(stored)
           }
-        const items = candidates.values.map(({ row }) => SubmissionWorkItem.make(row));
-        const last = candidates.values.at(-1)?.row;
+        }
+        const items = candidates.values.map(({ row }) => SubmissionWorkItem.make(row))
+        const last = candidates.values.at(-1)?.row
 
         return [
           items,
           last === undefined
             ? Option.none<string | undefined>()
-            : Option.some(`${last.threadId}\u0000${String(last.queueSequence).padStart(16, "0")}`),
-        ] as const;
-      }),
-    );
+            : Option.some(`${last.threadId}\u0000${String(last.queueSequence).padStart(16, '0')}`),
+        ] as const
+      }))
 
-    const readAbortIntent: SubmissionLedger["Service"]["readAbortIntent"] = Effect.fnUntraced(
-      function* (unvalidated) {
-        const request = yield* validate(AbortIntentRequest, "readAbortIntent", unvalidated);
-        const stored = (yield* Ref.get(state)).submissions.get(request.submissionId);
+    const readAbortIntent: SubmissionLedger['Service']['readAbortIntent'] = Effect.fnUntraced(
+      function*(unvalidated) {
+        const request = yield* validate(AbortIntentRequest, 'readAbortIntent', unvalidated)
+        const stored = (yield* Ref.get(state)).submissions.get(request.submissionId)
 
         if (stored === undefined) {
           return yield* ledgerError(
-            "readAbortIntent",
+            'readAbortIntent',
             `Unknown Submission ${request.submissionId}`,
-          );
+          )
         }
 
-        return stored.abortIntent;
+        return stored.abortIntent
       },
-    );
+    )
 
-    const loadRecoverySnapshot: SubmissionLedger["Service"]["loadRecoverySnapshot"] =
-      Effect.fnUntraced(function* (unvalidated) {
+    const loadRecoverySnapshot: SubmissionLedger['Service']['loadRecoverySnapshot'] = Effect.fnUntraced(
+      function*(unvalidated) {
         const request = yield* validate(
           RecoverySnapshotRequest,
-          "loadRecoverySnapshot",
+          'loadRecoverySnapshot',
           unvalidated,
-        );
+        )
 
-        const current = yield* Ref.get(state);
-        const stored = current.submissions.get(request.submissionId);
+        const current = yield* Ref.get(state)
+        const stored = current.submissions.get(request.submissionId)
 
         if (stored === undefined) {
           return yield* ledgerError(
-            "loadRecoverySnapshot",
+            'loadRecoverySnapshot',
             `Unknown Submission ${request.submissionId}`,
-          );
+          )
         }
 
-        const joins = Array.from(current.joinsByHost.get(request.submissionId) ?? [], (id) =>
-          current.submissions.get(id),
+        const joins = Array.from(
+          current.joinsByHost.get(request.submissionId) ?? [],
+          (id) => current.submissions.get(id),
         )
           .filter((candidate): candidate is StoredSubmission => candidate !== undefined)
           .sort((left, right) => left.row.queueSequence - right.row.queueSequence)
@@ -3003,14 +3042,13 @@ const makeSubmissionLedger = Effect.fnUntraced(
               submissionId: candidate.row.submissionId,
               state: candidate.row.state,
               hostSubmissionId: request.submissionId,
-            }),
-          );
+            })
+          )
 
         const byToolCallId = <A extends { readonly toolCallId: ToolCallId }>(
           left: A,
           right: A,
-        ): number =>
-          left.toolCallId < right.toolCallId ? -1 : left.toolCallId > right.toolCallId ? 1 : 0;
+        ): number => left.toolCallId < right.toolCallId ? -1 : left.toolCallId > right.toolCallId ? 1 : 0
 
         // Parent-side subagent view: this Submission's child budget reservations in parent Tool
         // Call order, plus each attached child's current lane state (a disposable derived view;
@@ -3024,17 +3062,17 @@ const makeSubmissionLedger = Effect.fnUntraced(
             left.parentToolCallId < right.parentToolCallId
               ? -1
               : left.parentToolCallId > right.parentToolCallId
-                ? 1
-                : 0,
-          );
+              ? 1
+              : 0
+          )
 
-        const childAttachments: Array<ChildAttachmentSnapshot> = [];
+        const childAttachments: Array<ChildAttachmentSnapshot> = []
 
         for (const reservation of childReservations) {
-          if (reservation.childSubmissionId === undefined) continue;
-          const child = current.submissions.get(reservation.childSubmissionId);
+          if (reservation.childSubmissionId === undefined) continue
+          const child = current.submissions.get(reservation.childSubmissionId)
 
-          if (child === undefined) continue;
+          if (child === undefined) continue
           childAttachments.push(
             ChildAttachmentSnapshot.make({
               toolCallId: reservation.parentToolCallId,
@@ -3044,7 +3082,7 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 ? {}
                 : { childOutcome: child.row.settledOutcome }),
             }),
-          );
+          )
         }
 
         return RecoverySnapshot.make({
@@ -3065,57 +3103,60 @@ const makeSubmissionLedger = Effect.fnUntraced(
           ...(stored.suspension === undefined
             ? {}
             : {
-                suspension: SuspensionSnapshot.make({
-                  reason: stored.suspension.reason,
-                  suspendedAt: utc(stored.suspension.suspendedAtMillis),
-                }),
+              suspension: SuspensionSnapshot.make({
+                reason: stored.suspension.reason,
+                suspendedAt: utc(stored.suspension.suspendedAtMillis),
               }),
+            }),
           hasOwner: journal.owner.hasOwner(stored.row.threadId, stored.row.submissionId),
           ...(stored.inputApplied === undefined ? {} : { inputApplied: stored.inputApplied }),
           ...(stored.abortIntent === undefined ? {} : { abortIntent: stored.abortIntent }),
-        });
-      });
+        })
+      },
+    )
 
     const ledger = SubmissionLedger.of({
       capabilities,
-      resolveFundingOwner: Effect.fnUntraced(function* (unvalidated) {
-        const request = yield* validate(FundingOwnerRequest, "funding owner", unvalidated);
-        const current = MutableRef.get(state.ref);
-        const selected = current.submissions.get(request.submissionId);
+      resolveFundingOwner: Effect.fnUntraced(function*(unvalidated) {
+        const request = yield* validate(FundingOwnerRequest, 'funding owner', unvalidated)
+        const current = MutableRef.get(state.ref)
+        const selected = current.submissions.get(request.submissionId)
 
-        if (selected === undefined || selected.row.threadId !== request.threadId)
+        if (selected === undefined || selected.row.threadId !== request.threadId) {
           return yield* ledgerError(
-            "funding owner",
-            "Selected admission belongs to another Thread or is missing",
-          );
+            'funding owner',
+            'Selected admission belongs to another Thread or is missing',
+          )
+        }
         if (
-          selected.row.state === "joining" ||
+          selected.row.state === 'joining' ||
           (selected.joinedHostSubmissionId !== undefined && selected.inputApplied === undefined)
-        )
+        ) {
           return yield* ledgerError(
-            "funding owner",
-            "Joining funding owner is not yet frozen by exact applied input evidence",
-          );
+            'funding owner',
+            'Joining funding owner is not yet frozen by exact applied input evidence',
+          )
+        }
 
-        const owner =
-          selected.joinedHostSubmissionId === undefined
-            ? selected
-            : current.submissions.get(selected.joinedHostSubmissionId);
+        const owner = selected.joinedHostSubmissionId === undefined
+          ? selected
+          : current.submissions.get(selected.joinedHostSubmissionId)
 
         if (
           owner === undefined ||
           owner.row.threadId !== request.threadId ||
           (owner !== selected && owner.row.queueSequence >= selected.row.queueSequence)
-        )
+        ) {
           return yield* ledgerError(
-            "funding owner",
-            "Exact joined funding owner is missing or inconsistent",
-          );
+            'funding owner',
+            'Exact joined funding owner is missing or inconsistent',
+          )
+        }
 
         return FundingOwner.make({
           selected: toSnapshot(selected.row),
           owner: toSnapshot(owner.row),
-        });
+        })
       }),
       admit: (request) => journal.withMutation(admit(request)),
       markReady: (request) => journal.withMutation(markReady(request)),
@@ -3136,101 +3177,100 @@ const makeSubmissionLedger = Effect.fnUntraced(
       recordUnknownResolution: (request) => journal.withMutation(recordUnknownResolution(request)),
       recordChildSettled: (request) => journal.withMutation(recordChildSettled(request)),
       reserveChildBudget: (request) => journal.withMutation(reserveChildBudget(request)),
-      attachChildToReservation: (request) =>
-        journal.withMutation(attachChildToReservation(request)),
+      attachChildToReservation: (request) => journal.withMutation(attachChildToReservation(request)),
       beginChildBudgetRelease: (request) => journal.withMutation(beginChildBudgetRelease(request)),
       releaseChildBudget: (request) => journal.withMutation(releaseChildBudget(request)),
       scanNonterminal,
       loadRecoverySnapshot,
       readAbortIntent,
-    });
+    })
 
     const toAdmission = (row: SubmissionRow, settledAtMillis?: number) =>
       ThreadAdmission.make({
         ...toSnapshot(row),
         ...(settledAtMillis === undefined ? {} : { settledAt: utc(settledAtMillis) }),
-      });
+      })
 
-    const cleanCommand = <A extends { readonly canonicalRecordId?: RecordEnvelope["recordId"] }>(
+    const cleanCommand = <A extends { readonly canonicalRecordId?: RecordEnvelope['recordId'] }>(
       value: A,
     ) => {
-      const { canonicalRecordId: _, ...fact } = value;
+      const { canonicalRecordId: _, ...fact } = value
 
-      return fact;
-    };
+      return fact
+    }
 
     const commands = (stored: StoredSubmission | undefined) => {
       return {
         aborts: stored?.abortIntent === undefined ? [] : [cleanCommand(stored.abortIntent)],
         approvals: Array.from(stored?.approvalDecisions.values() ?? [], cleanCommand),
-        resolutions: Array.from(stored?.unknownResolutions.values() ?? [], ({ intent }) =>
-          cleanCommand(intent),
-        ),
-      };
-    };
+        resolutions: Array.from(stored?.unknownResolutions.values() ?? [], ({ intent }) => cleanCommand(intent)),
+      }
+    }
 
-    const readCommands = Effect.fnUntraced(function* (stored: StoredSubmission | undefined) {
+    const readCommands = Effect.fnUntraced(function*(stored: StoredSubmission | undefined) {
       if (
         (stored?.approvalDecisions.size ?? 0) > MAX_RUN_EVIDENCE_RECORDS ||
         (stored?.unknownResolutions.size ?? 0) > MAX_RUN_EVIDENCE_RECORDS
-      )
+      ) {
         return yield* ThreadStoreError.make({
-          operation: "read commands",
-          message: "Accepted commands exceed Run record bounds",
-        });
-      let bytes = 0;
+          operation: 'read commands',
+          message: 'Accepted commands exceed Run record bounds',
+        })
+      }
+      let bytes = 0
 
       const add = <A, I>(schema: Schema.Codec<A, I>, value: A) =>
         Schema.encodeEffect(Schema.toCodecJson(schema))(value).pipe(
           Effect.mapError(() =>
             ThreadStoreError.make({
-              operation: "read commands",
-              message: "Invalid accepted command wire",
-            }),
+              operation: 'read commands',
+              message: 'Invalid accepted command wire',
+            })
           ),
           Effect.flatMap((wire) => {
-            bytes += utf8ByteLength(canonicalJson(wire));
+            bytes += utf8ByteLength(canonicalJson(wire))
 
             return bytes > MAX_RUN_EVIDENCE_BYTES
               ? Effect.fail(
-                  ThreadStoreError.make({
-                    operation: "read commands",
-                    message: "Accepted commands exceed Run byte bounds",
-                  }),
-                )
-              : Effect.void;
+                ThreadStoreError.make({
+                  operation: 'read commands',
+                  message: 'Accepted commands exceed Run byte bounds',
+                }),
+              )
+              : Effect.void
           }),
-        );
+        )
 
-      if (stored?.abortIntent !== undefined) yield* add(AbortIntent, stored.abortIntent);
-      for (const value of stored?.approvalDecisions.values() ?? [])
-        yield* add(ApprovalDecisionIntent, value);
-      for (const { intent } of stored?.unknownResolutions.values() ?? [])
-        yield* add(UnknownResolutionIntent, intent);
+      if (stored?.abortIntent !== undefined) yield* add(AbortIntent, stored.abortIntent)
+      for (const value of stored?.approvalDecisions.values() ?? []) {
+        yield* add(ApprovalDecisionIntent, value)
+      }
+      for (const { intent } of stored?.unknownResolutions.values() ?? []) {
+        yield* add(UnknownResolutionIntent, intent)
+      }
 
-      return commands(stored);
-    });
+      return commands(stored)
+    })
 
     const lookupAdmission = (threadId: ThreadId, submissionId: SubmissionId) =>
       Effect.sync(() => {
-        const stored = MutableRef.get(state.ref).submissions.get(submissionId);
+        const stored = MutableRef.get(state.ref).submissions.get(submissionId)
 
         return stored?.row.threadId === threadId
           ? toAdmission(stored.row, stored.finalization?.finalizedAtMillis)
-          : undefined;
-      });
+          : undefined
+      })
 
     yield* journal.registerLedgerTransfer({
       admission: lookupAdmission,
       commands: (id) => readCommands(MutableRef.get(state.ref).submissions.get(id)),
       snapshot: (threadId) =>
         Effect.sync(() => {
-          const current = MutableRef.get(state.ref);
-          const directory = current.byThread.get(threadId);
+          const current = MutableRef.get(state.ref)
+          const directory = current.byThread.get(threadId)
 
           return {
-            idle:
-              (current.activeByThread.get(threadId)?.size ?? 0) === 0 &&
+            idle: (current.activeByThread.get(threadId)?.size ?? 0) === 0 &&
               (directory?.reservations ?? 0) === 0,
             admissions: directory?.ordered.length ?? 0,
             aborts: directory?.commands.aborts.length ?? 0,
@@ -3238,89 +3278,89 @@ const makeSubmissionLedger = Effect.fnUntraced(
             resolutions: directory?.commands.resolutions.length ?? 0,
             ...(current.stoppedWorkers.has(threadId)
               ? {
-                  workerSeal:
-                    current.stoppedWorkers.get(threadId) === undefined
-                      ? {}
-                      : { terminal: current.stoppedWorkers.get(threadId) },
-                }
+                workerSeal: current.stoppedWorkers.get(threadId) === undefined
+                  ? {}
+                  : { terminal: current.stoppedWorkers.get(threadId) },
+              }
               : {}),
-          };
+          }
         }),
       facts: (threadId, section, after) =>
         Effect.sync(() => {
-          const current = MutableRef.get(state.ref);
+          const current = MutableRef.get(state.ref)
 
           const facts = {
             admissions: new Array<ThreadAdmission>(),
             commands: commands(undefined),
             deliveries: [],
-          };
+          }
 
-          let next = after ?? "";
+          let next = after ?? ''
 
-          if (section === "admissions") {
+          if (section === 'admissions') {
             const stored = threadRows(
               current,
               threadId,
               after === undefined ? -1 : Number(after),
-            ).next().value;
+            ).next().value
 
             if (stored !== undefined) {
               facts.admissions.push(
                 toAdmission(stored.row, stored.finalization?.finalizedAtMillis),
-              );
-              next = String(stored.row.queueSequence);
+              )
+              next = String(stored.row.queueSequence)
             }
           } else {
-            const entries = current.byThread.get(threadId)?.commands[section] ?? [];
-            const at = after === undefined ? 0 : commandPosition(entries, after);
-            const choice = entries[at + Number(after !== undefined && entries[at]?.key === after)];
+            const entries = current.byThread.get(threadId)?.commands[section] ?? []
+            const at = after === undefined ? 0 : commandPosition(entries, after)
+            const choice = entries[at + Number(after !== undefined && entries[at]?.key === after)]
 
             if (choice !== undefined) {
-              next = choice.key;
-              const stored = current.submissions.get(choice.submissionId);
+              next = choice.key
+              const stored = current.submissions.get(choice.submissionId)
 
-              if (section === "aborts" && stored?.abortIntent !== undefined)
-                facts.commands.aborts.push(cleanCommand(stored.abortIntent));
-              else if (section === "approvals" && choice.toolCallId !== undefined) {
-                const value = stored?.approvalDecisions.get(choice.toolCallId);
+              if (section === 'aborts' && stored?.abortIntent !== undefined) {
+                facts.commands.aborts.push(cleanCommand(stored.abortIntent))
+              } else if (section === 'approvals' && choice.toolCallId !== undefined) {
+                const value = stored?.approvalDecisions.get(choice.toolCallId)
 
-                if (value !== undefined) facts.commands.approvals.push(cleanCommand(value));
-              } else if (section === "resolutions" && choice.resolutionKey !== undefined) {
-                const value = stored?.unknownResolutions.get(choice.resolutionKey);
+                if (value !== undefined) facts.commands.approvals.push(cleanCommand(value))
+              } else if (section === 'resolutions' && choice.resolutionKey !== undefined) {
+                const value = stored?.unknownResolutions.get(choice.resolutionKey)
 
-                if (value !== undefined)
-                  facts.commands.resolutions.push(cleanCommand(value.intent));
+                if (value !== undefined) {
+                  facts.commands.resolutions.push(cleanCommand(value.intent))
+                }
               }
             }
           }
 
-          return { facts, after: next };
+          return { facts, after: next }
         }),
       submissions: (threadId) =>
         Stream.paginate(-1, (after) =>
           Effect.sync(() => {
-            const stored = threadRows(MutableRef.get(state.ref), threadId, after).next().value;
+            const stored = threadRows(MutableRef.get(state.ref), threadId, after).next().value
 
             return [
               stored === undefined ? [] : [toSnapshot(stored.row)],
               stored === undefined ? Option.none<number>() : Option.some(stored.row.queueSequence),
-            ] as const;
-          }),
-        ),
-      startImport: Effect.fnUntraced(function* (threadId) {
-        const current = yield* Ref.get(state);
+            ] as const
+          })),
+      startImport: Effect.fnUntraced(function*(threadId) {
+        const current = yield* Ref.get(state)
 
         if (
           current.lanes.has(threadId) ||
           current.byThread.has(threadId) ||
           current.stoppedWorkers.has(threadId)
-        )
+        ) {
           return yield* ThreadImportRejected.make({
             threadId,
-            reason: "target-not-empty",
-            message: "Destination ledger contains Thread data",
-          });
+            reason: 'target-not-empty',
+            message: 'Destination ledger contains Thread data',
+          })
+        }
 
         const staged: LedgerState = {
           submissions: new Map(),
@@ -3335,54 +3375,55 @@ const makeSubmissionLedger = Effect.fnUntraced(
           receipts: new Map(),
           joinsByHost: new Map(),
           childrenByParent: new Map(),
-        };
+        }
 
-        const commandBytes = new Map<SubmissionId, number>();
-        const settledTimes = new Map<SubmissionId, number>();
+        const commandBytes = new Map<SubmissionId, number>()
+        const settledTimes = new Map<SubmissionId, number>()
 
-        const retainCommandBytes = Effect.fnUntraced(function* <A, I>(
+        const retainCommandBytes = Effect.fnUntraced(function*<A, I>(
           schema: Schema.Codec<A, I>,
           value: A,
           id: SubmissionId,
         ) {
           const wire = yield* Schema.encodeEffect(Schema.toCodecJson(schema))(value).pipe(
-            Effect.mapError(() => invalidThreadArchive("Invalid accepted command wire", threadId)),
-          );
+            Effect.mapError(() => invalidThreadArchive('Invalid accepted command wire', threadId)),
+          )
 
-          const bytes = (commandBytes.get(id) ?? 0) + utf8ByteLength(canonicalJson(wire));
+          const bytes = (commandBytes.get(id) ?? 0) + utf8ByteLength(canonicalJson(wire))
 
-          if (bytes > MAX_RUN_EVIDENCE_BYTES)
+          if (bytes > MAX_RUN_EVIDENCE_BYTES) {
             return yield* invalidThreadArchive(
-              "Accepted commands exceed Run byte bounds",
+              'Accepted commands exceed Run byte bounds',
               threadId,
-            );
-          commandBytes.set(id, bytes);
-        });
+            )
+          }
+          commandBytes.set(id, bytes)
+        })
 
         const reader = {
           admission: (id: SubmissionId) =>
             Effect.sync(() => {
-              const stored = staged.submissions.get(id);
+              const stored = staged.submissions.get(id)
 
               return stored === undefined
                 ? undefined
-                : toAdmission(stored.row, settledTimes.get(id));
+                : toAdmission(stored.row, settledTimes.get(id))
             }),
-          runOwner: Effect.fnUntraced(function* (runId: RunId) {
-            if (!runId.startsWith("run:")) return undefined;
-            const id = yield* Schema.decodeEffect(SubmissionId)(runId.slice(4)).pipe(Effect.orDie);
-            const stored = staged.submissions.get(id);
+          runOwner: Effect.fnUntraced(function*(runId: RunId) {
+            if (!runId.startsWith('run:')) return undefined
+            const id = yield* Schema.decodeEffect(SubmissionId)(runId.slice(4)).pipe(Effect.orDie)
+            const stored = staged.submissions.get(id)
 
-            return stored === undefined ? undefined : toAdmission(stored.row, settledTimes.get(id));
+            return stored === undefined ? undefined : toAdmission(stored.row, settledTimes.get(id))
           }),
           commands: (id: SubmissionId) => readCommands(staged.submissions.get(id)),
-        };
+        }
 
         return {
           reader,
-          stage: Effect.fnUntraced(function* (page) {
+          stage: Effect.fnUntraced(function*(page) {
             for (const a of page.archive.admissions) {
-              const key = admissionKey(threadId, a.principal, a.idempotencyKey);
+              const key = admissionKey(threadId, a.principal, a.idempotencyKey)
 
               if (
                 current.submissions.has(a.submissionId) ||
@@ -3391,133 +3432,145 @@ const makeSubmissionLedger = Effect.fnUntraced(
                 staged.receipts.has(a.receiptId) ||
                 current.admissionIndex.has(key) ||
                 staged.admissionIndex.has(key)
-              )
+              ) {
                 return yield* ThreadImportRejected.make({
                   threadId,
-                  reason: "destination-conflict",
-                  message: "Admission, receipt, or immutable admission key already exists",
-                });
-              const previous = threadRows(staged, threadId, a.queueSequence - 1).next().value;
+                  reason: 'destination-conflict',
+                  message: 'Admission, receipt, or immutable admission key already exists',
+                })
+              }
+              const previous = threadRows(staged, threadId, a.queueSequence - 1).next().value
 
-              if (previous?.row.queueSequence === a.queueSequence)
-                return yield* invalidThreadArchive("Duplicate admission queue position", threadId);
-              if (a.settledAt !== undefined)
-                settledTimes.set(a.submissionId, DateTime.toEpochMillis(a.settledAt));
+              if (previous?.row.queueSequence === a.queueSequence) {
+                return yield* invalidThreadArchive('Duplicate admission queue position', threadId)
+              }
+              if (a.settledAt !== undefined) {
+                settledTimes.set(a.submissionId, DateTime.toEpochMillis(a.settledAt))
+              }
               withSubmission(
                 staged,
                 fromRebuilt(
                   RebuiltSubmission.make({
                     admission: a,
-                    state: "admitted",
+                    state: 'admitted',
                     unknownToolCallIds: [],
                     approvals: [],
                     resolutions: [],
                   }),
                 ),
-              );
+              )
             }
             for (const fact of page.archive.commands.aborts) {
-              const stored = staged.submissions.get(fact.submissionId);
+              const stored = staged.submissions.get(fact.submissionId)
 
-              if (stored === undefined || stored.abortIntent !== undefined)
+              if (stored === undefined || stored.abortIntent !== undefined) {
                 return yield* invalidThreadArchive(
-                  "Missing admission or duplicate abort",
+                  'Missing admission or duplicate abort',
                   threadId,
-                );
-              const intent = AbortIntent.make(fact);
+                )
+              }
+              const intent = AbortIntent.make(fact)
 
-              yield* retainCommandBytes(AbortIntent, intent, fact.submissionId);
-              withSubmission(staged, { ...stored, abortIntent: intent });
+              yield* retainCommandBytes(AbortIntent, intent, fact.submissionId)
+              withSubmission(staged, { ...stored, abortIntent: intent })
             }
             for (const fact of page.archive.commands.approvals) {
-              const stored = staged.submissions.get(fact.submissionId);
+              const stored = staged.submissions.get(fact.submissionId)
 
-              if (stored === undefined || stored.approvalDecisions.has(fact.toolCallId))
+              if (stored === undefined || stored.approvalDecisions.has(fact.toolCallId)) {
                 return yield* invalidThreadArchive(
-                  "Missing admission or duplicate approval",
+                  'Missing admission or duplicate approval',
                   threadId,
-                );
-              if (stored.approvalDecisions.size >= MAX_RUN_EVIDENCE_RECORDS)
+                )
+              }
+              if (stored.approvalDecisions.size >= MAX_RUN_EVIDENCE_RECORDS) {
                 return yield* invalidThreadArchive(
-                  "Accepted approvals exceed Run record bounds",
+                  'Accepted approvals exceed Run record bounds',
                   threadId,
-                );
-              const intent = ApprovalDecisionIntent.make(fact);
+                )
+              }
+              const intent = ApprovalDecisionIntent.make(fact)
 
-              yield* retainCommandBytes(ApprovalDecisionIntent, intent, fact.submissionId);
+              yield* retainCommandBytes(ApprovalDecisionIntent, intent, fact.submissionId)
 
-              const approvals = new Map(stored.approvalDecisions).set(fact.toolCallId, intent);
+              const approvals = new Map(stored.approvalDecisions).set(fact.toolCallId, intent)
 
-              withSubmission(staged, { ...stored, approvalDecisions: approvals });
+              withSubmission(staged, { ...stored, approvalDecisions: approvals })
             }
             for (const fact of page.archive.commands.resolutions) {
-              const stored = staged.submissions.get(fact.submissionId);
-              const key = JSON.stringify([fact.toolCallId, unknownResolutionKind(fact.resolution)]);
+              const stored = staged.submissions.get(fact.submissionId)
+              const key = JSON.stringify([fact.toolCallId, unknownResolutionKind(fact.resolution)])
 
-              if (stored === undefined || stored.unknownResolutions.has(key))
+              if (stored === undefined || stored.unknownResolutions.has(key)) {
                 return yield* invalidThreadArchive(
-                  "Missing admission or duplicate resolution",
+                  'Missing admission or duplicate resolution',
                   threadId,
-                );
-              if (stored.unknownResolutions.size >= MAX_RUN_EVIDENCE_RECORDS)
+                )
+              }
+              if (stored.unknownResolutions.size >= MAX_RUN_EVIDENCE_RECORDS) {
                 return yield* invalidThreadArchive(
-                  "Accepted resolutions exceed Run record bounds",
+                  'Accepted resolutions exceed Run record bounds',
                   threadId,
-                );
-              const intent = UnknownResolutionIntent.make(fact);
+                )
+              }
+              const intent = UnknownResolutionIntent.make(fact)
 
-              yield* retainCommandBytes(UnknownResolutionIntent, intent, fact.submissionId);
+              yield* retainCommandBytes(UnknownResolutionIntent, intent, fact.submissionId)
 
-              const resolutions = new Map(stored.unknownResolutions).set(key, { intent });
+              const resolutions = new Map(stored.unknownResolutions).set(key, { intent })
 
-              withSubmission(staged, { ...stored, unknownResolutions: resolutions });
+              withSubmission(staged, { ...stored, unknownResolutions: resolutions })
             }
           }),
-          prepareCommit: Effect.fnUntraced(function* (workerSeal) {
-            let lastQueue = 0;
-            let terminalEvidence = workerSeal?.terminal === undefined;
+          prepareCommit: Effect.fnUntraced(function*(workerSeal) {
+            let lastQueue = 0
+            let terminalEvidence = workerSeal?.terminal === undefined
 
             for (const stored of threadRows(staged, threadId)) {
-              const a = toAdmission(stored.row, settledTimes.get(stored.row.submissionId));
-              const rebuilt = yield* rebuildClosedSubmission(a);
+              const a = toAdmission(stored.row, settledTimes.get(stored.row.submissionId))
+              const rebuilt = yield* rebuildClosedSubmission(a)
 
               if (
                 rebuilt.settlement !== undefined &&
                 workerTerminalFromRecord(toSnapshot(stored.row), rebuilt.settlement) ===
                   workerSeal?.terminal
-              )
-                terminalEvidence = true;
-              withSubmission(staged, fromRebuilt(rebuilt));
-              lastQueue = Math.max(lastQueue, a.queueSequence);
+              ) {
+                terminalEvidence = true
+              }
+              withSubmission(staged, fromRebuilt(rebuilt))
+              lastQueue = Math.max(lastQueue, a.queueSequence)
             }
-            if (!terminalEvidence)
+            if (!terminalEvidence) {
               return yield* invalidThreadArchive(
-                "Worker seal terminal has no exact completed input evidence",
+                'Worker seal terminal has no exact completed input evidence',
                 threadId,
-              );
-            if (!Number.isSafeInteger(lastQueue + 1))
+              )
+            }
+            if (!Number.isSafeInteger(lastQueue + 1)) {
               return yield* ThreadImportRejected.make({
                 threadId,
-                reason: "unsupported-capacity",
-                message: "Admission queue sequence is exhausted",
-              });
+                reason: 'unsupported-capacity',
+                message: 'Admission queue sequence is exhausted',
+              })
+            }
 
             return () => {
-              for (const stored of staged.submissions.values()) withSubmission(current, stored);
-              current.lanes.set(threadId, { nextQueueSequence: lastQueue + 1 });
-              if (workerSeal !== undefined)
-                current.stoppedWorkers.set(threadId, workerSeal.terminal);
-            };
+              for (const stored of staged.submissions.values()) withSubmission(current, stored)
+              current.lanes.set(threadId, { nextQueueSequence: lastQueue + 1 })
+              if (workerSeal !== undefined) {
+                current.stoppedWorkers.set(threadId, workerSeal.terminal)
+              }
+            }
           }),
-        };
+        }
       }),
-    });
+    })
 
     return Context.make(SubmissionLedger, ledger).pipe(
       Context.add(SettlementPublisher, { publish }),
-    );
+    )
   },
-);
+)
 
 /** Construction options for the in-memory reference SubmissionLedger. */
 export interface MemorySubmissionLedgerOptions {
@@ -3527,7 +3580,7 @@ export interface MemorySubmissionLedgerOptions {
    * an authoritative child owner that is temporarily unreachable. `Option.none()` restores the
    * store-derived answer. Ledger state is never mutated by the fault.
    */
-  readonly resolveAdmissionFault?: Effect.Effect<Option.Option<string>>;
+  readonly resolveAdmissionFault?: Effect.Effect<Option.Option<string>>
 }
 
 /**
@@ -3541,10 +3594,10 @@ export const memorySubmissionLedgerLayer = (
   SubmissionLedger | SettlementPublisher,
   never,
   MemoryThreadStoreKernel | SecureRandom.SecureRandom
-> => Layer.effectContext(makeSubmissionLedger(options));
+> => Layer.effectContext(makeSubmissionLedger(options))
 
 export const MemorySubmissionLedgerLive: Layer.Layer<
   SubmissionLedger | SettlementPublisher,
   never,
   MemoryThreadStoreKernel | SecureRandom.SecureRandom
-> = memorySubmissionLedgerLayer();
+> = memorySubmissionLedgerLayer()

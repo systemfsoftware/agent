@@ -5,7 +5,7 @@ Opening `/sandbox/` lists the account's saved workspaces, newest first, across b
 and devices. Each has a permanent link and a short descriptive title.
 Workspace links select within that account; knowing an ID does not grant access.
 
-`@yielded/agent` runs the conversation and tools in a durable Thread Object.
+`@systemfsoftware/agent` runs the conversation and tools in a durable Thread Object.
 `@yielded/sandbox` supplies the isolated container, filesystem and process receipts.
 The coding loop uses Effect's OpenAI provider; no Codex CLI is installed or invoked.
 
@@ -40,7 +40,7 @@ messages and existing files. The selected model supplies its context capacity
 kept. Each request can run for up to one hour and 1,000 model/tool calls; there is no
 cumulative token cap.
 The browser reconciles live assistant text and provider reasoning summaries with
-canonical history, so reconnecting never resubmits work. `@yielded/ui` renders the
+canonical history, so reconnecting never resubmits work. `@systemfsoftware/ui` renders the
 conversation, Markdown, and paired tool results; the example owns its Tailwind theme.
 
 Prefix a message with `!` to run Bash directly, for example
@@ -101,10 +101,10 @@ remains valid after app sign-out until it expires or the container stops.
 Use the repository's Bun/Vite+ setup:
 
 ```sh
-vp install
-vp run -F @yielded/agent-example-sandbox check
-vp run -F @yielded/agent-example-sandbox build
-vp run -F @yielded/agent-example-sandbox worker
+pnpm install
+pnpm --filter @systemfsoftware/agent-example-sandbox check
+pnpm --filter @systemfsoftware/agent-example-sandbox build
+pnpm --filter @systemfsoftware/agent-example-sandbox worker
 ```
 
 The account directory stores navigation only; Threads own conversation and execution.
@@ -123,7 +123,7 @@ must match the gateway's existing Agent client secret. The gateway must grant
 also check the account's current hosted-model permission.
 
 ```sh
-vp run -F @yielded/agent-example-sandbox deploy:production
+pnpm --filter @systemfsoftware/agent-example-sandbox deploy:production
 ```
 
 Create the `yielded-agent-sandbox-workspaces` R2 bucket before deploying; Wrangler

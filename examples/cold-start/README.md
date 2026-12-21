@@ -13,7 +13,7 @@ Means and 95% confidence intervals; **12 pairs per layout across two independent
 deployment cohorts**, six pairs in each. All samples, including slow ones, are retained.
 
 Measured 2026-10-16 against Yielded commit
-[`481ab30`](https://github.com/yielded-dev/agent/tree/481ab30de77b9dad7137b84a2b1c6d4b2168ec4f),
+[`481ab30`](https://github.com/systemfsoftware/agent/tree/481ab30de77b9dad7137b84a2b1c6d4b2168ec4f),
 pi-durable **1.1.0**, Effect **4.0.5**, and effect-cf **0.56.7**. Bundles use esbuild
 **0.28.1**, whitespace minification only, and compatibility date **2026-08-18** with
 `nodejs_compat` and `global_fetch_strictly_public`. Driver and Thread Objects request
@@ -89,13 +89,13 @@ Keep output outside the checkout: it contains deployment identifiers and source 
 From a fresh clone:
 
 ```sh
-vp install
-vp run -F @yielded/agent-example-cold-start vendor
-vp run -F @yielded/agent-example-cold-start bundle
-vp run -F @yielded/agent-example-cold-start measure run --out /tmp/cold-start-1
-vp run -F @yielded/agent-example-cold-start measure run --out /tmp/cold-start-2
-vp run -F @yielded/agent-example-cold-start analyze /tmp/cold-start-1 /tmp/cold-start-2 --out /tmp/cold-start-analysis.json
-vp run -F @yielded/agent-example-cold-start local --out /tmp/cold-start-local
+pnpm install
+pnpm --filter @systemfsoftware/agent-example-cold-start vendor
+pnpm --filter @systemfsoftware/agent-example-cold-start bundle
+pnpm --filter @systemfsoftware/agent-example-cold-start measure run --out /tmp/cold-start-1
+pnpm --filter @systemfsoftware/agent-example-cold-start measure run --out /tmp/cold-start-2
+pnpm --filter @systemfsoftware/agent-example-cold-start analyze /tmp/cold-start-1 /tmp/cold-start-2 --out /tmp/cold-start-analysis.json
+pnpm --filter @systemfsoftware/agent-example-cold-start local --out /tmp/cold-start-local
 ```
 
 With direnv-managed credentials, prefix the two `measure` commands and the `profile`
@@ -115,7 +115,7 @@ namespaces, and uploaded versions. After a hard interruption, finish cleanup wit
 same output directory and account:
 
 ```sh
-vp run -F @yielded/agent-example-cold-start measure cleanup --out /tmp/cold-start-1
+pnpm --filter @systemfsoftware/agent-example-cold-start measure cleanup --out /tmp/cold-start-1
 ```
 
 Cleanup is restricted to the exact names recorded in that run. Never reuse an output
@@ -125,7 +125,7 @@ rejects incomplete or contaminated blocks instead of retrying measured requests.
 ## Profiling
 
 ```sh
-vp run -F @yielded/agent-example-cold-start profile --out /tmp/cold-start-profile
+pnpm --filter @systemfsoftware/agent-example-cold-start profile --out /tmp/cold-start-profile
 ```
 
 This separate run requests a five-second CPU profile before any target request, then

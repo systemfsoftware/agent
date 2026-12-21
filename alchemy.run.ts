@@ -1,7 +1,6 @@
-import * as Alchemy from "alchemy";
-import { adopt } from "alchemy/AdoptPolicy";
-import * as Cloudflare from "alchemy/Cloudflare";
-import { Config, Effect, Layer } from "effect";
+import * as Cloudflare from '@alchemy.run/cloudflare'
+import * as Alchemy from 'alchemy'
+import { Config, Effect, Layer } from 'effect'
 
 // Deploys run against the account-wide Cloudflare state store so CI runs
 // share one state history; ALCHEMY_LOCAL_STATE=true keeps dry runs and local
@@ -10,12 +9,12 @@ import { Config, Effect, Layer } from "effect";
 // stay typed past this boundary: it fails closed as a defect that names the
 // flag and the accepted values instead of silently picking a state store.
 const state = Layer.unwrap(
-  Effect.gen(function* () {
-    const useLocalState = yield* Config.Boolean("ALCHEMY_LOCAL_STATE").pipe(
+  Effect.gen(function*() {
+    const useLocalState = yield* Config.Boolean('ALCHEMY_LOCAL_STATE').pipe(
       Config.withDefault(false),
-    );
+    )
 
-    return useLocalState ? Alchemy.localState() : Cloudflare.state();
+    return useLocalState ? Alchemy.localState() : Cloudflare.state()
   }).pipe(
     Effect.mapError(
       (error) =>
@@ -25,31 +24,31 @@ const state = Layer.unwrap(
     ),
     Effect.orDie,
   ),
-);
+)
 
 const docsAssets = {
-  base: "/agent/",
-  notFoundHandling: "404-page",
-} satisfies Omit<Cloudflare.Workers.AssetsProps, "directory">;
+  base: '/agent/',
+  notFoundHandling: '404-page',
+} satisfies Omit<Cloudflare.Workers.AssetsProps, 'directory'>
 
-const stack = Effect.gen(function* () {
-  yield* Cloudflare.Website.StaticSite("Docs", {
-    name: "effect-agent-docs",
-    command: "vp run docs:build",
-    outdir: "docs/dist",
-    domain: {
-      name: "effect-agent.com",
-      aliases: ["www.effect-agent.com"],
-      zoneName: "effect-agent.com",
-    },
-    routes: [{ pattern: "yielded.dev/agent*", zoneName: "yielded.dev" }],
+const stack = Effect.gen(function*() {
+  // This repository has no approved documentation domain or Cloudflare zone, and the domain this
+  // stack was written for belongs to another project. Both are required configuration: without
+  // them the entrypoint fails before it defines any resource.
+  const domain = yield* Config.NonEmptyString('DOCS_DOMAIN')
+  const zone = yield* Config.NonEmptyString('DOCS_ZONE')
+
+  yield* Cloudflare.Website.StaticSite('Docs', {
+    name: 'agent-docs',
+    command: 'pnpm run docs:build',
+    outdir: 'docs/dist',
+    domain: { name: domain, zoneName: zone },
     workersDev: false,
-    dev: { command: "vp run docs:dev" },
+    dev: { command: 'pnpm run docs:dev' },
     // Astro emits directory indexes and 404.html. HTML handling keeps the
-    // /agent prefix. The Worker runs first so it can 301 the legacy hosts,
-    // permanently redirect the site root onto /agent/, and serve the
-    // not-found document with status 404.
-    main: "./docs/worker.ts",
+    // /agent prefix. The Worker runs first so it can redirect the site root
+    // onto /agent/ and serve the not-found document with status 404.
+    main: './docs/worker.ts',
     assets: {
       ...docsAssets,
       runWorkerFirst: true,
@@ -57,17 +56,10 @@ const stack = Effect.gen(function* () {
     // The dist and cache directories are gitignored, so hashing docs/**
     // rebuilds exactly when a source page or the site config changes;
     // package.json is included because it owns the docs:build script.
-    memo: { include: ["docs/**", "package.json"], lockfile: true },
-  });
+    memo: { include: ['docs/**', 'package.json'], lockfile: true },
+  })
 
-  // Adopted so this stack does not create or delete the zone. The dynamic
-  // redirect entrypoint is gone: regex_replace is not entitled here, and a
-  // zone rule would run before the Worker. The Worker issues the legacy 301.
-  yield* Cloudflare.Zone.Zone("LegacyDocsZone", {
-    name: "effect-agent.com",
-  }).pipe(adopt());
+  return { url: `https://${domain}/agent/` }
+})
 
-  return { url: "https://yielded.dev/agent/" };
-});
-
-export default Alchemy.Stack("effect-agent", { providers: Cloudflare.providers(), state }, stack);
+export default Alchemy.Stack('agent-docs', { providers: Cloudflare.providers(), state }, stack)

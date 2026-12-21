@@ -1,4 +1,4 @@
-import { type ThreadObjectNamespace } from "@yielded/agent-platform-cloudflare/cloudflare-bindings";
+import { type ThreadObjectNamespace } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-bindings'
 import {
   CloudflareSubscriptionsClient,
   makeSubscriptionPartitionAlarmHandler,
@@ -8,16 +8,16 @@ import {
   type SubscriptionPartitionIdentity,
   SubscriptionPartitionNamespace,
   type SubscriptionPartitionObjectRpc,
-} from "@yielded/agent-platform-cloudflare/cloudflare-subscriptions";
-import { type EventSources } from "@yielded/agent/event-source";
-import { Principal } from "@yielded/agent/submission-ledger";
-import { type SourcePartition, type SubscriptionAuthorizer } from "@yielded/agent/subscription";
-import { type SubscriptionInputBindings } from "@yielded/agent/subscription-input";
-import { SubscriptionIntake, Subscriptions } from "@yielded/agent/subscriptions";
-import type { DurableObjectState, WorkerEnvironment } from "effect-cf";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+} from '@systemfsoftware/agent-platform-cloudflare/cloudflare-subscriptions'
+import { type EventSources } from '@systemfsoftware/agent/event-source'
+import { Principal } from '@systemfsoftware/agent/submission-ledger'
+import { type SourcePartition, type SubscriptionAuthorizer } from '@systemfsoftware/agent/subscription'
+import { type SubscriptionInputBindings } from '@systemfsoftware/agent/subscription-input'
+import { SubscriptionIntake, Subscriptions } from '@systemfsoftware/agent/subscriptions'
+import type { DurableObjectState, WorkerEnvironment } from '@systemfsoftware/effect-cf'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
 
 /**
  * Export the returned class under a SQLite Durable Object binding. The cached host Layer binds
@@ -29,13 +29,13 @@ export const makeSubscriptionPartition = <E>(
     E,
     DurableObjectState.DurableObjectState | WorkerEnvironment | SubscriptionPartitionIdentity
   >,
-) => makeSubscriptionPartitionObjectClass(host);
+) => makeSubscriptionPartitionObjectClass(host)
 
 /** Merge into the host Layer. Only trusted host code may enqueue these verified events. */
 export const verifiedEventAlarms = Layer.effect(
   SubscriptionPartitionAlarmExtension,
   makeSubscriptionPartitionAlarmHandler({
-    tag: "application/verified-event",
+    tag: 'application/verified-event',
     payload: Schema.Struct({
       eventId: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
       topic: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
@@ -43,19 +43,19 @@ export const verifiedEventAlarms = Layer.effect(
     }),
     timeoutMillis: 30_000,
     handle: Effect.fnUntraced(
-      function* ({ payload }) {
-        const intake = yield* SubscriptionIntake;
+      function*({ payload }) {
+        const intake = yield* SubscriptionIntake
 
         yield* intake.accept(
-          Principal.make("application-verifier"),
-          { name: "application-event", version: "1" },
+          Principal.make('application-verifier'),
+          { name: 'application-event', version: '1' },
           payload,
-        );
+        )
       },
-      Effect.mapError(() => SubscriptionAlarmExtensionError.make({ code: "verified-intake" })),
+      Effect.mapError(() => SubscriptionAlarmExtensionError.make({ code: 'verified-intake' })),
     ),
   }).pipe(Effect.map((handler) => ({ handlers: [handler] }))),
-);
+)
 
 /** Bind one client to one permitted source partition; every operation creates a fresh RPC stub. */
 export const subscriptionClientLayer = (
@@ -64,21 +64,21 @@ export const subscriptionClientLayer = (
 ) =>
   CloudflareSubscriptionsClient.layer(partition).pipe(
     Layer.provide(Layer.succeed(SubscriptionPartitionNamespace)({ namespace })),
-  );
+  )
 
 /** Registration and intake are separate authorities even when a host provides both services. */
-export const registerThenAccept = Effect.fn("Example.registerThenAccept")(function* (
-  scope: Parameters<Subscriptions["Service"]["subscribe"]>[0],
-  options: Parameters<Subscriptions["Service"]["subscribe"]>[1],
+export const registerThenAccept = Effect.fn('Example.registerThenAccept')(function*(
+  scope: Parameters<Subscriptions['Service']['subscribe']>[0],
+  options: Parameters<Subscriptions['Service']['subscribe']>[1],
   event: {
-    readonly principal: Parameters<SubscriptionIntake["Service"]["accept"]>[0];
-    readonly payload: unknown;
+    readonly principal: Parameters<SubscriptionIntake['Service']['accept']>[0]
+    readonly payload: unknown
   },
 ) {
-  const subscriptions = yield* Subscriptions;
-  const intake = yield* SubscriptionIntake;
-  const registered = yield* subscriptions.subscribe(scope, options);
-  const acknowledgement = yield* intake.accept(event.principal, options.source, event.payload);
+  const subscriptions = yield* Subscriptions
+  const intake = yield* SubscriptionIntake
+  const registered = yield* subscriptions.subscribe(scope, options)
+  const acknowledgement = yield* intake.accept(event.principal, options.source, event.payload)
 
-  return { registered, acknowledgement };
-});
+  return { registered, acknowledgement }
+})

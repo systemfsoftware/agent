@@ -4,26 +4,26 @@ export const boundedWorkSelection = <A>(
   key: (value: A) => string,
   after?: string,
 ) => {
-  const values: Array<A> = [];
+  const values: Array<A> = []
 
   return {
     values,
     add: (value: A) => {
-      const candidate = key(value);
+      const candidate = key(value)
 
-      if (after !== undefined && candidate <= after) return;
-      let low = 0;
-      let high = values.length;
+      if (after !== undefined && candidate <= after) return
+      let low = 0
+      let high = values.length
 
       while (low < high) {
-        const middle = Math.floor((low + high) / 2);
+        const middle = Math.floor((low + high) / 2)
 
-        if (key(values[middle]) < candidate) low = middle + 1;
-        else high = middle;
+        if (key(values[middle]) < candidate) low = middle + 1
+        else high = middle
       }
-      if (low >= limit || (low < values.length && key(values[low]) === candidate)) return;
-      if (values.length === limit) values.pop();
-      values.splice(low, 0, value);
+      if (low >= limit || (low < values.length && key(values[low]) === candidate)) return
+      if (values.length === limit) values.pop()
+      values.splice(low, 0, value)
     },
-  };
-};
+  }
+}

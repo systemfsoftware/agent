@@ -11,22 +11,22 @@ Runs. Use the [Node host](/platforms/node/) when unfinished work must recover to
 
 ```ts twoslash
 // ---cut---
-import { AgentRuntime, PersistentHistory } from "@yielded/agent";
-import { SqliteThreadStore } from "@yielded/agent-storage-sqlite";
-import { Effect, Layer } from "effect";
+import { AgentRuntime, PersistentHistory } from '@systemfsoftware/agent'
+import { SqliteThreadStore } from '@systemfsoftware/agent-storage-sqlite'
+import { Effect, Layer } from 'effect'
 
-import { planner } from "./node-agent.ts";
+import { planner } from './node-agent'
 
 const History = PersistentHistory.layer.pipe(
-  Layer.provide(SqliteThreadStore.layer({ filename: "./history.sqlite" })),
-);
+  Layer.provide(SqliteThreadStore.layer({ filename: './history.sqlite' })),
+)
 
-const program = AgentRuntime.run(planner, "Plan a trip to Lisbon").pipe(Effect.provide(History));
+const program = AgentRuntime.run(planner, 'Plan a trip to Lisbon').pipe(Effect.provide(History))
 ```
 
-Install `@yielded/agent-storage-sqlite@beta` alongside your application packages.
+Install `@systemfsoftware/agent-storage-sqlite@beta` alongside your application packages.
 Supply the agent's model and tool Layers; the store supplies its SQL client and
-cryptographic services. The [runnable planner](https://github.com/yielded-dev/agent/tree/main/docs/snippets/travel-planner)
+cryptographic services. The [runnable planner](https://github.com/systemfsoftware/agent/tree/main/docs/snippets/travel-planner)
 contains the agent and provider setup used here.
 
 Save the returned `threadId` and pass it to later Runs, including after restart.

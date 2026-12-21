@@ -1,41 +1,42 @@
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
+import * as SqliteClient from '@effect/sql-sqlite-do/SqliteClient'
 import {
   ThreadObjectNamespace,
   type ThreadObjectRpc,
-} from "@yielded/agent-platform-cloudflare/cloudflare-bindings";
+} from '@systemfsoftware/agent-platform-cloudflare/cloudflare-bindings'
 import {
   CloudflareSchedulingClient,
   ScheduleOwnerNamespace,
-} from "@yielded/agent-platform-cloudflare/cloudflare-scheduling";
-import { CloudflareThreadClient } from "@yielded/agent-platform-cloudflare/cloudflare-thread-client";
-import { SubmissionId } from "@yielded/agent/identifiers";
-import type { Receipt } from "@yielded/agent/receipt";
-import { type CanonicalRecordEnvelope } from "@yielded/agent/records";
-import { runIdForSubmission } from "@yielded/agent/run-journal";
-import { scheduleOwnerKey } from "@yielded/agent/schedule-transition";
-import { type Scheduling } from "@yielded/agent/scheduling";
-import { SubmissionLedger, SubmissionLookupById } from "@yielded/agent/submission-ledger";
-import { ThreadStore } from "@yielded/agent/thread-store";
-import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { DurableObject } from "effect-cf";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as SqlClientService from "effect/sql/SqlClient";
-import { expect } from "vite-plus/test";
+} from '@systemfsoftware/agent-platform-cloudflare/cloudflare-scheduling'
+import { CloudflareThreadClient } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-thread-client'
+import { SubmissionId } from '@systemfsoftware/agent/identifiers'
+import type { Receipt } from '@systemfsoftware/agent/receipt'
+import { type CanonicalRecordEnvelope } from '@systemfsoftware/agent/records'
+import { runIdForSubmission } from '@systemfsoftware/agent/run-journal'
+import { scheduleOwnerKey } from '@systemfsoftware/agent/schedule-transition'
+import { type Scheduling } from '@systemfsoftware/agent/scheduling'
+import { SubmissionLedger, SubmissionLookupById } from '@systemfsoftware/agent/submission-ledger'
+import { ThreadStore } from '@systemfsoftware/agent/thread-store'
+import { DurableObject } from '@systemfsoftware/effect-cf'
+import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
+import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import * as SqlClientService from 'effect/sql/SqlClient'
+import { expect } from 'vitest'
 
-import { decodeThreadId, supplierCountsFor, supplierValuesFor } from "./fixtures.ts";
+import { decodeThreadId, disarmEvictions, supplierCountsFor, supplierValuesFor } from './fixtures'
 import type {
-  TestThreadObject,
-  PublicationThreadObject,
+  ContextCompactorThreadObject,
   ProjectionThreadObject,
+  PublicationThreadObject,
   SubagentThreadObject,
   TelemetryThreadObject,
-  ContextCompactorThreadObject,
   TestScheduleOwnerObject,
-} from "./worker.ts";
+  TestThreadObject,
+} from './worker'
 
 /**
  * Shared eviction-harness machinery (plan §3): fresh stubs per call (an aborted incarnation
@@ -45,36 +46,94 @@ import type {
  */
 
 export type TestNamespace =
-  | "PUBLICATIONS"
-  | "PROJECTIONS"
-  | "THREADS"
-  | "SUBAGENTS"
-  | "TELEMETRY"
-  | "CONTEXT_COMPACTOR";
+  | 'PUBLICATIONS'
+  | 'PROJECTIONS'
+  | 'THREADS'
+  | 'SUBAGENTS'
+  | 'TELEMETRY'
+  | 'CONTEXT_COMPACTOR'
+
+interface TouchedObject {
+  readonly namespace: TestNamespace
+  readonly thread: string
+}
+
+const touchedObjects = new Map<string, TouchedObject>()
+const clientFibers = new Set<() => Promise<void>>()
+
+const namespaceStub = (thread: string, namespace: TestNamespace) => {
+  const binding = env[namespace]
+
+  return binding.get(binding.idFromName(thread))
+}
 
 /** A FRESH stub for the named Thread (never cache stubs across aborts). */
-export const stubFor = (thread: string, namespace: TestNamespace = "THREADS") => {
-  const binding = env[namespace];
+export const stubFor = (thread: string, namespace: TestNamespace = 'THREADS') => {
+  touchedObjects.set(`${namespace}:${thread}`, { namespace, thread })
 
-  return binding.get(binding.idFromName(thread));
-};
+  return namespaceStub(thread, namespace)
+}
 
-let nextProgressWaitIdentity = 0;
+export const forgetTouchedObjects = (): void => {
+  touchedObjects.clear()
+}
+
+const QUIESCENCE_CEILING = '5 seconds'
+
+/**
+ * Teardown must not be able to stall the shared environment: a wedge in one Object or one
+ * uninterruptible RPC is dropped after the ceiling, and the next test starts clean either way.
+ */
+const settleWithinCeiling = (operation: Promise<unknown>): Promise<void> =>
+  Effect.runPromise(
+    Effect.tryPromise({ try: () => operation, catch: () => undefined }).pipe(
+      Effect.timeoutOption(QUIESCENCE_CEILING),
+      Effect.asVoid,
+      Effect.ignore,
+    ),
+  )
+
+export const interruptClientFibers = async (): Promise<void> => {
+  const interrupts = [...clientFibers]
+
+  clientFibers.clear()
+  await Promise.all(interrupts.map((interrupt) => settleWithinCeiling(interrupt())))
+}
+
+export const quiesceTouchedObjects = async (): Promise<void> => {
+  const objects = [...touchedObjects.values()]
+
+  touchedObjects.clear()
+  for (const { thread } of objects) disarmEvictions(thread)
+  await interruptClientFibers()
+  await Promise.all(
+    objects.map(({ namespace, thread }) =>
+      settleWithinCeiling(
+        runInDurableObject(
+          namespaceStub(thread, namespace),
+          (_instance, state) => state.storage.deleteAlarm(),
+        ),
+      )
+    ),
+  )
+}
+
+let nextProgressWaitIdentity = 0
 
 const deterministicClientCrypto = Layer.succeed(
   SecureRandom.SecureRandom,
   SecureRandom.make((size) => {
-    let identity = ++nextProgressWaitIdentity;
-    const bytes = new Uint8Array(size);
+    let identity = ++nextProgressWaitIdentity
+    const bytes = new Uint8Array(size)
 
     for (let index = size - 1; index >= 0 && identity > 0; index--) {
-      bytes[index] = identity & 0xff;
-      identity = Math.floor(identity / 0x100);
+      bytes[index] = identity & 0xff
+      identity = Math.floor(identity / 0x100)
     }
 
-    return bytes;
+    return bytes
   }),
-);
+)
 
 const clientLayer = (namespace: TestNamespace) =>
   CloudflareThreadClient.layer.pipe(
@@ -86,85 +145,91 @@ const clientLayer = (namespace: TestNamespace) =>
         deterministicClientCrypto,
       ),
     ),
-  );
+  )
 
 /** Run one client Effect against a namespace binding through the real Worker-side client. */
 export const runClient = <A, E>(
   effect: Effect.Effect<A, E, CloudflareThreadClient>,
-  namespace: TestNamespace = "THREADS",
-): Promise<A> => Effect.runPromise(effect.pipe(Effect.provide(clientLayer(namespace))));
+  namespace: TestNamespace = 'THREADS',
+): Promise<A> => Effect.runPromise(effect.pipe(Effect.provide(clientLayer(namespace))))
 
 const scheduleClientLayer = CloudflareSchedulingClient.layer.pipe(
   Layer.provide(Layer.succeed(ScheduleOwnerNamespace)({ namespace: env.SCHEDULES })),
-);
+)
 
 export const scheduleStubFor = (owner: { readonly tenantId: string; readonly ownerId: string }) =>
-  env.SCHEDULES.get(env.SCHEDULES.idFromName(scheduleOwnerKey(owner)));
+  env.SCHEDULES.get(env.SCHEDULES.idFromName(scheduleOwnerKey(owner)))
 
 /** Run one management operation through the real Worker-to-Schedule-Owner RPC client. */
 export const runScheduleClient = <A, E>(effect: Effect.Effect<A, E, Scheduling>): Promise<A> =>
-  Effect.runPromise(effect.pipe(Effect.provide(scheduleClientLayer)));
+  Effect.runPromise(effect.pipe(Effect.provide(scheduleClientLayer)))
 
 /** Fork one client Effect so tests can interrupt the real Worker-side caller deterministically. */
 export const runClientFiber = <A, E>(
   effect: Effect.Effect<A, E, CloudflareThreadClient>,
-  namespace: TestNamespace = "THREADS",
-) => Effect.runFork(effect.pipe(Effect.provide(clientLayer(namespace))));
+  namespace: TestNamespace = 'THREADS',
+) => {
+  const fiber = Effect.runFork(effect.pipe(Effect.provide(clientLayer(namespace))))
 
-const isDurableObjectReset = (cause: unknown): boolean =>
-  typeof cause === "object" &&
-  cause !== null &&
-  (("retryable" in cause && cause.retryable === true) ||
-    ("durableObjectReset" in cause && cause.durableObjectReset === true));
+  clientFibers.add(() => Effect.runPromise(Fiber.interrupt(fiber)).then(() => undefined))
 
-/**
- * Follow an aborted Object to a fresh incarnation, then park on its exact waiter count.
- * Attempts repeat only when the transport reports a reset or still reaches the prior
- * incarnation; the count condition itself is an Object-side latch, never a timed poll.
- */
+  return fiber
+}
+
+const isDurableObjectReset = (cause: unknown): boolean => {
+  if (typeof cause !== 'object' || cause === null) return false
+  if (
+    ('retryable' in cause && cause.retryable === true) ||
+    ('durableObjectReset' in cause && cause.durableObjectReset === true)
+  ) {
+    return true
+  }
+
+  return cause instanceof Error && /outputGateBroken|Durable Object reset/.test(cause.message)
+}
+
 export const awaitReconstructedProgressWaiter = async (
   thread: string,
   previousIncarnation: number,
   expected: number,
 ): Promise<number> => {
-  let lastReset: unknown;
+  let lastReset: unknown
 
   for (let attempt = 0; attempt < 20; attempt++) {
     try {
       const incarnation = await (
         stubFor(thread) as DurableObjectStub<TestThreadObject>
-      ).awaitProgressWaiterCountAfter(previousIncarnation, expected);
+      ).awaitProgressSubscribedAfter(previousIncarnation, expected)
 
-      if (incarnation !== null) return incarnation;
+      if (incarnation !== null) return incarnation
     } catch (cause) {
-      if (!isDurableObjectReset(cause)) throw cause;
-      lastReset = cause;
+      if (!isDurableObjectReset(cause)) throw cause
+      lastReset = cause
     }
-    await Effect.runPromise(Effect.yieldNow);
+    await Effect.runPromise(Effect.yieldNow)
   }
-  throw new Error("#94 progress waiter did not reach a reconstructed Object", {
+  throw new Error('#94 progress waiter did not reach a reconstructed Object', {
     cause: lastReset,
-  });
-};
+  })
+}
 
 /** Exit-capturing variant for rows whose client call is EXPECTED to die mid-eviction. */
 export const runClientExit = <A, E>(
   effect: Effect.Effect<A, E, CloudflareThreadClient>,
-  namespace: TestNamespace = "THREADS",
+  namespace: TestNamespace = 'THREADS',
 ): Promise<{ readonly ok: boolean; readonly value?: A; readonly error?: unknown }> =>
   runClient(effect.pipe(Effect.exit), namespace).then(
-    (exit) =>
-      exit._tag === "Success" ? { ok: true, value: exit.value } : { ok: false, error: exit.cause },
+    (exit) => exit._tag === 'Success' ? { ok: true, value: exit.value } : { ok: false, error: exit.cause },
     (defect: unknown) => ({ ok: false, error: defect }),
-  );
+  )
 
 export interface LaneRow {
-  readonly submission_id: string;
-  readonly state: string;
-  readonly queue_sequence: number;
+  readonly submission_id: string
+  readonly state: string
+  readonly queue_sequence: number
 }
 
-const sleep = (millis: number) => new Promise((resolve) => setTimeout(resolve, millis));
+const sleep = (millis: number) => new Promise((resolve) => setTimeout(resolve, millis))
 
 /**
  * A probe issued right after `ctx.abort()` can land on the dying incarnation and reject with
@@ -172,48 +237,47 @@ const sleep = (millis: number) => new Promise((resolve) => setTimeout(resolve, m
  * few times with fresh stubs — this mirrors what any real caller does after an eviction.
  */
 const withAbortedInstanceRetry = async <A>(probe: () => Promise<A>): Promise<A> => {
-  let lastError: unknown;
+  let lastError: unknown
 
   for (let attempt = 0; attempt < 20; attempt++) {
     try {
-      return await probe();
+      return await probe()
     } catch (error) {
-      lastError = error;
-      await sleep(10);
+      lastError = error
+      await sleep(10)
     }
   }
-  throw lastError;
-};
+  throw lastError
+}
 
 /** Raw ledger rows straight from the Object's own storage (never through an entry point). */
 export const laneRows = (
   thread: string,
-  namespace: TestNamespace = "THREADS",
+  namespace: TestNamespace = 'THREADS',
 ): Promise<ReadonlyArray<LaneRow>> =>
   withAbortedInstanceRetry(() =>
     runInDurableObject(stubFor(thread, namespace), (_instance, state) =>
       Effect.runPromise(
-        Effect.gen(function* () {
-          const sql = yield* SqlClientService.SqlClient;
+        Effect.gen(function*() {
+          const sql = yield* SqlClientService.SqlClient
 
           return yield* sql<LaneRow>`
             SELECT submission_id, state, queue_sequence
             FROM effect_agent_submissions
             ORDER BY queue_sequence
-          `;
+          `
         }).pipe(Effect.provide(SqliteClient.layer({ storage: state.storage }))),
-      ),
-    ),
-  );
+      ))
+  )
 
 /** The persisted alarm deadline (epoch millis) or null. */
 export const scheduledAlarm = (
   thread: string,
-  namespace: TestNamespace = "THREADS",
+  namespace: TestNamespace = 'THREADS',
 ): Promise<number | null> =>
   withAbortedInstanceRetry(() =>
-    runInDurableObject(stubFor(thread, namespace), (_instance, state) => state.storage.getAlarm()),
-  );
+    runInDurableObject(stubFor(thread, namespace), (_instance, state) => state.storage.getAlarm())
+  )
 
 /**
  * Alarm-only convergence: fire the persisted alarm (at-least-once; an armed eviction or a
@@ -231,88 +295,83 @@ export const drainAlarmsUntil = async (
   predicate: () => Promise<boolean>,
   options?: { readonly namespace?: TestNamespace; readonly rounds?: number },
 ): Promise<void> => {
-  const namespace = options?.namespace ?? "THREADS";
-  const rounds = options?.rounds ?? 600;
-  let consecutiveIdleWithWork = 0;
+  const namespace = options?.namespace ?? 'THREADS'
+  const rounds = options?.rounds ?? 600
+  let consecutiveIdleWithWork = 0
 
   for (let round = 0; round < rounds; round++) {
-    if (await predicate()) return;
-    let fired = false;
+    if (await predicate()) return
+    let fired = false
 
     try {
-      fired = await runDurableObjectAlarm(stubFor(thread, namespace));
+      fired = await runDurableObjectAlarm(stubFor(thread, namespace))
     } catch {
       // The pass aborted the Object (armed eviction) or failed typed (workerd would retry);
       // either way the pre-armed alarm survives in storage for the next round.
-      fired = true;
+      fired = true
     }
     if (!fired) {
-      const rows = await laneRows(thread, namespace);
+      const rows = await laneRows(thread, namespace)
 
-      const actionable = rows.some((row) =>
-        ["ready", "input-applied", "running", "joining"].includes(row.state),
-      );
+      const actionable = rows.some((row) => ['ready', 'input-applied', 'running', 'joining'].includes(row.state))
 
       if (actionable) {
-        consecutiveIdleWithWork += 1;
+        consecutiveIdleWithWork += 1
         // Actionable committed work implies a committed alarm. Allow a few rounds for a
         // concurrently-running pass to re-arm before declaring it broken.
         if (consecutiveIdleWithWork >= 20) {
           throw new Error(
             `Alarm invariant broken for ${thread}: actionable work with no scheduled alarm`,
-          );
+          )
         }
       } else {
-        consecutiveIdleWithWork = 0;
+        consecutiveIdleWithWork = 0
       }
     } else {
-      consecutiveIdleWithWork = 0;
+      consecutiveIdleWithWork = 0
     }
-    await sleep(10);
+    await sleep(10)
   }
-  const rows = await laneRows(thread, namespace);
+  const rows = await laneRows(thread, namespace)
 
-  throw new Error(`Alarm drain did not converge for ${thread}; lane: ${JSON.stringify(rows)}`);
-};
+  throw new Error(`Alarm drain did not converge for ${thread}; lane: ${JSON.stringify(rows)}`)
+}
 
 /** Predicate: every Submission on the lane is settled (and at least one exists). */
-export const allSettled =
-  (thread: string, namespace: TestNamespace = "THREADS") =>
-  async (): Promise<boolean> => {
-    const rows = await laneRows(thread, namespace);
+export const allSettled = (thread: string, namespace: TestNamespace = 'THREADS') => async (): Promise<boolean> => {
+  const rows = await laneRows(thread, namespace)
 
-    return rows.length > 0 && rows.every((row) => row.state === "settled");
-  };
+  return rows.length > 0 && rows.every((row) => row.state === 'settled')
+}
 
 /** Predicate: some Submission on the lane is durably in `state`. */
 export const anyInState =
-  (thread: string, state: string, namespace: TestNamespace = "THREADS") =>
-  async (): Promise<boolean> => {
-    const rows = await laneRows(thread, namespace);
+  (thread: string, state: string, namespace: TestNamespace = 'THREADS') => async (): Promise<boolean> => {
+    const rows = await laneRows(thread, namespace)
 
-    return rows.some((row) => row.state === state);
-  };
+    return rows.some((row) => row.state === state)
+  }
 
-const decodeSubmissionId = Schema.decodeSync(SubmissionId);
+const decodeSubmissionId = Schema.decodeSync(SubmissionId)
 
 /** Every canonical record of the lane, through the real paged observation entry point. */
 export const readCanonical = (
   thread: string,
-  namespace: TestNamespace = "THREADS",
+  namespace: TestNamespace = 'THREADS',
 ): Promise<ReadonlyArray<CanonicalRecordEnvelope>> =>
   withAbortedInstanceRetry(() =>
     runClient(
-      Effect.gen(function* () {
-        const client = yield* CloudflareThreadClient;
+      Effect.gen(function*() {
+        const client = yield* CloudflareThreadClient
 
-        return yield* client.readAll(decodeThreadId(thread));
+        return yield* client.readAll(decodeThreadId(thread))
       }),
       namespace,
-    ),
-  );
+    )
+  )
 
 /** Current execution state for an original admission, read from the Object's real store. */
-export const readExecution = (receipt: Receipt, namespace: TestNamespace = "THREADS") =>
+export const readExecution = (receipt: Receipt, namespace: TestNamespace = 'THREADS') =>
   withAbortedInstanceRetry(() =>
     runInDurableObject(stubFor(receipt.threadId, namespace), (instance) =>
       instance[DurableObject.RunSymbol](
@@ -320,17 +379,16 @@ export const readExecution = (receipt: Receipt, namespace: TestNamespace = "THRE
           store.readExecution({
             threadId: receipt.threadId,
             runId: runIdForSubmission(receipt.submissionId),
-          }),
+          })
         ),
-      ),
-    ),
-  );
+      ))
+  )
 
 /** The supplier-store honesty claims of one eviction row (durability §10). */
 export interface SupplierExpectation {
-  readonly ref: string;
+  readonly ref: string
   /** EXACT per-operation invocation counts; `{}` claims no external call ever happened. */
-  readonly counts: Record<string, number>;
+  readonly counts: Record<string, number>
 }
 
 /**
@@ -342,83 +400,82 @@ export interface SupplierExpectation {
 export const assertConvergence = async (
   thread: string,
   options?: {
-    readonly namespace?: TestNamespace;
-    readonly supplier?: SupplierExpectation;
+    readonly namespace?: TestNamespace
+    readonly supplier?: SupplierExpectation
   },
 ): Promise<void> => {
-  const namespace = options?.namespace ?? "THREADS";
-  const rows = await laneRows(thread, namespace);
+  const namespace = options?.namespace ?? 'THREADS'
+  const rows = await laneRows(thread, namespace)
 
-  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.length).toBeGreaterThan(0)
 
   const report = await withAbortedInstanceRetry(() =>
     runInDurableObject(stubFor(thread, namespace), (instance) =>
       instance[DurableObject.RunSymbol](
-        Effect.gen(function* () {
-          const store = yield* ThreadStore;
-          const ledger = yield* SubmissionLedger;
+        Effect.gen(function*() {
+          const store = yield* ThreadStore
+          const ledger = yield* SubmissionLedger
 
           const found = yield* Effect.forEach(rows, (row) =>
             ledger.lookup(
               SubmissionLookupById.make({ submissionId: decodeSubmissionId(row.submission_id) }),
-            ),
-          );
+            ))
 
-          const submissions = found.flatMap(Option.toArray);
+          const submissions = found.flatMap(Option.toArray)
 
-          expect(submissions).toHaveLength(rows.length);
+          expect(submissions).toHaveLength(rows.length)
 
-          if (store.verification === undefined)
-            return yield* Effect.die("Missing native verification");
+          if (store.verification === undefined) {
+            return yield* Effect.die('Missing native verification')
+          }
 
           return yield* store.verification.verify({
             threadId: decodeThreadId(thread),
             requireAllSettled: true,
-          });
+          })
         }),
-      ),
-    ),
-  );
+      ))
+  )
 
-  expect(report.checks.filter((check) => check.status === "failed")).toEqual([]);
+  expect(report.checks.filter((check) => check.status === 'failed')).toEqual([])
 
   if (options?.supplier !== undefined) {
-    const records = await readCanonical(thread, namespace);
-    const produced = supplierValuesFor(options.supplier.ref);
+    const records = await readCanonical(thread, namespace)
+    const produced = supplierValuesFor(options.supplier.ref)
 
     for (const envelope of records) {
-      const payload = envelope.record.payload;
+      const payload = envelope.record.payload
 
-      if (payload._tag === "ToolCallSettled" && payload.isFailure === false) {
-        const result: unknown = payload.result;
+      if (payload._tag === 'ToolCallSettled' && payload.isFailure === false) {
+        const result: unknown = payload.result
 
         if (
-          typeof result === "object" &&
+          typeof result === 'object' &&
           result !== null &&
-          "confirmation" in result &&
-          typeof result.confirmation === "string"
+          'confirmation' in result &&
+          typeof result.confirmation === 'string'
         ) {
           expect(
             produced.has(result.confirmation),
             `book result "${result.confirmation}" is absent from the supplier store — fabricated`,
-          ).toBe(true);
+          ).toBe(true)
         }
       }
     }
-    expect(supplierCountsFor(options.supplier.ref)).toEqual(options.supplier.counts);
+    expect(supplierCountsFor(options.supplier.ref)).toEqual(options.supplier.counts)
   }
-};
+}
 
 declare global {
   namespace Cloudflare {
     interface Env {
-      THREADS: DurableObjectNamespace<TestThreadObject>;
-      PUBLICATIONS: DurableObjectNamespace<PublicationThreadObject>;
-      PROJECTIONS: DurableObjectNamespace<ProjectionThreadObject>;
-      SUBAGENTS: DurableObjectNamespace<SubagentThreadObject>;
-      TELEMETRY: DurableObjectNamespace<TelemetryThreadObject>;
-      CONTEXT_COMPACTOR: DurableObjectNamespace<ContextCompactorThreadObject>;
-      SCHEDULES: DurableObjectNamespace<TestScheduleOwnerObject>;
+      THREADS: DurableObjectNamespace<TestThreadObject>
+      PUBLICATIONS: DurableObjectNamespace<PublicationThreadObject>
+      PROJECTIONS: DurableObjectNamespace<ProjectionThreadObject>
+      SUBAGENTS: DurableObjectNamespace<SubagentThreadObject>
+      TELEMETRY: DurableObjectNamespace<TelemetryThreadObject>
+      CONTEXT_COMPACTOR: DurableObjectNamespace<ContextCompactorThreadObject>
+      SCHEDULES: DurableObjectNamespace<TestScheduleOwnerObject>
     }
   }
 }

@@ -1,44 +1,44 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
-import { expect, it } from "@effect/vitest";
-import { inMemorySemanticIndexLayer } from "@yielded/agent-storage-memory/memory-semantic-index";
-import * as MemoryNamespace from "@yielded/agent/memory-namespace";
-import { MemoryAccess } from "@yielded/agent/memory-revalidation";
-import { MemoryScope, MemoryKey, MemoryWriter } from "@yielded/agent/memory-store";
-import { indexMemorySource, querySemanticMemory } from "@yielded/agent/semantic-memory";
-import { SemanticMemoryIndex, SemanticMemoryProfile } from "@yielded/agent/semantic-memory-index";
-import { memoryStoreLayer } from "@yielded/agent/sql-memory-store";
-import * as AiError from "effect/ai/AiError";
-import * as EmbeddingModel from "effect/ai/EmbeddingModel";
-import * as Cause from "effect/Cause";
-import * as Deferred from "effect/Deferred";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
-import * as NamespaceSchema from "effect/Schema";
+import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
+import * as SqliteClient from '@effect/sql-sqlite-node/SqliteClient'
+import { expect, it } from '@effect/vitest'
+import { inMemorySemanticIndexLayer } from '@systemfsoftware/agent-storage-memory/memory-semantic-index'
+import * as MemoryNamespace from '@systemfsoftware/agent/memory-namespace'
+import { MemoryAccess } from '@systemfsoftware/agent/memory-revalidation'
+import { MemoryKey, MemoryScope, MemoryWriter } from '@systemfsoftware/agent/memory-store'
+import { indexMemorySource, querySemanticMemory } from '@systemfsoftware/agent/semantic-memory'
+import { SemanticMemoryIndex, SemanticMemoryProfile } from '@systemfsoftware/agent/semantic-memory-index'
+import { memoryStoreLayer } from '@systemfsoftware/agent/sql-memory-store'
+import * as AiError from 'effect/ai/AiError'
+import * as EmbeddingModel from 'effect/ai/EmbeddingModel'
+import * as Cause from 'effect/Cause'
+import * as Deferred from 'effect/Deferred'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as Fiber from 'effect/Fiber'
+import * as Layer from 'effect/Layer'
+import * as NamespaceSchema from 'effect/Schema'
 
 const TestNamespace = MemoryNamespace.define({
-  name: "test/memory",
+  name: 'test/memory',
   version: 1,
   identity: NamespaceSchema.String,
-});
+})
 
-const key = MemoryKey.make({ namespace: TestNamespace.make("team"), id: "proposal" });
-const access = MemoryAccess.make({ namespace: key.namespace, scope: MemoryScope.make("channel") });
+const key = MemoryKey.make({ namespace: TestNamespace.make('team'), id: 'proposal' })
+const access = MemoryAccess.make({ namespace: key.namespace, scope: MemoryScope.make('channel') })
 
 const profile = SemanticMemoryProfile.make({
   version: 1,
-  provider: "deterministic-port-fixture",
-  model: "two-dimensional",
-  modelRevision: "1",
+  provider: 'deterministic-port-fixture',
+  model: 'two-dimensional',
+  modelRevision: '1',
   dimensions: 2,
-  chunker: "utf8-codepoint@1",
+  chunker: 'utf8-codepoint@1',
   maxChunkBytes: 64,
-  distance: "cosine",
-});
+  distance: 'cosine',
+})
 
-const indexLimits = { maxSourceBytes: 1_024, maxChunks: 8, timeoutMillis: 1_000 };
+const indexLimits = { maxSourceBytes: 1_024, maxChunks: 8, timeoutMillis: 1_000 }
 
 const queryLimits = {
   maxQueryBytes: 128,
@@ -46,9 +46,9 @@ const queryLimits = {
   maxScannedChunks: 8,
   minScore: 0.35,
   timeoutMillis: 1_000,
-};
+}
 
-const sql = SqliteClient.layer({ filename: ":memory:" });
+const sql = SqliteClient.layer({ filename: ':memory:' })
 
 const services = Layer.mergeAll(
   memoryStoreLayer.pipe(Layer.provide(sql)),
@@ -64,40 +64,40 @@ const services = Layer.mergeAll(
     }),
   ),
   NodeCrypto.layer,
-);
+)
 
 const content = {
-  text: "Dan proposes a queue.",
+  text: 'Dan proposes a queue.',
   attributions: [
     {
-      originId: "dan:1",
-      speaker: "Dan",
-      observers: ["Chad"],
-      locator: "chat://engineering/1",
+      originId: 'dan:1',
+      speaker: 'Dan',
+      observers: ['Chad'],
+      locator: 'chat://engineering/1',
       activityAt: 10,
-      interpretation: "proposal",
+      interpretation: 'proposal',
     },
   ],
   metadata: {},
   recordedAt: 20,
   extractedAt: 30,
-};
+}
 
-it.effect("preserves usable recall when an unchanged-source refresh fails or is cancelled", () =>
-  Effect.gen(function* () {
-    const writer = yield* MemoryWriter;
+it.effect('preserves usable recall when an unchanged-source refresh fails or is cancelled', () =>
+  Effect.gen(function*() {
+    const writer = yield* MemoryWriter
 
     yield* writer.change({
-      _tag: "Put",
+      _tag: 'Put',
       key,
-      operationId: "initial",
+      operationId: 'initial',
       expectedRevision: null,
-      locator: "memory://proposal",
+      locator: 'memory://proposal',
       content,
       scopes: [access.scope],
-    });
-    yield* indexMemorySource(key, indexLimits);
-    const index = yield* SemanticMemoryIndex;
+    })
+    yield* indexMemorySource(key, indexLimits)
+    const index = yield* SemanticMemoryIndex
 
     const search = {
       namespace: key.namespace,
@@ -105,75 +105,74 @@ it.effect("preserves usable recall when an unchanged-source refresh fails or is 
       limit: 8,
       minScore: 0,
       maxScannedChunks: 8,
-    };
+    }
 
-    const original = yield* index.search(search);
+    const original = yield* index.search(search)
 
     const providerFailure = AiError.make({
-      module: "refresh-fixture",
-      method: "embedMany",
-      reason: AiError.InvalidOutputError.make({ description: "provider unavailable" }),
-    });
+      module: 'refresh-fixture',
+      method: 'embedMany',
+      reason: AiError.InvalidOutputError.make({ description: 'provider unavailable' }),
+    })
 
-    for (const mode of ["failure", "interrupt"] as const) {
-      const started = yield* Deferred.make<void>();
-      let finalized = 0;
+    for (const mode of ['failure', 'interrupt'] as const) {
+      const started = yield* Deferred.make<void>()
+      let finalized = 0
 
       const model = yield* EmbeddingModel.make({
         embedMany: () =>
           Effect.acquireRelease(Deferred.succeed(started, undefined), () =>
             Effect.sync(() => {
-              finalized += 1;
-            }),
-          ).pipe(
-            Effect.andThen(mode === "failure" ? Effect.fail(providerFailure) : Effect.never),
-            Effect.scoped,
-          ),
-      });
+              finalized += 1
+            })).pipe(
+              Effect.andThen(mode === 'failure' ? Effect.fail(providerFailure) : Effect.never),
+              Effect.scoped,
+            ),
+      })
 
       const refreshing = yield* indexMemorySource(key, indexLimits).pipe(
         Effect.provideService(EmbeddingModel.EmbeddingModel, model),
         Effect.forkChild,
-      );
+      )
 
-      yield* Deferred.await(started);
-      expect((yield* querySemanticMemory("queue", access, queryLimits)).lookup._tag).toBe("Found");
+      yield* Deferred.await(started)
+      expect((yield* querySemanticMemory('queue', access, queryLimits)).lookup._tag).toBe('Found')
 
-      if (mode === "interrupt") yield* Fiber.interrupt(refreshing);
-      const exit = yield* Fiber.await(refreshing);
+      if (mode === 'interrupt') yield* Fiber.interrupt(refreshing)
+      const exit = yield* Fiber.await(refreshing)
 
-      expect(Exit.isFailure(exit)).toBe(true);
+      expect(Exit.isFailure(exit)).toBe(true)
       if (Exit.isFailure(exit)) {
-        if (mode === "failure")
-          expect(Cause.findErrorOption(exit.cause)).toMatchObject({ value: providerFailure });
+        if (mode === 'failure') {
+          expect(Cause.findErrorOption(exit.cause)).toMatchObject({ value: providerFailure })
+        }
 
-        if (mode === "interrupt") expect(Cause.hasInterrupts(exit.cause)).toBe(true);
+        if (mode === 'interrupt') expect(Cause.hasInterrupts(exit.cause)).toBe(true)
       }
-      expect(finalized).toBe(1);
-      expect(yield* index.search(search)).toEqual(original);
+      expect(finalized).toBe(1)
+      expect(yield* index.search(search)).toEqual(original)
     }
-  }).pipe(Effect.provide(services)),
-);
+  }).pipe(Effect.provide(services)))
 
-it.effect("fences delayed replacement after a newer index or terminal withdrawal commits", () =>
-  Effect.gen(function* () {
-    for (const mutation of ["correction", "withdrawal"] as const) {
-      yield* Effect.gen(function* () {
-        const writer = yield* MemoryWriter;
+it.effect('fences delayed replacement after a newer index or terminal withdrawal commits', () =>
+  Effect.gen(function*() {
+    for (const mutation of ['correction', 'withdrawal'] as const) {
+      yield* Effect.gen(function*() {
+        const writer = yield* MemoryWriter
 
         yield* writer.change({
-          _tag: "Put",
+          _tag: 'Put',
           key,
-          operationId: "initial",
+          operationId: 'initial',
           expectedRevision: null,
-          locator: "memory://proposal",
+          locator: 'memory://proposal',
           content,
           scopes: [access.scope],
-        });
-        yield* indexMemorySource(key, indexLimits);
-        const index = yield* SemanticMemoryIndex;
-        const reached = yield* Deferred.make<void>();
-        const resume = yield* Deferred.make<void>();
+        })
+        yield* indexMemorySource(key, indexLimits)
+        const index = yield* SemanticMemoryIndex
+        const reached = yield* Deferred.make<void>()
+        const resume = yield* Deferred.make<void>()
 
         const delayed = yield* indexMemorySource(key, indexLimits).pipe(
           Effect.provideService(
@@ -188,45 +187,44 @@ it.effect("fences delayed replacement after a newer index or terminal withdrawal
             }),
           ),
           Effect.forkChild,
-        );
+        )
 
-        yield* Deferred.await(reached);
-        if (mutation === "correction") {
+        yield* Deferred.await(reached)
+        if (mutation === 'correction') {
           yield* writer.change({
-            _tag: "Put",
+            _tag: 'Put',
             key,
-            operationId: "correction",
-            expectedRevision: "1",
-            locator: "memory://proposal",
-            content: { ...content, text: "Dan proposes a scheduler." },
+            operationId: 'correction',
+            expectedRevision: '1',
+            locator: 'memory://proposal',
+            content: { ...content, text: 'Dan proposes a scheduler.' },
             scopes: [access.scope],
-          });
+          })
         } else {
           yield* writer.change({
-            _tag: "Withdraw",
+            _tag: 'Withdraw',
             key,
-            operationId: "withdrawal",
-            expectedRevision: "1",
-            reason: "retracted",
-          });
+            operationId: 'withdrawal',
+            expectedRevision: '1',
+            reason: 'retracted',
+          })
         }
-        yield* indexMemorySource(key, indexLimits);
-        const current = yield* querySemanticMemory("queue", access, queryLimits);
+        yield* indexMemorySource(key, indexLimits)
+        const current = yield* querySemanticMemory('queue', access, queryLimits)
 
         expect(current.lookup).toMatchObject(
-          mutation === "correction"
-            ? { _tag: "Found", passages: [{ source: { revision: "2" } }] }
-            : { _tag: "NoMatch" },
-        );
-        yield* Deferred.succeed(resume, undefined);
+          mutation === 'correction'
+            ? { _tag: 'Found', passages: [{ source: { revision: '2' } }] }
+            : { _tag: 'NoMatch' },
+        )
+        yield* Deferred.succeed(resume, undefined)
         expect(yield* Fiber.join(delayed).pipe(Effect.flip)).toMatchObject({
-          _tag: "MemoryIndexError",
-          reason: "fenced",
-        });
-        expect((yield* querySemanticMemory("queue", access, queryLimits)).lookup).toEqual(
+          _tag: 'MemoryIndexError',
+          reason: 'fenced',
+        })
+        expect((yield* querySemanticMemory('queue', access, queryLimits)).lookup).toEqual(
           current.lookup,
-        );
-      }).pipe(Effect.provide(services));
+        )
+      }).pipe(Effect.provide(services))
     }
-  }),
-);
+  }))

@@ -1,13 +1,14 @@
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
+import * as SqliteClient from '@effect/sql-sqlite-do/SqliteClient'
 import {
   DoScheduleAlarmControl,
   DoScheduleTransaction,
   scheduleStoreLayer,
-} from "@yielded/agent-storage-cloudflare/do-schedule-store";
-import { type DurableSubmitAgent } from "@yielded/agent/durable-agent-runtime";
-import { AgentId } from "@yielded/agent/identifiers";
-import { DefinitionDigests, PersistedJson } from "@yielded/agent/records";
+} from '@systemfsoftware/agent-storage-cloudflare/do-schedule-store'
+import { type DurableSubmitAgent } from '@systemfsoftware/agent/durable-agent-runtime'
+import { AgentId } from '@systemfsoftware/agent/identifiers'
+import { DefinitionDigests, PersistedJson } from '@systemfsoftware/agent/records'
 import {
+  defaultSchedulingLimits,
   ScheduleAuthorizationError,
   type ScheduleAuthorizer,
   ScheduleCapacityError,
@@ -15,7 +16,6 @@ import {
   ScheduleDestination,
   ScheduleFailpointError,
   ScheduleId,
-  type SchedulingLimits,
   ScheduleNotFound,
   ScheduleOwner,
   type ScheduleScope,
@@ -25,54 +25,56 @@ import {
   ScheduleStorageError,
   ScheduleTimingRequest,
   ScheduleValidationError,
-  defaultSchedulingLimits,
-} from "@yielded/agent/schedule";
-import { scheduleOwnerKey } from "@yielded/agent/schedule-transition";
+  type SchedulingLimits,
+} from '@systemfsoftware/agent/schedule'
+import { scheduleOwnerKey } from '@systemfsoftware/agent/schedule-transition'
 import {
-  Scheduling,
   ScheduleDriver,
   type ScheduleManagementFailure,
   ScheduleWakeNoop,
-} from "@yielded/agent/scheduling";
-import { AdmissionFence } from "@yielded/agent/submission-ledger";
+  Scheduling,
+} from '@systemfsoftware/agent/scheduling'
+import { AdmissionFence } from '@systemfsoftware/agent/submission-ledger'
 import {
   DurableObject as EffectCfDurableObject,
   DurableObjectAlarm,
-  RpcTargets,
   DurableObjectState as EffectCfDurableObjectState,
+  RpcTargets,
   type WorkerEnvironment,
-} from "effect-cf";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+} from '@systemfsoftware/effect-cf'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
+import * as DateTime from 'effect/DateTime'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
 
-import type { ThreadObjectNamespace } from "./CloudflareBindings.ts";
-import { CloudflareThreadClient } from "./CloudflareThreadClient.ts";
-import { cloudflareCryptoLayer } from "./internal/crypto.ts";
-import { cloudflarePreparedInputAdmissionLayer } from "./internal/prepared-admission.ts";
+import type { ThreadObjectNamespace } from './CloudflareBindings'
+import { CloudflareThreadClient } from './CloudflareThreadClient'
+import { cloudflareCryptoLayer } from './internal/crypto'
+import { cloudflarePreparedInputAdmissionLayer } from './internal/prepared-admission'
+import { hostRuntime, hostRuntimeBase } from './ThreadObject'
+import type { HostedRecord, HostExtend, HostMount, HostSlot } from './ThreadObject'
 
-const SCHEDULE_ALARM_TAG = "effect-agent/ScheduleOwnerWake";
-const SCHEDULE_ALARM_ID = "driver";
+const SCHEDULE_ALARM_TAG = 'effect-agent/ScheduleOwnerWake'
+const SCHEDULE_ALARM_ID = 'driver'
 
 const ScheduleAlarmPayload = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   generation: Schema.Int.check(Schema.isGreaterThan(0)),
-});
+})
 
 export class ScheduleAlarmProtocolError extends Schema.TaggedError<ScheduleAlarmProtocolError>()(
-  "ScheduleAlarmProtocolError",
+  'ScheduleAlarmProtocolError',
   { message: Schema.String },
 ) {}
 
 const boundedProtocolMessage = (message: string): string =>
-  message.length <= 4_096 ? message : `${message.slice(0, 4_093)}...`;
+  message.length <= 4_096 ? message : `${message.slice(0, 4_093)}...`
 
 export class ScheduleOwnerProtocolError extends Schema.TaggedError<ScheduleOwnerProtocolError>()(
-  "ScheduleOwnerProtocolError",
+  'ScheduleOwnerProtocolError',
   { message: Schema.String.check(Schema.isMaxLength(4_096)) },
 ) {}
 
@@ -88,45 +90,45 @@ const ScheduleMutationRequestFields = {
   definitions: DefinitionDigests,
   admissionGroup: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(256))),
   admissionFence: Schema.optionalKey(AdmissionFence),
-};
+}
 
-const ScheduleCreateRequest = Schema.TaggedStruct("Create", ScheduleMutationRequestFields);
+const ScheduleCreateRequest = Schema.TaggedStruct('Create', ScheduleMutationRequestFields)
 
-const ScheduleUpdateRequest = Schema.TaggedStruct("Update", {
+const ScheduleUpdateRequest = Schema.TaggedStruct('Update', {
   ...ScheduleMutationRequestFields,
   expectedRevision: Schema.Int.check(Schema.isGreaterThan(0)),
-});
+})
 
-const ScheduleGetRequest = Schema.TaggedStruct("Get", {
+const ScheduleGetRequest = Schema.TaggedStruct('Get', {
   schemaVersion: Schema.Literal(1),
   scope: ScheduleScopeSchema,
   scheduleId: ScheduleId,
-});
+})
 
-const ScheduleListRequest = Schema.TaggedStruct("List", {
+const ScheduleListRequest = Schema.TaggedStruct('List', {
   schemaVersion: Schema.Literal(1),
   scope: ScheduleScopeSchema,
   after: Schema.optionalKey(ScheduleId),
   limit: Schema.optionalKey(
     Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(100)),
   ),
-});
+})
 
-const ScheduleControlRequest = Schema.TaggedStruct("Control", {
+const ScheduleControlRequest = Schema.TaggedStruct('Control', {
   schemaVersion: Schema.Literal(1),
-  operation: Schema.Literals(["pause", "resume", "cancel"]),
+  operation: Schema.Literals(['pause', 'resume', 'cancel']),
   scope: ScheduleScopeSchema,
   scheduleId: ScheduleId,
   expectedRevision: Schema.Int.check(Schema.isGreaterThan(0)),
-});
+})
 
-const ScheduleRecoverRequest = Schema.TaggedStruct("Recover", {
+const ScheduleRecoverRequest = Schema.TaggedStruct('Recover', {
   schemaVersion: Schema.Literal(1),
   scope: ScheduleScopeSchema,
   scheduleId: ScheduleId,
   expectedRevision: Schema.Int.check(Schema.isGreaterThan(0)),
   expectedGeneration: Schema.Natural,
-});
+})
 
 const ScheduleOwnerRequest = Schema.Union([
   ScheduleRecoverRequest,
@@ -135,9 +137,9 @@ const ScheduleOwnerRequest = Schema.Union([
   ScheduleGetRequest,
   ScheduleListRequest,
   ScheduleControlRequest,
-]);
+])
 
-type ScheduleOwnerRequest = typeof ScheduleOwnerRequest.Type;
+type ScheduleOwnerRequest = typeof ScheduleOwnerRequest.Type
 
 const ScheduleOwnerFailure = Schema.Union([
   ScheduleValidationError,
@@ -148,286 +150,277 @@ const ScheduleOwnerFailure = Schema.Union([
   ScheduleStorageError,
   ScheduleFailpointError,
   ScheduleOwnerProtocolError,
-]);
+])
 
-type ScheduleOwnerFailure = typeof ScheduleOwnerFailure.Type;
+type ScheduleOwnerFailure = typeof ScheduleOwnerFailure.Type
 
 const ScheduleOwnerResponse = Schema.Union([
-  Schema.TaggedStruct("Snapshot", { value: ScheduleSnapshot }),
-  Schema.TaggedStruct("Page", { value: ScheduleSnapshotPageSchema }),
-  Schema.TaggedStruct("Failed", { failure: ScheduleOwnerFailure }),
-]);
+  Schema.TaggedStruct('Snapshot', { value: ScheduleSnapshot }),
+  Schema.TaggedStruct('Page', { value: ScheduleSnapshotPageSchema }),
+  Schema.TaggedStruct('Failed', { failure: ScheduleOwnerFailure }),
+])
 
-type ScheduleOwnerResponse = typeof ScheduleOwnerResponse.Type;
+type ScheduleOwnerResponse = typeof ScheduleOwnerResponse.Type
 
-const decodeScheduleOwnerRequest = Schema.decodeUnknownEffect(ScheduleOwnerRequest);
-const encodeScheduleOwnerRequest = Schema.encodeEffect(ScheduleOwnerRequest);
-const decodeScheduleOwnerResponse = Schema.decodeUnknownEffect(ScheduleOwnerResponse);
-const encodeScheduleOwnerResponse = Schema.encodeEffect(ScheduleOwnerResponse);
+const decodeScheduleOwnerRequest = Schema.decodeUnknownEffect(ScheduleOwnerRequest)
+const encodeScheduleOwnerRequest = Schema.encodeEffect(ScheduleOwnerRequest)
+const decodeScheduleOwnerResponse = Schema.decodeUnknownEffect(ScheduleOwnerResponse)
+const encodeScheduleOwnerResponse = Schema.encodeEffect(ScheduleOwnerResponse)
 
 const scheduleProtocolFailure = (message: string): ScheduleOwnerResponse => ({
-  _tag: "Failed",
+  _tag: 'Failed',
   failure: ScheduleOwnerProtocolError.make({ message: boundedProtocolMessage(message) }),
-});
+})
 
 export interface ScheduleOwnerObjectRpc extends Rpc.DurableObjectBranded {
-  schedule(encoded: unknown): Promise<unknown>;
+  schedule(encoded: unknown): Promise<unknown>
 }
 
 export class ScheduleOwnerNamespace extends Context.Service<
   ScheduleOwnerNamespace,
   { readonly namespace: DurableObjectNamespace<ScheduleOwnerObjectRpc> }
->()("@effect-agent/platform-cloudflare/ScheduleOwnerNamespace") {}
+>()('@effect-agent/platform-cloudflare/ScheduleOwnerNamespace') {}
 
 const passthroughAgent = (agentId: AgentId): DurableSubmitAgent<typeof PersistedJson> => ({
   definition: { id: agentId, input: PersistedJson },
-});
+})
 
-const requestOwner = (request: ScheduleOwnerRequest): ScheduleOwner => request.scope.owner;
+const requestOwner = (request: ScheduleOwnerRequest): ScheduleOwner => request.scope.owner
 
 /** Provides the same authorized management service as NodeScheduling.layer. */
 export class CloudflareSchedulingClient {
   static readonly layer: Layer.Layer<Scheduling, never, ScheduleOwnerNamespace> = Layer.effect(
     Scheduling,
-    Effect.gen(function* () {
-      const { namespace } = yield* ScheduleOwnerNamespace;
+    Effect.gen(function*() {
+      const { namespace } = yield* ScheduleOwnerNamespace
 
-      const call = Effect.fnUntraced(function* (
+      const call = Effect.fnUntraced(function*(
         owner: ScheduleOwner,
         request: ScheduleOwnerRequest,
       ): Effect.fn.Return<ScheduleOwnerResponse, ScheduleManagementFailure> {
         const encoded = yield* encodeScheduleOwnerRequest(request).pipe(
-          Effect.mapError(() =>
-            ScheduleStorageError.make({ operation: "Schedule Owner protocol", reason: "corrupt" }),
-          ),
-        );
+          Effect.mapError(() => ScheduleStorageError.make({ operation: 'Schedule Owner protocol', reason: 'corrupt' })),
+        )
 
         const unavailable = (cause: unknown) => {
           const error = ScheduleStorageError.make({
-            operation: "call Schedule Owner",
-            reason: "unavailable",
-          });
+            operation: 'call Schedule Owner',
+            reason: 'unavailable',
+          })
 
-          error.cause = cause;
+          error.cause = cause
 
-          return error;
-        };
+          return error
+        }
 
-        const address = scheduleOwnerKey(owner);
+        const address = scheduleOwnerKey(owner)
 
-        const target = yield* RpcTargets.get(namespace, address, () =>
-          namespace.get(namespace.idFromName(address)),
-        ).pipe(Effect.mapError(unavailable));
+        const target = yield* RpcTargets.get(namespace, address, () => namespace.get(namespace.idFromName(address)))
+          .pipe(Effect.mapError(unavailable))
 
         const raw = yield* Effect.tryPromise({
           try: () => target.schedule(encoded),
           catch: unavailable,
-        }).pipe(Effect.tapCause(() => RpcTargets.invalidate(target)));
+        }).pipe(Effect.tapCause(() => RpcTargets.invalidate(target)))
 
         const response = yield* decodeScheduleOwnerResponse(raw).pipe(
-          Effect.mapError(() =>
-            ScheduleStorageError.make({ operation: "Schedule Owner protocol", reason: "corrupt" }),
-          ),
-        );
+          Effect.mapError(() => ScheduleStorageError.make({ operation: 'Schedule Owner protocol', reason: 'corrupt' })),
+        )
 
-        if (response._tag !== "Failed") return response;
+        if (response._tag !== 'Failed') return response
 
-        return yield* response.failure._tag === "ScheduleOwnerProtocolError"
-          ? ScheduleStorageError.make({ operation: "Schedule Owner protocol", reason: "corrupt" })
-          : response.failure;
-      });
+        return yield* response.failure._tag === 'ScheduleOwnerProtocolError'
+          ? ScheduleStorageError.make({ operation: 'Schedule Owner protocol', reason: 'corrupt' })
+          : response.failure
+      })
 
-      const encodeInput = Effect.fnUntraced(function* <InputSchema extends Schema.Top>(
+      const encodeInput = Effect.fnUntraced(function*<InputSchema extends Schema.Top>(
         agent: DurableSubmitAgent<InputSchema>,
-        input: InputSchema["Type"],
-      ): Effect.fn.Return<PersistedJson, ScheduleValidationError, InputSchema["EncodingServices"]> {
+        input: InputSchema['Type'],
+      ): Effect.fn.Return<PersistedJson, ScheduleValidationError, InputSchema['EncodingServices']> {
         const encoded = yield* Schema.encodeEffect(agent.definition.input)(input).pipe(
           Effect.mapError(() =>
             ScheduleValidationError.make({
-              message: "Unable to encode Agent input",
-            }),
+              message: 'Unable to encode Agent input',
+            })
           ),
-        );
+        )
 
         return yield* Schema.decodeUnknownEffect(PersistedJson)(encoded).pipe(
           Effect.mapError(() =>
             ScheduleValidationError.make({
-              message: "Agent input does not satisfy the canonical persistence bounds",
-            }),
+              message: 'Agent input does not satisfy the canonical persistence bounds',
+            })
           ),
-        );
-      });
+        )
+      })
 
-      const create: Scheduling["Service"]["create"] = Effect.fnUntraced(
-        function* (agent, input, options) {
-          const payload = yield* encodeInput(agent, input);
+      const create: Scheduling['Service']['create'] = Effect.fnUntraced(
+        function*(agent, input, options) {
+          const payload = yield* encodeInput(agent, input)
 
           const response = yield* call(options.scope.owner, {
-            _tag: "Create",
+            _tag: 'Create',
             schemaVersion: 1,
             agentId: agent.definition.id,
             input: payload,
             ...options,
-          });
+          })
 
-          return response._tag === "Snapshot"
+          return response._tag === 'Snapshot'
             ? response.value
             : yield* ScheduleStorageError.make({
-                operation: "Schedule Owner protocol",
-                reason: "corrupt",
-              });
+              operation: 'Schedule Owner protocol',
+              reason: 'corrupt',
+            })
         },
-      );
+      )
 
-      const update: Scheduling["Service"]["update"] = Effect.fnUntraced(
-        function* (agent, input, options) {
-          const payload = yield* encodeInput(agent, input);
+      const update: Scheduling['Service']['update'] = Effect.fnUntraced(
+        function*(agent, input, options) {
+          const payload = yield* encodeInput(agent, input)
 
           const response = yield* call(options.scope.owner, {
-            _tag: "Update",
+            _tag: 'Update',
             schemaVersion: 1,
             agentId: agent.definition.id,
             input: payload,
             ...options,
-          });
+          })
 
-          return response._tag === "Snapshot"
+          return response._tag === 'Snapshot'
             ? response.value
             : yield* ScheduleStorageError.make({
-                operation: "Schedule Owner protocol",
-                reason: "corrupt",
-              });
+              operation: 'Schedule Owner protocol',
+              reason: 'corrupt',
+            })
         },
-      );
+      )
 
-      const get: Scheduling["Service"]["get"] = Effect.fnUntraced(function* (scope, scheduleId) {
+      const get: Scheduling['Service']['get'] = Effect.fnUntraced(function*(scope, scheduleId) {
         const response = yield* call(scope.owner, {
-          _tag: "Get",
+          _tag: 'Get',
           schemaVersion: 1,
           scope,
           scheduleId,
-        });
+        })
 
-        return response._tag === "Snapshot"
+        return response._tag === 'Snapshot'
           ? response.value
           : yield* ScheduleStorageError.make({
-              operation: "Schedule Owner protocol",
-              reason: "corrupt",
-            });
-      });
+            operation: 'Schedule Owner protocol',
+            reason: 'corrupt',
+          })
+      })
 
-      const list: Scheduling["Service"]["list"] = Effect.fnUntraced(function* (
+      const list: Scheduling['Service']['list'] = Effect.fnUntraced(function*(
         scope,
         options = {},
       ) {
         const response = yield* call(scope.owner, {
-          _tag: "List",
+          _tag: 'List',
           schemaVersion: 1,
           scope,
           ...(options.after === undefined ? {} : { after: options.after }),
           ...(options.limit === undefined ? {} : { limit: options.limit }),
-        });
+        })
 
-        return response._tag === "Page"
+        return response._tag === 'Page'
           ? response.value
           : yield* ScheduleStorageError.make({
-              operation: "Schedule Owner protocol",
-              reason: "corrupt",
-            });
-      });
+            operation: 'Schedule Owner protocol',
+            reason: 'corrupt',
+          })
+      })
 
-      const control = Effect.fnUntraced(function* (
-        operation: "pause" | "resume" | "cancel",
+      const control = Effect.fnUntraced(function*(
+        operation: 'pause' | 'resume' | 'cancel',
         scope: ScheduleScope,
         scheduleId: ScheduleId,
         expectedRevision: number,
       ) {
         const response = yield* call(scope.owner, {
-          _tag: "Control",
+          _tag: 'Control',
           schemaVersion: 1,
           operation,
           scope,
           scheduleId,
           expectedRevision,
-        });
+        })
 
-        return response._tag === "Snapshot"
+        return response._tag === 'Snapshot'
           ? response.value
           : yield* ScheduleStorageError.make({
-              operation: "Schedule Owner protocol",
-              reason: "corrupt",
-            });
-      });
+            operation: 'Schedule Owner protocol',
+            reason: 'corrupt',
+          })
+      })
 
       return Scheduling.of({
         create,
         update,
         get,
         list,
-        pause: (scope, id, revision) => control("pause", scope, id, revision),
-        resume: (scope, id, revision) => control("resume", scope, id, revision),
+        pause: (scope, id, revision) => control('pause', scope, id, revision),
+        resume: (scope, id, revision) => control('resume', scope, id, revision),
         recover: Effect.fnUntraced(
-          function* (scope, scheduleId, expectedRevision, expectedGeneration) {
+          function*(scope, scheduleId, expectedRevision, expectedGeneration) {
             const response = yield* call(scope.owner, {
-              _tag: "Recover",
+              _tag: 'Recover',
               schemaVersion: 1,
               scope,
               scheduleId,
               expectedRevision,
               expectedGeneration,
-            });
+            })
 
-            return response._tag === "Snapshot"
+            return response._tag === 'Snapshot'
               ? response.value
               : yield* ScheduleStorageError.make({
-                  operation: "Schedule Owner protocol",
-                  reason: "corrupt",
-                });
+                operation: 'Schedule Owner protocol',
+                reason: 'corrupt',
+              })
           },
         ),
-        cancel: (scope, id, revision) => control("cancel", scope, id, revision),
-      });
+        cancel: (scope, id, revision) => control('cancel', scope, id, revision),
+      })
     }),
-  );
+  )
 }
 
 export class ScheduleOwnerIdentity extends Context.Service<
   ScheduleOwnerIdentity,
   { readonly owner: ScheduleOwner }
->()("@effect-agent/platform-cloudflare/ScheduleOwnerIdentity") {}
+>()('@effect-agent/platform-cloudflare/ScheduleOwnerIdentity') {}
 
-const decodeOwnerName = Effect.fnUntraced(function* (
+const decodeOwnerName = Effect.fnUntraced(function*(
   name: string | null | undefined,
 ): Effect.fn.Return<ScheduleOwner, ScheduleOwnerProtocolError> {
   if (name === null || name === undefined) {
     return yield* ScheduleOwnerProtocolError.make({
-      message: "Schedule Owner objects require an idFromName identity",
-    });
+      message: 'Schedule Owner objects require an idFromName identity',
+    })
   }
 
   const tuple = yield* Schema.decodeEffect(
     Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String])),
   )(name).pipe(
-    Effect.mapError(() =>
-      ScheduleOwnerProtocolError.make({ message: "Schedule Owner object name is malformed" }),
-    ),
-  );
+    Effect.mapError(() => ScheduleOwnerProtocolError.make({ message: 'Schedule Owner object name is malformed' })),
+  )
 
   return yield* Schema.decodeEffect(ScheduleOwner)({
     tenantId: tuple[0],
     ownerId: tuple[1],
   }).pipe(
-    Effect.mapError(() =>
-      ScheduleOwnerProtocolError.make({ message: "Schedule Owner object identity is invalid" }),
-    ),
-  );
-});
+    Effect.mapError(() => ScheduleOwnerProtocolError.make({ message: 'Schedule Owner object identity is invalid' })),
+  )
+})
 
 const alarmStorageError = (operation: string) => (error: { readonly _tag: string }) =>
   ScheduleStorageError.make({
     operation,
-    reason: error._tag === "StorageOperationError" ? "unavailable" : "corrupt",
-  });
+    reason: error._tag === 'StorageOperationError' ? 'unavailable' : 'corrupt',
+  })
 
 const transactionLayer: Layer.Layer<
   DoScheduleTransaction,
@@ -435,102 +428,101 @@ const transactionLayer: Layer.Layer<
   DurableObjectAlarm.DurableObjectAlarm | SecureRandom.SecureRandom
 > = Layer.effect(
   DoScheduleTransaction,
-  Effect.gen(function* () {
-    const alarms = yield* DurableObjectAlarm.DurableObjectAlarm;
-    const random = yield* SecureRandom.SecureRandom;
+  Effect.gen(function*() {
+    const alarms = yield* DurableObjectAlarm.DurableObjectAlarm
+    const random = yield* SecureRandom.SecureRandom
 
     return DoScheduleTransaction.of({
-      run: Effect.fnUntraced(function* (body) {
-        const nowMillis = yield* Clock.currentTimeMillis;
+      run: Effect.fnUntraced(function*(body) {
+        const nowMillis = yield* Clock.currentTimeMillis
 
         return yield* alarms
           .transaction((transaction) =>
             body((replacement) =>
               replacement.deadlineAtMillis === null
                 ? transaction
-                    .cancelAlarm({ id: SCHEDULE_ALARM_ID, tag: SCHEDULE_ALARM_TAG })
-                    .pipe(Effect.mapError(alarmStorageError("cancel Schedule Owner alarm")))
+                  .cancelAlarm({ id: SCHEDULE_ALARM_ID, tag: SCHEDULE_ALARM_TAG })
+                  .pipe(Effect.mapError(alarmStorageError('cancel Schedule Owner alarm')))
                 : Effect.fromOption(
-                    DateTime.make(Math.max(replacement.deadlineAtMillis, nowMillis + 1)),
-                  ).pipe(
-                    Effect.mapError(() =>
-                      ScheduleStorageError.make({
-                        operation: "validate Schedule Owner alarm deadline",
-                        reason: "corrupt",
-                      }),
-                    ),
-                    Effect.flatMap((runAt) =>
-                      transaction
-                        .scheduleAlarm({
-                          id: SCHEDULE_ALARM_ID,
-                          tag: SCHEDULE_ALARM_TAG,
-                          runAt,
-                          payload: {
-                            schemaVersion: 1,
-                            generation: replacement.generation,
-                          },
-                        })
-                        .pipe(
-                          Effect.provideService(SecureRandom.SecureRandom, random),
-                          Effect.mapError(alarmStorageError("schedule Schedule Owner alarm")),
-                        ),
-                    ),
+                  DateTime.make(Math.max(replacement.deadlineAtMillis, nowMillis + 1)),
+                ).pipe(
+                  Effect.mapError(() =>
+                    ScheduleStorageError.make({
+                      operation: 'validate Schedule Owner alarm deadline',
+                      reason: 'corrupt',
+                    })
                   ),
-            ),
+                  Effect.flatMap((runAt) =>
+                    transaction
+                      .scheduleAlarm({
+                        id: SCHEDULE_ALARM_ID,
+                        tag: SCHEDULE_ALARM_TAG,
+                        runAt,
+                        payload: {
+                          schemaVersion: 1,
+                          generation: replacement.generation,
+                        },
+                      })
+                      .pipe(
+                        Effect.provideService(SecureRandom.SecureRandom, random),
+                        Effect.mapError(alarmStorageError('schedule Schedule Owner alarm')),
+                      )
+                  ),
+                )
+            )
           )
           .pipe(
-            Effect.catchTag("StorageOperationError", () =>
+            Effect.catchTag('StorageOperationError', () =>
               ScheduleStorageError.make({
-                operation: "commit Schedule Owner transaction",
-                reason: "unavailable",
-              }),
-            ),
-          );
+                operation: 'commit Schedule Owner transaction',
+                reason: 'unavailable',
+              })),
+          )
       }),
-    });
+    })
   }),
-);
+)
 
 type ScheduleRuntimeServices =
   | Scheduling
   | ScheduleDriver
   | DoScheduleAlarmControl
   | ScheduleOwnerIdentity
-  | DurableObjectAlarm.DurableObjectAlarm;
+  | DurableObjectAlarm.DurableObjectAlarm
 
 const ensureOwner = (
   expected: ScheduleOwner,
   request: ScheduleOwnerRequest,
 ): Effect.Effect<void, ScheduleOwnerProtocolError> => {
-  const observed = requestOwner(request);
+  const observed = requestOwner(request)
 
   return observed.tenantId === expected.tenantId && observed.ownerId === expected.ownerId
     ? Effect.void
     : Effect.fail(
-        ScheduleOwnerProtocolError.make({
-          message: "The request owner does not match the addressed Schedule Owner object",
-        }),
-      );
-};
+      ScheduleOwnerProtocolError.make({
+        message: 'The request owner does not match the addressed Schedule Owner object',
+      }),
+    )
+}
 
-const handleScheduleRequest = Effect.fnUntraced(function* (
+const handleScheduleRequest = Effect.fnUntraced(function*(
   encoded: unknown,
 ): Effect.fn.Return<unknown, never, Scheduling | ScheduleOwnerIdentity> {
-  const decoded = yield* decodeScheduleOwnerRequest(encoded).pipe(Effect.result);
+  const decoded = yield* decodeScheduleOwnerRequest(encoded).pipe(Effect.result)
 
-  if (decoded._tag === "Failure") {
+  if (decoded._tag === 'Failure') {
     return yield* encodeScheduleOwnerResponse(
-      scheduleProtocolFailure("The Schedule request could not be decoded"),
-    ).pipe(Effect.orDie);
+      scheduleProtocolFailure('The Schedule request could not be decoded'),
+    ).pipe(Effect.orDie)
   }
-  const request = decoded.success;
-  const { owner } = yield* ScheduleOwnerIdentity;
-  const scheduling = yield* Scheduling;
+  const request = decoded.success
+  const { owner } = yield* ScheduleOwnerIdentity
+  const scheduling = yield* Scheduling
 
-  const response = yield* Effect.gen(function* () {
-    yield* ensureOwner(owner, request);
+  const response = yield* Effect.gen(function*() {
+    yield* ensureOwner(owner, request)
     switch (request._tag) {
-      case "Create": {
+      case 'Create': {
         const value = yield* scheduling.create(passthroughAgent(request.agentId), request.input, {
           scope: request.scope,
           scheduleId: request.scheduleId,
@@ -544,11 +536,11 @@ const handleScheduleRequest = Effect.fnUntraced(function* (
           ...(request.admissionFence === undefined
             ? {}
             : { admissionFence: request.admissionFence }),
-        });
+        })
 
-        return { _tag: "Snapshot" as const, value };
+        return { _tag: 'Snapshot' as const, value }
       }
-      case "Update": {
+      case 'Update': {
         const value = yield* scheduling.update(passthroughAgent(request.agentId), request.input, {
           scope: request.scope,
           scheduleId: request.scheduleId,
@@ -563,112 +555,113 @@ const handleScheduleRequest = Effect.fnUntraced(function* (
             ? {}
             : { admissionFence: request.admissionFence }),
           expectedRevision: request.expectedRevision,
-        });
+        })
 
-        return { _tag: "Snapshot" as const, value };
+        return { _tag: 'Snapshot' as const, value }
       }
-      case "Get":
+      case 'Get':
         return {
-          _tag: "Snapshot" as const,
+          _tag: 'Snapshot' as const,
           value: yield* scheduling.get(request.scope, request.scheduleId),
-        };
-      case "List":
+        }
+      case 'List':
         return {
-          _tag: "Page" as const,
+          _tag: 'Page' as const,
           value: yield* scheduling.list(request.scope, {
             ...(request.after === undefined ? {} : { after: request.after }),
             ...(request.limit === undefined ? {} : { limit: request.limit }),
           }),
-        };
-      case "Recover":
+        }
+      case 'Recover':
         return {
-          _tag: "Snapshot" as const,
+          _tag: 'Snapshot' as const,
           value: yield* scheduling.recover(
             request.scope,
             request.scheduleId,
             request.expectedRevision,
             request.expectedGeneration,
           ),
-        };
-      case "Control": {
-        const value =
-          request.operation === "pause"
-            ? yield* scheduling.pause(request.scope, request.scheduleId, request.expectedRevision)
-            : request.operation === "resume"
-              ? yield* scheduling.resume(
-                  request.scope,
-                  request.scheduleId,
-                  request.expectedRevision,
-                )
-              : yield* scheduling.cancel(
-                  request.scope,
-                  request.scheduleId,
-                  request.expectedRevision,
-                );
+        }
+      case 'Control': {
+        const value = request.operation === 'pause'
+          ? yield* scheduling.pause(request.scope, request.scheduleId, request.expectedRevision)
+          : request.operation === 'resume'
+          ? yield* scheduling.resume(
+            request.scope,
+            request.scheduleId,
+            request.expectedRevision,
+          )
+          : yield* scheduling.cancel(
+            request.scope,
+            request.scheduleId,
+            request.expectedRevision,
+          )
 
-        return { _tag: "Snapshot" as const, value };
+        return { _tag: 'Snapshot' as const, value }
       }
     }
   }).pipe(
     Effect.map((value): ScheduleOwnerResponse => value),
     Effect.catch((failure) =>
       Schema.is(ScheduleOwnerFailure)(failure)
-        ? Effect.succeed({ _tag: "Failed" as const, failure })
+        ? Effect.succeed({ _tag: 'Failed' as const, failure })
         : Effect.succeed(
-            scheduleProtocolFailure("The Schedule operation failed outside its public contract"),
-          ),
+          scheduleProtocolFailure('The Schedule operation failed outside its public contract'),
+        )
     ),
-  );
+  )
 
-  return yield* encodeScheduleOwnerResponse(response).pipe(Effect.orDie);
-});
+  return yield* encodeScheduleOwnerResponse(response).pipe(Effect.orDie)
+})
 
 /** @internal The complete native alarm operation, including its event deadline. */
 export const scheduleAlarmHandler = (limits: SchedulingLimits) =>
   DurableObjectAlarm.processDue((event) =>
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       if (event.tag !== SCHEDULE_ALARM_TAG || event.id !== SCHEDULE_ALARM_ID) {
         return yield* ScheduleAlarmProtocolError.make({
           message: `Unsupported Schedule Owner alarm ${event.tag}/${event.id}`,
-        });
+        })
       }
       yield* Schema.decodeUnknownEffect(ScheduleAlarmPayload)(event.payload).pipe(
         Effect.mapError(() =>
           ScheduleAlarmProtocolError.make({
-            message: "Unsupported Schedule Owner alarm payload version",
-          }),
+            message: 'Unsupported Schedule Owner alarm payload version',
+          })
         ),
-      );
-      const scheduling = yield* ScheduleDriver;
-      const alarmControl = yield* DoScheduleAlarmControl;
-      const { owner } = yield* ScheduleOwnerIdentity;
-      const nowMillis = yield* Clock.currentTimeMillis;
+      )
+      const scheduling = yield* ScheduleDriver
+      const alarmControl = yield* DoScheduleAlarmControl
+      const { owner } = yield* ScheduleOwnerIdentity
+      const nowMillis = yield* Clock.currentTimeMillis
 
-      yield* alarmControl.prearm(nowMillis + limits.recoveryPollMillis);
-      const pass = yield* scheduling.runDue(owner);
+      yield* alarmControl.prearm(nowMillis + limits.recoveryPollMillis)
+      const pass = yield* scheduling.runDue(owner)
 
       if (pass.failed > 0) {
-        yield* alarmControl.prearm((yield* Clock.currentTimeMillis) + limits.recoveryPollMillis);
+        yield* alarmControl.prearm((yield* Clock.currentTimeMillis) + limits.recoveryPollMillis)
       } else {
-        yield* alarmControl.reconcile;
+        yield* alarmControl.reconcile
       }
-    }),
+    })
   ).pipe(
     // Bound due acquisition and acknowledgement as well as admission. Prepared occurrences
     // and their replacement alarm survive interruption and retain their idempotency keys.
-    Effect.timeout("14 minutes"),
+    Effect.timeout('14 minutes'),
     Effect.asVoid,
-  );
+  )
 
-export interface ScheduleOwnerObjectInstance extends InstanceType<
-  EffectCfDurableObject.DurableObjectClass<Record<never, never>, ScheduleRuntimeServices>
-> {
-  schedule(encoded: unknown): Promise<unknown>;
-  alarm(alarmInfo?: AlarmInvocationInfo): Promise<void> | void;
+export interface ScheduleOwnerObjectInstance extends
+  InstanceType<
+    EffectCfDurableObject.DurableObjectClass<Record<never, never>, ScheduleRuntimeServices>
+  >
+{
+  schedule(encoded: unknown): Promise<unknown>
+  alarm(alarmInfo?: AlarmInvocationInfo): Promise<void> | void
 }
 
 export interface ScheduleOwnerObjectClass {
-  new (ctx: DurableObjectState, env: Cloudflare.Env): ScheduleOwnerObjectInstance;
+  new(ctx: DurableObjectState, env: Cloudflare.Env): ScheduleOwnerObjectInstance
 }
 
 /**
@@ -677,7 +670,19 @@ export interface ScheduleOwnerObjectClass {
  * cleanup in this Layer; acquire them inside scoped `manage` / `prepare` operations instead.
  * Native services belong to effect-cf; the database and alarm runtime remain instance-owned.
  */
-export const makeScheduleOwnerObjectClass = <E>(
+type ScheduleLibraryRpc = {
+  readonly schedule: (encoded: unknown) => ReturnType<typeof handleScheduleRequest>
+}
+
+const buildScheduleOwnerObject = <
+  E,
+  ExtendServices = never,
+  ExtendFailure = never,
+  Requirements extends ScheduleRuntimeServices = never,
+  const ExtendRpc extends EffectCfDurableObject.DurableObjectRpc<
+    ScheduleRuntimeServices | ExtendServices
+  > = Record<never, never>,
+>(
   host: Layer.Layer<
     ScheduleAuthorizer | ThreadObjectNamespace,
     E,
@@ -686,22 +691,24 @@ export const makeScheduleOwnerObjectClass = <E>(
     | ScheduleOwnerIdentity
     | SecureRandom.SecureRandom
   >,
-  limits: SchedulingLimits = defaultSchedulingLimits,
-): ScheduleOwnerObjectClass => {
+  limits: SchedulingLimits,
+  extend?: HostExtend<ExtendServices, ExtendFailure, Requirements, ExtendRpc>,
+) => {
   const ownerLayer = Layer.effect(
     ScheduleOwnerIdentity,
-    Effect.gen(function* () {
-      const state = yield* EffectCfDurableObjectState.DurableObjectState;
+    Effect.gen(function*() {
+      const state = yield* EffectCfDurableObjectState.DurableObjectState
 
-      return ScheduleOwnerIdentity.of({ owner: yield* decodeOwnerName(state.raw.id.name) });
+      return ScheduleOwnerIdentity.of({ owner: yield* decodeOwnerName(state.raw.id.name) })
     }),
-  );
+  )
 
   const sqlLayer = Layer.unwrap(
-    Effect.map(EffectCfDurableObjectState.DurableObjectState, (state) =>
-      SqliteClient.layer({ storage: state.raw.storage }),
+    Effect.map(
+      EffectCfDurableObjectState.DurableObjectState,
+      (state) => SqliteClient.layer({ storage: state.raw.storage }),
     ),
-  );
+  )
 
   const application = Layer.merge(Scheduling.layer(limits), ScheduleDriver.layer(limits)).pipe(
     Layer.provideMerge(
@@ -715,30 +722,142 @@ export const makeScheduleOwnerObjectClass = <E>(
     Layer.provide(host),
     Layer.provideMerge(ownerLayer),
     Layer.provide(cloudflareCryptoLayer),
-  );
+  )
 
-  const runtime: Layer.Layer<
+  const baseRuntime: Layer.Layer<
     ScheduleRuntimeServices,
     E | ScheduleStorageError | ScheduleOwnerProtocolError | ScheduleValidationError,
     EffectCfDurableObjectState.DurableObjectState | WorkerEnvironment
   > = Layer.effectContext(
-    Effect.gen(function* () {
-      const state = yield* EffectCfDurableObjectState.DurableObjectState;
-      const scope = yield* Effect.scope;
+    Effect.gen(function*() {
+      const scope = yield* Effect.scope
 
-      return yield* state.blockConcurrencyWhile(Layer.buildWithScope(application, scope));
+      return yield* Layer.buildWithScope(application, scope)
     }),
-  );
+  )
 
-  const rpc = {
+  const runtime: Layer.Layer<
+    ScheduleRuntimeServices | ExtendServices,
+    E | ExtendFailure | ScheduleStorageError | ScheduleOwnerProtocolError | ScheduleValidationError,
+    EffectCfDurableObjectState.DurableObjectState | WorkerEnvironment
+  > = hostRuntime(baseRuntime, extend?.layer)
+
+  const libraryRpc = {
     schedule: (encoded: unknown) => handleScheduleRequest(encoded),
-  } satisfies EffectCfDurableObject.DurableObjectRpc<ScheduleRuntimeServices>;
+  } satisfies ScheduleLibraryRpc
 
-  const ScheduleOwnerObject = EffectCfDurableObject.make(runtime, {
-    initialize: Effect.void,
-    rpc,
-    alarms: scheduleAlarmHandler(limits),
-  });
+  if (extend?.rpc !== undefined) {
+    for (const key of Object.keys(extend.rpc)) {
+      if (key in libraryRpc) {
+        throw new Error(`A consumer method named "${key}" collides with a library method`)
+      }
+    }
+  }
 
-  return ScheduleOwnerObject;
-};
+  const rpc: ScheduleLibraryRpc & ExtendRpc = Object.assign({}, libraryRpc, extend?.rpc)
+
+  return { runtime, rpc }
+}
+
+export const makeScheduleOwnerObjectClass = <
+  E,
+  ExtendServices = never,
+  ExtendFailure = never,
+  Requirements extends ScheduleRuntimeServices = never,
+  const ExtendRpc extends EffectCfDurableObject.DurableObjectRpc<
+    ScheduleRuntimeServices | ExtendServices
+  > = Record<never, never>,
+>(
+  host: Layer.Layer<
+    ScheduleAuthorizer | ThreadObjectNamespace,
+    E,
+    | EffectCfDurableObjectState.DurableObjectState
+    | WorkerEnvironment
+    | ScheduleOwnerIdentity
+    | SecureRandom.SecureRandom
+  >,
+  limits: SchedulingLimits = defaultSchedulingLimits,
+  extend?: HostExtend<ExtendServices, ExtendFailure, Requirements, ExtendRpc>,
+): ScheduleOwnerObjectClass => {
+  const built = buildScheduleOwnerObject<
+    E,
+    ExtendServices,
+    ExtendFailure,
+    Requirements,
+    ExtendRpc
+  >(host, limits, extend)
+
+  return EffectCfDurableObject.make<
+    ScheduleRuntimeServices,
+    E | ExtendFailure | ScheduleStorageError | ScheduleOwnerProtocolError | ScheduleValidationError,
+    never,
+    never,
+    ScheduleLibraryRpc,
+    never
+  >(
+    hostRuntimeBase<
+      ScheduleRuntimeServices,
+      E | ExtendFailure | ScheduleStorageError | ScheduleOwnerProtocolError | ScheduleValidationError,
+      EffectCfDurableObjectState.DurableObjectState | WorkerEnvironment,
+      ExtendServices
+    >(built.runtime),
+    {
+      initialize: Effect.void,
+      rpc: built.rpc,
+      alarms: scheduleAlarmHandler(limits),
+    },
+  )
+}
+
+export const mountScheduleOwnerObjectClass = <
+  E,
+  ExtendServices = never,
+  ExtendFailure = never,
+  Requirements extends ScheduleRuntimeServices = never,
+  const ExtendRpc extends EffectCfDurableObject.DurableObjectRpc<
+    ScheduleRuntimeServices | ExtendServices
+  > = Record<never, never>,
+  const Slot extends HostSlot = HostSlot,
+>(
+  host: Layer.Layer<
+    ScheduleAuthorizer | ThreadObjectNamespace,
+    E,
+    | EffectCfDurableObjectState.DurableObjectState
+    | WorkerEnvironment
+    | ScheduleOwnerIdentity
+    | SecureRandom.SecureRandom
+  >,
+  limits: SchedulingLimits = defaultSchedulingLimits,
+) =>
+(
+  mountHost: HostMount<
+    Slot,
+    HostExtend<ExtendServices, ExtendFailure, Requirements, ExtendRpc>
+  >,
+): Effect.Effect<HostedRecord<ScheduleLibraryRpc & ExtendRpc, Slot>, never> =>
+  Effect.suspend(() => {
+    const built = buildScheduleOwnerObject<
+      E,
+      ExtendServices,
+      ExtendFailure,
+      Requirements,
+      ExtendRpc
+    >(host, limits, mountHost.extend)
+
+    // effect-cf's mount erases its build failure to `unknown`; a failed mount is an assembly defect.
+    // @effect-diagnostics-next-line anyUnknownInErrorContext:off
+    return EffectCfDurableObject.mount<
+      ScheduleRuntimeServices | ExtendServices,
+      E | ExtendFailure | ScheduleStorageError | ScheduleOwnerProtocolError | ScheduleValidationError,
+      never,
+      never,
+      typeof built.rpc,
+      never,
+      Slot
+    >(built.runtime, {
+      initialize: Effect.void,
+      rpc: built.rpc,
+      alarms: scheduleAlarmHandler(limits),
+      slot: mountHost.slot,
+    })(mountHost).pipe(Effect.orDie)
+  })

@@ -1,50 +1,50 @@
-import * as Cause from "effect/Cause";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
-import type { Frame, Page } from "puppeteer-core/lib/esm/puppeteer/puppeteer-core-browser.js";
+import * as Cause from 'effect/Cause'
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as Redacted from 'effect/Redacted'
+import * as Schema from 'effect/Schema'
+import type { Frame, Page } from 'puppeteer-core/lib/puppeteer/puppeteer-core-browser.js'
 
 import {
   BrowserCredentialAccess,
   type BrowserCredentialMaterial,
   CardCredential,
+  type CredentialAccessRequest,
   CredentialBinding,
-  CredentialForm,
   type CredentialDispatch,
   type CredentialFieldRole,
   CredentialFillError,
   CredentialFillResult,
+  CredentialForm,
   CredentialOrigin,
   CredentialTarget,
   FillCredentialRequest,
   LoginCredential,
-  type CredentialAccessRequest,
-} from "../BrowserCredentials.ts";
+} from '../BrowserCredentials'
 
 /** Supplied only under the attachment lock, with the remaining command/session budget. */
 export class BrowserSessionPage extends Context.Service<
   BrowserSessionPage,
   {
-    readonly page: Page;
-    readonly commandTimeoutMillis: number;
+    readonly page: Page
+    readonly commandTimeoutMillis: number
   }
->()("@effect-agent/platform-cloudflare/internal/BrowserSessionPage") {}
+>()('@effect-agent/platform-cloudflare/internal/BrowserSessionPage') {}
 
 const TargetReply = Schema.Union([
   Schema.Struct({
     action: Schema.String.check(Schema.isMaxLength(2048)),
     shape: Schema.String.check(Schema.isMaxLength(128 * 1024)),
   }),
-  Schema.Struct({ reason: Schema.Literals(["stale-target", "unsupported"]) }),
-]);
+  Schema.Struct({ reason: Schema.Literals(['stale-target', 'unsupported']) }),
+])
 
 const WriteReply = Schema.Literals([
-  "filled",
-  "stale-target",
-  "unsupported-before-write",
-  "unsupported",
-]);
+  'filled',
+  'stale-target',
+  'unsupported-before-write',
+  'unsupported',
+])
 
 // One invocation-local isolated-world handle. Values never leave the page through this handle.
 // This program neither discovers controls nor classifies roles nor observes page content.
@@ -100,192 +100,194 @@ const prepareFields = `(() => {
       return 'filled';
     }
   };
-})()`;
+})()`
 
 const secretFor = (material: BrowserCredentialMaterial, role: typeof CredentialFieldRole.Type) => {
-  if (material._tag === "LoginCredential")
-    return role === "username"
+  if (material._tag === 'LoginCredential') {
+    return role === 'username'
       ? material.username
-      : role === "password"
-        ? material.password
-        : undefined;
-  switch (role) {
-    case "card-name":
-      return material.name;
-    case "card-number":
-      return material.number;
-    case "card-expiry":
-      return material.expiry;
-    case "card-expiry-month":
-      return material.expiryMonth;
-    case "card-expiry-year":
-      return material.expiryYear;
-    case "card-security-code":
-      return material.securityCode;
-    case "username":
-    case "password":
-      return undefined;
+      : role === 'password'
+      ? material.password
+      : undefined
   }
-};
+  switch (role) {
+    case 'card-name':
+      return material.name
+    case 'card-number':
+      return material.number
+    case 'card-expiry':
+      return material.expiry
+    case 'card-expiry-month':
+      return material.expiryMonth
+    case 'card-expiry-year':
+      return material.expiryYear
+    case 'card-security-code':
+      return material.securityCode
+    case 'username':
+    case 'password':
+      return undefined
+  }
+}
 
 /** Acquire exact native controls for this Scope; no credential material is resolved. */
-const openForm = Effect.fnUntraced(function* (input: CredentialForm) {
-  const { page } = yield* BrowserSessionPage;
+const openForm = Effect.fnUntraced(function*(input: CredentialForm) {
+  const { page } = yield* BrowserSessionPage
 
-  const fail = (reason: CredentialFillError["reason"]) =>
+  const fail = (reason: CredentialFillError['reason']) =>
     CredentialFillError.make({
       reason,
-      dispatch: "not-dispatched",
+      dispatch: 'not-dispatched',
       filled: 0,
-      cleanup: "not-requested",
-    });
+      cleanup: 'not-requested',
+    })
 
   const remote = <A>(run: (signal: AbortSignal) => Promise<A>) =>
-    Effect.tryPromise({ try: run, catch: () => fail("provider") });
+    Effect.tryPromise({ try: run, catch: () => fail('provider') })
 
   const release = (handles: ReadonlyArray<{ dispose(): Promise<void> }>) =>
     Effect.promise(async () => {
-      await Promise.all(handles.map((handle) => handle.dispose().catch(() => {})));
-    }).pipe(Effect.interruptible, Effect.timeoutOption("1 second"), Effect.asVoid);
+      await Promise.all(handles.map((handle) => handle.dispose().catch(() => {})))
+    }).pipe(Effect.interruptible, Effect.timeoutOption('1 second'), Effect.asVoid)
 
   const acquire = <A extends { dispose(): Promise<void> }>(run: () => Promise<ReadonlyArray<A>>) =>
     Effect.acquireRelease(
       remote(async (signal) => {
-        const handles = await run();
+        const handles = await run()
 
         if (signal.aborted) {
-          await Promise.all(handles.map((handle) => handle.dispose().catch(() => {})));
+          await Promise.all(handles.map((handle) => handle.dispose().catch(() => {})))
 
-          return undefined;
+          return undefined
         }
 
-        return handles;
+        return handles
       }).pipe(
         Effect.filterOrFail(
           (handles) => handles !== undefined,
-          () => fail("provider"),
+          () => fail('provider'),
         ),
         Effect.interruptible,
       ),
       release,
-    );
+    )
 
-  const origin = Effect.fnUntraced(function* (value: string) {
+  const origin = Effect.fnUntraced(function*(value: string) {
     const url = yield* Effect.try({
       try: () => new URL(value),
-      catch: () => fail("denied"),
-    });
+      catch: () => fail('denied'),
+    })
 
-    if (url.username || url.password) return yield* fail("denied");
+    if (url.username || url.password) return yield* fail('denied')
 
     return yield* Schema.decodeEffect(CredentialOrigin)(url.origin).pipe(
-      Effect.mapError(() => fail("denied")),
-    );
-  });
+      Effect.mapError(() => fail('denied')),
+    )
+  })
 
   const request = yield* Schema.decodeEffect(CredentialForm, {
-    onExcessProperty: "error",
-  })(input).pipe(Effect.mapError(() => fail("denied")));
+    onExcessProperty: 'error',
+  })(input).pipe(Effect.mapError(() => fail('denied')))
 
-  const roles = request.fields.map((field) => field.role);
+  const roles = request.fields.map((field) => field.role)
 
   if (
     new Set(roles).size !== roles.length ||
     roles.some(
-      (role) => (request.kind === "login") !== (role === "username" || role === "password"),
+      (role) => (request.kind === 'login') !== (role === 'username' || role === 'password'),
     )
-  )
-    return yield* fail("denied");
-  let frame: Frame = page.mainFrame();
+  ) {
+    return yield* fail('denied')
+  }
+  let frame: Frame = page.mainFrame()
 
   for (const selector of request.frame ?? []) {
-    const matches = yield* acquire(() => frame.$$(selector));
-    const element = matches[0];
+    const matches = yield* acquire(() => frame.$$(selector))
+    const element = matches[0]
 
-    if (matches.length !== 1 || element === undefined) return yield* fail("stale-target");
-    const child = yield* remote(() => element.contentFrame());
+    if (matches.length !== 1 || element === undefined) return yield* fail('stale-target')
+    const child = yield* remote(() => element.contentFrame())
 
-    if (child === null) return yield* fail("unsupported");
-    frame = child;
+    if (child === null) return yield* fail('unsupported')
+    frame = child
   }
 
   const handles = yield* acquire(async () => [
     await frame.isolatedRealm().evaluateHandle(prepareFields),
-  ]);
+  ])
 
-  const held = handles[0];
+  const held = handles[0]
 
-  if (held === undefined) return yield* fail("provider");
+  if (held === undefined) return yield* fail('provider')
 
   const inspect = (raw: unknown) =>
     Schema.decodeUnknownEffect(TargetReply)(raw).pipe(
-      Effect.mapError(() => fail("provider")),
+      Effect.mapError(() => fail('provider')),
       Effect.filterOrFail(
-        (reply) => "action" in reply,
-        (reply) => fail("reason" in reply ? reply.reason : "provider"),
+        (reply) => 'action' in reply,
+        (reply) => fail('reason' in reply ? reply.reason : 'provider'),
       ),
-    );
+    )
 
   const prepared = yield* remote(() =>
     held.evaluate(
       (state, selectors, roles) => {
-        if (typeof state !== "object" || state === null) return null;
+        if (typeof state !== 'object' || state === null) return null
 
-        return Reflect.apply(Reflect.get(state, "prepare"), state, [selectors, roles]);
+        return Reflect.apply(Reflect.get(state, 'prepare'), state, [selectors, roles])
       },
       request.fields.map((field) => field.selector),
       roles,
-    ),
-  ).pipe(Effect.flatMap(inspect));
+    )
+  ).pipe(Effect.flatMap(inspect))
 
   const target = CredentialTarget.make({
     topOrigin: yield* origin(page.url()),
     frameOrigin: yield* origin(frame.url()),
     recipientOrigin: yield* origin(prepared.action),
-  });
+  })
 
-  const validate = Effect.gen(function* () {
+  const validate = Effect.gen(function*() {
     if (
       frame.detached ||
       (yield* origin(page.url())) !== target.topOrigin ||
       (yield* origin(frame.url())) !== target.frameOrigin
-    )
-      return yield* fail("stale-target");
+    ) {
+      return yield* fail('stale-target')
+    }
 
     const current = yield* remote(() =>
       held.evaluate((state) => {
-        if (typeof state !== "object" || state === null) return null;
+        if (typeof state !== 'object' || state === null) return null
 
-        return Reflect.apply(Reflect.get(state, "target"), state, []);
-      }),
-    ).pipe(Effect.flatMap(inspect));
+        return Reflect.apply(Reflect.get(state, 'target'), state, [])
+      })
+    ).pipe(Effect.flatMap(inspect))
 
-    if ((yield* origin(current.action)) !== target.recipientOrigin)
-      return yield* fail("stale-target");
-  });
+    if ((yield* origin(current.action)) !== target.recipientOrigin) {
+      return yield* fail('stale-target')
+    }
+  })
 
-  const binding = Effect.gen(function* () {
-    const nodes: Array<number> = [];
+  const binding = Effect.gen(function*() {
+    const nodes: Array<number> = []
 
     for (let index = 0; index <= request.fields.length + 1; index++) {
       const handles = yield* acquire(async () => [
         await held.evaluateHandle((state, index) => {
-          if (typeof state !== "object" || state === null) return null;
+          if (typeof state !== 'object' || state === null) return null
 
-          return Reflect.apply(Reflect.get(state, "node"), state, [index]);
+          return Reflect.apply(Reflect.get(state, 'node'), state, [index])
         }, index),
-      ]);
+      ])
 
-      const element = handles[0]?.asElement();
+      const element = handles[0]?.asElement()
 
-      if (element === null || element === undefined) return yield* fail("stale-target");
-      nodes.push(yield* remote(() => element.backendNodeId()));
+      if (element === null || element === undefined) return yield* fail('stale-target')
+      nodes.push(yield* remote(() => element.backendNodeId()))
     }
-    yield* validate;
+    yield* validate
 
-    const digest = yield* remote(() =>
-      crypto.subtle.digest("SHA-256", new TextEncoder().encode(prepared.shape)),
-    );
+    const digest = yield* remote(() => crypto.subtle.digest('SHA-256', new TextEncoder().encode(prepared.shape)))
 
     return CredentialBinding.make({
       version: 1,
@@ -293,65 +295,63 @@ const openForm = Effect.fnUntraced(function* (input: CredentialForm) {
       frameId: frame._id,
       target,
       nodes,
-      shape: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
-        "",
+      shape: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+        '',
       ),
-    });
-  });
+    })
+  })
 
-  return { held, target, validate, binding };
-});
+  return { held, target, validate, binding }
+})
 
 /** Bind a host-owned request to this exact document and fields without reading their values. */
 export const prepareCredential = Effect.fnUntraced(
-  function* (input: CredentialForm) {
-    const form = yield* openForm(input);
+  function*(input: CredentialForm) {
+    const form = yield* openForm(input)
 
-    return yield* form.binding;
+    return yield* form.binding
   },
   Effect.scoped,
   Effect.withTracerEnabled(false),
-);
+)
 
 /**
  * Fill explicit native fields on an existing page without submitting. The owning browser session
  * serializes operations and closes on timeout, interruption or uncertain dispatch; this function releases
  * only its local handles. Ordinary native observations remain available, including credential echoes.
  */
-export const fillCredential = Effect.fnUntraced(function* (
+export const fillCredential = Effect.fnUntraced(function*(
   input: FillCredentialRequest,
 ): Effect.fn.Return<
   CredentialFillResult,
   CredentialFillError,
   BrowserCredentialAccess | BrowserSessionPage
 > {
-  const { commandTimeoutMillis } = yield* BrowserSessionPage;
-  let dispatch: typeof CredentialDispatch.Type = "not-dispatched";
-  let filled = 0;
+  const { commandTimeoutMillis } = yield* BrowserSessionPage
+  let dispatch: typeof CredentialDispatch.Type = 'not-dispatched'
+  let filled = 0
 
-  const fail = (reason: CredentialFillError["reason"]) =>
-    CredentialFillError.make({ reason, dispatch, filled, cleanup: "not-requested" });
+  const fail = (reason: CredentialFillError['reason']) =>
+    CredentialFillError.make({ reason, dispatch, filled, cleanup: 'not-requested' })
 
   const remote = <A>(run: (signal: AbortSignal) => Promise<A>) =>
     Effect.tryPromise({
       try: async (signal) => {
         try {
-          return { ok: true as const, value: await run(signal) };
+          return { ok: true as const, value: await run(signal) }
         } catch {
-          return { ok: false as const };
+          return { ok: false as const }
         }
       },
-      catch: () => fail("provider"),
+      catch: () => fail('provider'),
     }).pipe(
-      Effect.flatMap((result) =>
-        result.ok ? Effect.succeed(result.value) : Effect.fail(fail("provider")),
-      ),
-    );
+      Effect.flatMap((result) => result.ok ? Effect.succeed(result.value) : Effect.fail(fail('provider'))),
+    )
 
-  return yield* Effect.gen(function* () {
+  return yield* Effect.gen(function*() {
     const request = yield* Schema.decodeEffect(FillCredentialRequest, {
-      onExcessProperty: "error",
-    })(input).pipe(Effect.mapError(() => fail("denied")));
+      onExcessProperty: 'error',
+    })(input).pipe(Effect.mapError(() => fail('denied')))
 
     const form = yield* openForm(
       CredentialForm.make({
@@ -359,15 +359,15 @@ export const fillCredential = Effect.fnUntraced(function* (
         fields: request.fields,
         ...(request.frame === undefined ? {} : { frame: request.frame }),
       }),
-    );
+    )
 
-    const { held, target } = form;
-    const validate = form.validate.pipe(Effect.mapError((error) => fail(error.reason)));
-    const roles = request.fields.map((field) => field.role);
+    const { held, target } = form
+    const validate = form.validate.pipe(Effect.mapError((error) => fail(error.reason)))
+    const roles = request.fields.map((field) => field.role)
 
     if (request.binding !== undefined) {
-      const actual = yield* form.binding;
-      const expected = request.binding;
+      const actual = yield* form.binding
+      const expected = request.binding
 
       if (
         actual.pageId !== expected.pageId ||
@@ -378,101 +378,104 @@ export const fillCredential = Effect.fnUntraced(function* (
         actual.target.topOrigin !== expected.target.topOrigin ||
         actual.target.frameOrigin !== expected.target.frameOrigin ||
         actual.target.recipientOrigin !== expected.target.recipientOrigin
-      )
-        return yield* fail("stale-target");
+      ) {
+        return yield* fail('stale-target')
+      }
     }
-    const access = yield* BrowserCredentialAccess;
+    const access = yield* BrowserCredentialAccess
 
     const authorization: CredentialAccessRequest = {
       credential: request.credential,
       kind: request.kind,
       target,
       roles,
-    };
+    }
 
     const authorize = Effect.suspend(() => access.authorize(authorization)).pipe(
       Effect.mapError((error) => fail(error.reason)),
-    );
+    )
 
-    yield* authorize;
-    yield* validate;
+    yield* authorize
+    yield* validate
 
     const raw = yield* access
       .resolve(authorization)
-      .pipe(Effect.mapError((error) => fail(error.reason)));
+      .pipe(Effect.mapError((error) => fail(error.reason)))
 
     const material = yield* Schema.decodeEffect(
-      request.kind === "login" ? LoginCredential : CardCredential,
-    )(raw).pipe(Effect.mapError(() => fail("resolver")));
+      request.kind === 'login' ? LoginCredential : CardCredential,
+    )(raw).pipe(Effect.mapError(() => fail('resolver')))
 
-    for (const role of roles)
-      if (secretFor(material, role) === undefined) return yield* fail("missing-credential");
+    for (const role of roles) {
+      if (secretFor(material, role) === undefined) return yield* fail('missing-credential')
+    }
     for (const [index, role] of roles.entries()) {
-      yield* authorize;
-      yield* validate;
-      const value = secretFor(material, role);
+      yield* authorize
+      yield* validate
+      const value = secretFor(material, role)
 
-      if (value === undefined) return yield* fail("missing-credential");
-      const previous = dispatch;
+      if (value === undefined) return yield* fail('missing-credential')
+      const previous = dispatch
 
       const result = yield* remote((signal) => {
-        if (signal.aborted) return Promise.reject(fail("provider"));
-        dispatch = "possibly-dispatched";
+        if (signal.aborted) return Promise.reject(fail('provider'))
+        dispatch = 'possibly-dispatched'
 
         return held.evaluate(
           (state, field, secret) => {
-            if (typeof state !== "object" || state === null) return "stale-target";
+            if (typeof state !== 'object' || state === null) return 'stale-target'
 
-            return Reflect.apply(Reflect.get(state, "fill"), state, [field, secret]);
+            return Reflect.apply(Reflect.get(state, 'fill'), state, [field, secret])
           },
           index,
           Redacted.value(value),
-        );
+        )
       }).pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(WriteReply)),
-        Effect.mapError(() => fail("provider")),
-      );
+        Effect.mapError(() => fail('provider')),
+      )
 
-      if (result === "stale-target" || result === "unsupported-before-write") {
-        dispatch = previous;
+      if (result === 'stale-target' || result === 'unsupported-before-write') {
+        dispatch = previous
 
-        return yield* fail(result === "stale-target" ? "stale-target" : "unsupported");
+        return yield* fail(result === 'stale-target' ? 'stale-target' : 'unsupported')
       }
-      if (result === "unsupported") return yield* fail("unsupported");
-      dispatch = "dispatched";
-      filled++;
+      if (result === 'unsupported') return yield* fail('unsupported')
+      dispatch = 'dispatched'
+      filled++
     }
 
-    return CredentialFillResult.make({ dispatch: "dispatched", filled });
+    return CredentialFillResult.make({ dispatch: 'dispatched', filled })
   }).pipe(
     Effect.scoped,
     Effect.timeoutOrElse({
       duration: commandTimeoutMillis,
-      orElse: () => Effect.fail(fail("timeout")),
+      orElse: () => Effect.fail(fail('timeout')),
     }),
     Effect.catchCause((cause) => {
-      if (Cause.hasInterrupts(cause)) return Effect.interrupt;
+      if (Cause.hasInterrupts(cause)) return Effect.interrupt
       if (
         cause.reasons.some(
           (reason) =>
-            reason._tag === "Die" ||
-            (reason._tag === "Fail" && !Schema.is(CredentialFillError)(reason.error)),
+            reason._tag === 'Die' ||
+            (reason._tag === 'Fail' && !Schema.is(CredentialFillError)(reason.error)),
         )
-      )
-        return Effect.fail(fail("provider"));
+      ) {
+        return Effect.fail(fail('provider'))
+      }
 
       const expected = cause.reasons.find(
-        (reason) => reason._tag === "Fail" && Schema.is(CredentialFillError)(reason.error),
-      );
+        (reason) => reason._tag === 'Fail' && Schema.is(CredentialFillError)(reason.error),
+      )
 
       return Effect.fail(
         fail(
-          expected?._tag === "Fail" && Schema.is(CredentialFillError)(expected.error)
+          expected?._tag === 'Fail' && Schema.is(CredentialFillError)(expected.error)
             ? expected.error.reason
-            : "provider",
+            : 'provider',
         ),
-      );
+      )
     }),
     Effect.withTracerEnabled(false),
-  );
-});
+  )
+})

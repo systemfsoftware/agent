@@ -1,61 +1,47 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import * as FailureDiagnostic from "@yielded/agent/failure-diagnostic";
-import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
-import type * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
-import * as Scope from "effect/Scope";
-import * as Semaphore from "effect/Semaphore";
-import type {
-  Browser,
-  CDPSession,
-  Page,
-} from "puppeteer-core/lib/esm/puppeteer/puppeteer-core-browser.js";
+import * as FailureDiagnostic from '@systemfsoftware/agent/failure-diagnostic'
+import * as Cause from 'effect/Cause'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
+import type * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as Fiber from 'effect/Fiber'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Redacted from 'effect/Redacted'
+import * as Schema from 'effect/Schema'
+import * as Scope from 'effect/Scope'
+import * as Semaphore from 'effect/Semaphore'
+import type { Browser, CDPSession, Page } from 'puppeteer-core/lib/puppeteer/puppeteer-core-browser.js'
 
 import {
-  CredentialFillError,
-  type CredentialBinding,
-  type CredentialForm,
   type BrowserCredentialAccess,
+  type CredentialBinding,
+  CredentialFillError,
   type CredentialFillResult,
+  type CredentialForm,
   type FillCredentialRequest,
-} from "./BrowserCredentials.ts";
+} from './BrowserCredentials'
 import {
   BrowserRunHandoffRequest,
   BrowserRunHandoffResult,
   BrowserRunHandoffState,
   BrowserRunLiveViewRequest,
   BrowserRunLiveViewResult,
-} from "./InteractiveBrowser.ts";
-import {
-  BrowserRunBinding,
-  BrowserRunRefusal,
-  type BrowserRunAttachment,
-} from "./internal/browser-binding.ts";
-import {
-  BrowserSessionPage,
-  fillCredential,
-  prepareCredential,
-} from "./internal/browser-credentials.ts";
+} from './InteractiveBrowser'
+import { type BrowserRunAttachment, BrowserRunBinding, BrowserRunRefusal } from './internal/browser-binding'
+import { BrowserSessionPage as CredentialPage, fillCredential, prepareCredential } from './internal/browser-credentials'
 import {
   BrowserRunFailure,
   inheritBrowserReport,
   mapBrowserError,
   reportBrowserCause,
   reportedBrowserError,
-} from "./internal/browser-failure.ts";
-import { BrowserRunReadonlyLiveView } from "./internal/browser-readonly-live-view.ts";
-import {
-  BrowserRunSessionLifecycle,
-  type BrowserRunLifecycleOptions,
-} from "./internal/browser-session-lifecycle.ts";
+} from './internal/browser-failure'
+import { BrowserRunReadonlyLiveView } from './internal/browser-readonly-live-view'
+import { type BrowserRunLifecycleOptions, BrowserRunSessionLifecycle } from './internal/browser-session-lifecycle'
 
 export {
   BrowserRunHandoffRequest,
@@ -63,19 +49,19 @@ export {
   BrowserRunHandoffState,
   BrowserRunLiveViewRequest,
   BrowserRunLiveViewResult,
-};
+}
 
 const PositiveMillis = Schema.Int.check(
   Schema.isGreaterThan(0),
   Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
-);
+)
 
-const SessionId = Schema.Redacted(Schema.String.check(Schema.isUUID()));
-const ProviderId = Schema.Redacted(Schema.NonEmptyString.check(Schema.isMaxLength(256)));
+const SessionId = Schema.Redacted(Schema.String.check(Schema.isUUID()))
+const ProviderId = Schema.Redacted(Schema.NonEmptyString.check(Schema.isMaxLength(256)))
 
 /** Private host record, not a model capability. Persist together with the owner's controller state. */
 export class BrowserSessionReference extends Schema.Class<BrowserSessionReference>(
-  "BrowserSessionReference",
+  'BrowserSessionReference',
 )({
   version: Schema.Literal(1),
   sessionId: SessionId,
@@ -86,7 +72,7 @@ export class BrowserSessionReference extends Schema.Class<BrowserSessionReferenc
 }) {}
 
 export class BrowserSessionOptions extends Schema.Class<BrowserSessionOptions>(
-  "BrowserSessionOptions",
+  'BrowserSessionOptions',
 )({
   maxElapsedMillis: PositiveMillis,
   keepAliveMillis: Schema.optionalKey(PositiveMillis.check(Schema.isLessThanOrEqualTo(600_000))),
@@ -95,25 +81,34 @@ export class BrowserSessionOptions extends Schema.Class<BrowserSessionOptions>(
 
 /** No SDK text, selectors, page data, or credential values are retained in public failures. */
 export class BrowserSessionError extends Schema.TaggedError<BrowserSessionError>()(
-  "BrowserSessionError",
+  'BrowserSessionError',
   {
     reason: Schema.Literals([
-      "invalid",
-      "expired",
-      "missing-page",
-      "busy",
-      "closed",
-      "provider",
-      "timeout",
-      "cleanup",
+      'invalid',
+      'expired',
+      'missing-page',
+      'busy',
+      'closed',
+      'provider',
+      'timeout',
+      'cleanup',
+      'live-view-requires-rest-credentials',
+      'rate-limited',
     ]),
-    dispatch: Schema.Literals(["not-dispatched", "possibly-dispatched"]),
-    cleanup: Schema.Literals(["not-requested", "confirmed", "unconfirmed"]),
+    dispatch: Schema.Literals(['not-dispatched', 'possibly-dispatched']),
+    cleanup: Schema.Literals(['not-requested', 'confirmed', 'unconfirmed']),
   },
 ) {
   /** Original host-only cause. Excluded from the error Schema and JSON transport. */
-  declare readonly cause?: unknown;
+  declare readonly cause?: unknown
 }
+
+/**
+ * The page `BrowserSession.run` hands to its action: Puppeteer's browser build, which the Browser Run
+ * binding drives. Name this type rather than Puppeteer's Node entry point, whose `Page` class is a
+ * separate declaration that is not assignable to this one.
+ */
+export type BrowserSessionPage = Page
 
 /**
  * One local attachment to an application-owned browser. Scope release disconnects; it never
@@ -123,7 +118,7 @@ export class BrowserSessionError extends Schema.TaggedError<BrowserSessionError>
  * handles must scope their release and use run for every operation on the retained page.
  */
 export interface BrowserSession {
-  readonly reference: BrowserSessionReference;
+  readonly reference: BrowserSessionReference
   /**
    * Check current authority under the lock before native dispatch. A settled SDK rejection leaves
    * the session available for inspection, but may have changed the website; never retry blindly.
@@ -132,16 +127,16 @@ export interface BrowserSession {
    */
   readonly run: <A, E, R>(
     authorize: Effect.Effect<void, E, R>,
-    action: (page: Page) => Promise<A>,
+    action: (page: BrowserSessionPage) => Promise<A>,
     options?: { readonly timeoutMillis: number },
-  ) => Effect.Effect<A, E | BrowserSessionError, R>;
+  ) => Effect.Effect<A, E | BrowserSessionError, R>
   /**
    * Prepare a delayed private-entry request within the command/session deadline; timeout closes
    * the browser. The host owns persistence, expiry and one-use consumption.
    */
   readonly prepareCredential: (
     request: CredentialForm,
-  ) => Effect.Effect<CredentialBinding, CredentialFillError | BrowserSessionError>;
+  ) => Effect.Effect<CredentialBinding, CredentialFillError | BrowserSessionError>
   /**
    * Resolves host-owned material under fresh credential grants. Never submits or retries a write.
    * Credential timeouts retain acknowledged writes and dispatch evidence alongside cleanup.
@@ -152,15 +147,15 @@ export interface BrowserSession {
     CredentialFillResult,
     CredentialFillError | BrowserSessionError,
     BrowserCredentialAccess
-  >;
+  >
   readonly handoff: <E, R>(
     authorize: Effect.Effect<void, E, R>,
     request: BrowserRunHandoffRequest,
-  ) => Effect.Effect<BrowserRunHandoffResult, E | BrowserSessionError, R>;
+  ) => Effect.Effect<BrowserRunHandoffResult, E | BrowserSessionError, R>
   readonly getLiveView: <E, R>(
     authorize: Effect.Effect<void, E, R>,
     request: BrowserRunLiveViewRequest,
-  ) => Effect.Effect<BrowserRunLiveViewResult, E | BrowserSessionError, R>;
+  ) => Effect.Effect<BrowserRunLiveViewResult, E | BrowserSessionError, R>
   /**
    * Mint a provider-enforced read-only connection to this exact page. Requires REST credentials;
    * missing read-only confirmation fails closed, never falling back to an interactive URL.
@@ -169,41 +164,41 @@ export interface BrowserSession {
   readonly getReadOnlyLiveView: <E, R>(
     authorize: Effect.Effect<void, E, R>,
     request: BrowserRunLiveViewRequest,
-  ) => Effect.Effect<BrowserRunLiveViewResult, E | BrowserSessionError, R>;
+  ) => Effect.Effect<BrowserRunLiveViewResult, E | BrowserSessionError, R>
   readonly getHandoffState: <E, R>(
     authorize: Effect.Effect<void, E, R>,
-  ) => Effect.Effect<BrowserRunHandoffState, E | BrowserSessionError, R>;
+  ) => Effect.Effect<BrowserRunHandoffState, E | BrowserSessionError, R>
 }
 
 const failure = (
-  reason: BrowserSessionError["reason"],
-  dispatch: BrowserSessionError["dispatch"] = "not-dispatched",
-  cleanup: BrowserSessionError["cleanup"] = "not-requested",
+  reason: BrowserSessionError['reason'],
+  dispatch: BrowserSessionError['dispatch'] = 'not-dispatched',
+  cleanup: BrowserSessionError['cleanup'] = 'not-requested',
   cause?: unknown,
 ) => {
-  const error = BrowserSessionError.make({ reason, dispatch, cleanup });
+  const error = BrowserSessionError.make({ reason, dispatch, cleanup })
 
-  return cause === undefined ? error : FailureDiagnostic.withCause(error, cause);
-};
+  return cause === undefined ? error : FailureDiagnostic.withCause(error, cause)
+}
 
 // Effect promotes typed failures to defects when a cleanup defect joins them.
 // Preserve that fatal classification while retaining the session's cleanup evidence.
 const annotateSessionCleanup = <E>(
   error: E,
-  cleanup: BrowserSessionError["cleanup"],
+  cleanup: BrowserSessionError['cleanup'],
 ): E | BrowserSessionError =>
   Schema.is(BrowserSessionError)(error) &&
-  Object.prototype.isPrototypeOf.call(BrowserSessionError.prototype, error)
+    Object.prototype.isPrototypeOf.call(BrowserSessionError.prototype, error)
     ? inheritBrowserReport(
-        error,
-        FailureDiagnostic.withCause(BrowserSessionError.make({ ...error, cleanup }), error),
-      )
-    : error;
+      error,
+      FailureDiagnostic.withCause(BrowserSessionError.make({ ...error, cleanup }), error),
+    )
+    : error
 
 const decode = <A>(schema: Schema.Codec<A>, input: unknown) =>
-  Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" })(input).pipe(
-    mapBrowserError((error) => failure("invalid", "not-dispatched", "not-requested", error)),
-  );
+  Schema.decodeUnknownEffect(schema, { onExcessProperty: 'error' })(input).pipe(
+    mapBrowserError((error) => failure('invalid', 'not-dispatched', 'not-requested', error)),
+  )
 
 /** Scope finalizers require E=never. Preserve pure cancellation and wrap every other cause privately. */
 const cleanupFinalizer = <A, R>(effect: Effect.Effect<A, BrowserSessionError, R>) =>
@@ -212,151 +207,149 @@ const cleanupFinalizer = <A, R>(effect: Effect.Effect<A, BrowserSessionError, R>
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.failCause(Cause.fromReasons<never>(cause.reasons.filter(Cause.isInterruptReason)))
-        : Effect.die(failure("cleanup", "not-dispatched", "unconfirmed", cause)),
+        : Effect.die(failure('cleanup', 'not-dispatched', 'unconfirmed', cause))
     ),
-  );
+  )
 
 /** A deadline owns its work until stopped; cleanup failures join the timeout outcome. */
-const timeout =
-  <B, E2, R2>(options: {
-    readonly duration: Duration.Input;
-    readonly orElse: () => Effect.Effect<B, E2, R2>;
-  }) =>
-  <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A | B, E | E2, R | R2> =>
-    Effect.suspend(() => {
-      let consumed = false;
+const timeout = <B, E2, R2>(options: {
+  readonly duration: Duration.Input
+  readonly orElse: () => Effect.Effect<B, E2, R2>
+}) =>
+<A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A | B, E | E2, R | R2> =>
+  Effect.suspend(() => {
+    let consumed = false
 
-      const stop = (fiber: Fiber.Fiber<A, E>) =>
-        Effect.uninterruptible(
-          Effect.gen(function* () {
-            if (consumed) return;
-            yield* Fiber.interrupt(fiber);
-            const exit = yield* Fiber.await(fiber);
+    const stop = (fiber: Fiber.Fiber<A, E>) =>
+      Effect.uninterruptible(
+        Effect.gen(function*() {
+          if (consumed) return
+          yield* Fiber.interrupt(fiber)
+          const exit = yield* Fiber.await(fiber)
 
-            consumed = true;
-            if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
-              return yield* Effect.failCause(exit.cause);
-          }),
-        );
+          consumed = true
+          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+            return yield* Effect.failCause(exit.cause)
+          }
+        }),
+      )
 
-      return Effect.uninterruptibleMask((restore) =>
-        Effect.acquireUseRelease(
-          Effect.gen(function* () {
-            // Own the fiber separately without replacing the operation's resource Scope.
-            const scope = yield* Scope.make();
-            const fiber = yield* Effect.forkIn(self.pipe(Effect.interruptible), scope);
+    return Effect.uninterruptibleMask((restore) =>
+      Effect.acquireUseRelease(
+        Effect.gen(function*() {
+          // Own the fiber separately without replacing the operation's resource Scope.
+          const scope = yield* Scope.make()
+          const fiber = yield* Effect.forkIn(self.pipe(Effect.interruptible), scope)
 
-            return { scope, fiber };
-          }),
-          ({ fiber }) =>
-            restore(
-              Fiber.await(fiber).pipe(
-                Effect.timeoutOrElse({
-                  duration: options.duration,
-                  orElse: () => Effect.as(Effect.void, undefined),
-                }),
-              ),
-            ).pipe(
-              Effect.flatMap((exit): Effect.Effect<A | B, E | E2, R2> => {
-                if (exit !== undefined) {
-                  consumed = true;
-
-                  return exit;
-                }
-
-                return Effect.uninterruptible(
-                  Effect.exit(stop(fiber)).pipe(
-                    Effect.flatMap((stopped) =>
-                      options
-                        .orElse()
-                        .pipe(
-                          Effect.onExit(() =>
-                            Exit.isFailure(stopped) ? Effect.failCause(stopped.cause) : Effect.void,
-                          ),
-                        ),
-                    ),
-                  ),
-                );
+          return { scope, fiber }
+        }),
+        ({ fiber }) =>
+          restore(
+            Fiber.await(fiber).pipe(
+              Effect.timeoutOrElse({
+                duration: options.duration,
+                orElse: () => Effect.as(Effect.void, undefined),
               }),
             ),
-          ({ scope, fiber }) => stop(fiber).pipe(Effect.onExit((exit) => Scope.close(scope, exit))),
-        ),
-      );
-    });
+          ).pipe(
+            Effect.flatMap((exit): Effect.Effect<A | B, E | E2, R2> => {
+              if (exit !== undefined) {
+                consumed = true
+
+                return exit
+              }
+
+              return Effect.uninterruptible(
+                Effect.exit(stop(fiber)).pipe(
+                  Effect.flatMap((stopped) =>
+                    options
+                      .orElse()
+                      .pipe(
+                        Effect.onExit(() => Exit.isFailure(stopped) ? Effect.failCause(stopped.cause) : Effect.void),
+                      )
+                  ),
+                ),
+              )
+            }),
+          ),
+        ({ scope, fiber }) => stop(fiber).pipe(Effect.onExit((exit) => Scope.close(scope, exit))),
+      )
+    )
+  })
 
 // Catch inside the Promise before workerd can report an unhandled foreign diagnostic.
-const native = Effect.fnUntraced(function* <A>(
+const native = Effect.fnUntraced(function*<A>(
   operation: string,
   action: (signal: AbortSignal) => Promise<A>,
 ) {
-  const runReport = Effect.runPromiseWith(yield* Effect.context<never>());
+  const runReport = Effect.runPromiseWith(yield* Effect.context<never>())
 
   return yield* Effect.tryPromise({
     try: async (signal) => {
       try {
-        return { ok: true as const, value: await action(signal) };
+        return { ok: true as const, value: await action(signal) }
       } catch (cause) {
-        if (!signal.aborted || cause !== signal.reason)
-          await runReport(reportBrowserCause(operation, Cause.fail(cause)));
+        if (!signal.aborted || cause !== signal.reason) {
+          await runReport(reportBrowserCause(operation, Cause.fail(cause)))
+        }
 
-        return { ok: false as const, cause };
+        return { ok: false as const, cause }
       }
     },
-    catch: (cause) => failure("provider", "not-dispatched", "not-requested", cause),
+    catch: (cause) => failure('provider', 'not-dispatched', 'not-requested', cause),
   }).pipe(
     Effect.flatMap((result) =>
       result.ok
         ? Effect.succeed(result.value)
         : Effect.fail(
-            reportedBrowserError(
-              failure("provider", "not-dispatched", "not-requested", result.cause),
-            ),
+          reportedBrowserError(
+            failure('provider', 'not-dispatched', 'not-requested', result.cause),
           ),
+        )
     ),
     Effect.withTracerEnabled(false),
-  );
-});
+  )
+})
 
-const withCdp = Effect.fnUntraced(function* <A, E, R>(
+const withCdp = Effect.fnUntraced(function*<A, E, R>(
   page: Page,
   commandTimeoutMillis: number,
   action: (cdp: CDPSession) => Effect.Effect<A, E, R>,
 ) {
-  const runCleanup = Effect.runPromiseWith(yield* Effect.context<never>());
-  let acquired: CDPSession | undefined;
-  let released = false;
+  const runCleanup = Effect.runPromiseWith(yield* Effect.context<never>())
+  let acquired: CDPSession | undefined
+  let released = false
 
   const release = Effect.uninterruptible(
     Effect.suspend(() => {
-      if (acquired === undefined || released) return Effect.void;
-      released = true;
-      const cdp = acquired;
+      if (acquired === undefined || released) return Effect.void
+      released = true
+      const cdp = acquired
 
-      return native("session.cdp.detach", () => cdp.detach()).pipe(
+      return native('session.cdp.detach', () => cdp.detach()).pipe(
         timeout({
           duration: commandTimeoutMillis,
-          orElse: () =>
-            Effect.fail(failure("cleanup", "not-dispatched", "unconfirmed", failure("timeout"))),
+          orElse: () => Effect.fail(failure('cleanup', 'not-dispatched', 'unconfirmed', failure('timeout'))),
         }),
-      );
+      )
     }),
-  );
+  )
 
   return yield* Effect.uninterruptibleMask((restore) =>
     Effect.acquireUseRelease(
       restore(
-        native("session.cdp.attach", async (signal) => {
-          const cdp = await page.createCDPSession();
+        native('session.cdp.attach', async (signal) => {
+          const cdp = await page.createCDPSession()
 
-          acquired = cdp;
+          acquired = cdp
 
           // The SDK cannot cancel attachment; dispose a handle that arrives after cancellation.
           if (signal.aborted) {
-            await runCleanup(release);
-            signal.throwIfAborted();
+            await runCleanup(release)
+            signal.throwIfAborted()
           }
 
-          return cdp;
+          return cdp
         }),
       ),
       (cdp) => restore(action(cdp)),
@@ -364,21 +357,30 @@ const withCdp = Effect.fnUntraced(function* <A, E, R>(
     ).pipe(
       // Cover cancellation after the Promise resolves but before acquisition resumes.
       Effect.onExit(() => release),
-    ),
-  );
-});
+    )
+  )
+})
 
 const targetId = (page: Page, commandTimeoutMillis: number) =>
   withCdp(page, commandTimeoutMillis, (cdp) =>
     native(
-      "session.target",
-      async () => (await cdp.send("Target.getTargetInfo")).targetInfo.targetId,
-    ),
-  );
+      'session.target',
+      async () => (await cdp.send('Target.getTargetInfo')).targetInfo.targetId,
+    ))
 
-export interface BrowserSessionsOptions extends BrowserRunLifecycleOptions {
-  readonly browser: Pick<BrowserRun, "fetch">;
+export interface BrowserSessionsOptions {
+  readonly browser: Pick<BrowserRun, 'fetch'>
+  /**
+   * Browser Run REST credentials. With them, `close` confirms termination through the REST API
+   * and read-only Live View is available. Without them, sessions run on the binding alone:
+   * `close` sends the browser's own close command and reports `unconfirmed`, and
+   * `getReadOnlyLiveView` fails with `live-view-requires-rest-credentials`.
+   */
+  readonly lifecycle?: BrowserRunLifecycleOptions | undefined
 }
+
+/** `confirmed` only when the REST API reported the exact session closed. */
+export type BrowserSessionCleanup = 'confirmed' | 'unconfirmed'
 
 /** Native Cloudflare sessions; no framework browser workflow, checkpoint transfer, or observation policy. */
 export class BrowserSessions extends Context.Service<
@@ -392,7 +394,7 @@ export class BrowserSessions extends Context.Service<
     readonly create: <E, R>(
       options: BrowserSessionOptions,
       retain: (reference: BrowserSessionReference) => Effect.Effect<void, E, R>,
-    ) => Effect.Effect<BrowserSessionReference, E | BrowserSessionError, R>;
+    ) => Effect.Effect<BrowserSessionReference, E | BrowserSessionError, R>
     /**
      * Allocate and retain as create does, keeping the initial attachment in the caller's Scope.
      * No session is exposed before retain succeeds. Failed acquisition releases its attachment
@@ -403,142 +405,161 @@ export class BrowserSessions extends Context.Service<
     readonly createAttached: <E, R>(
       options: BrowserSessionOptions,
       retain: (reference: BrowserSessionReference) => Effect.Effect<void, E, R>,
-    ) => Effect.Effect<BrowserSession, E | BrowserSessionError, R | Scope.Scope>;
+    ) => Effect.Effect<BrowserSession, E | BrowserSessionError, R | Scope.Scope>
     /** Attach only the exact saved context/page. Never recreate missing/expired state. */
     readonly attach: (
       reference: BrowserSessionReference,
-    ) => Effect.Effect<BrowserSession, BrowserSessionError, Scope.Scope>;
+    ) => Effect.Effect<BrowserSession, BrowserSessionError, Scope.Scope>
     /** Refresh provider inactivity only; the owner must still enforce its expiresAt. */
     readonly keepAlive: (
       sessionId: Redacted.Redacted<string>,
-    ) => Effect.Effect<void, BrowserSessionError>;
+    ) => Effect.Effect<void, BrowserSessionError>
+    /**
+     * End the session. Without lifecycle credentials the browser's own close command is sent
+     * and the result is `unconfirmed`: the provider may keep the session until its idle expiry.
+     */
     readonly close: (
       sessionId: Redacted.Redacted<string>,
-    ) => Effect.Effect<void, BrowserSessionError>;
+    ) => Effect.Effect<BrowserSessionCleanup, BrowserSessionError>
   }
->()("@effect-agent/platform-cloudflare/BrowserSessions") {
+>()('@effect-agent/platform-cloudflare/BrowserSessions') {
   static readonly layerNoDeps = Layer.effect(
     this,
-    Effect.gen(function* () {
-      const binding = yield* BrowserRunBinding;
-      const lifecycle = yield* BrowserRunSessionLifecycle;
-      const readonlyLiveView = yield* BrowserRunReadonlyLiveView;
+    Effect.gen(function*() {
+      const binding = yield* BrowserRunBinding
+      const lifecycle = yield* Effect.serviceOption(BrowserRunSessionLifecycle)
+      const readonlyLiveView = yield* Effect.serviceOption(BrowserRunReadonlyLiveView)
 
-      const close = (sessionId: Redacted.Redacted<string>) =>
-        decode(SessionId, sessionId).pipe(
-          Effect.flatMap((id) =>
-            lifecycle
-              .close(id)
-              .pipe(
-                mapBrowserError((error) =>
-                  failure("cleanup", "not-dispatched", "unconfirmed", error),
-                ),
-              ),
-          ),
-        );
-
-      const cleanup = (sessionId: Redacted.Redacted<string>) =>
-        close(sessionId).pipe(
-          Effect.as("confirmed" as const),
-          Effect.tapCause((cause) => reportBrowserCause("session.close", cause)),
-        );
-
-      const connect = Effect.fnUntraced(function* (sessionId: Redacted.Redacted<string>) {
-        let attachment: BrowserRunAttachment | undefined;
+      const connect = Effect.fnUntraced(function*(sessionId: Redacted.Redacted<string>) {
+        let attachment: BrowserRunAttachment | undefined
 
         const retire = Effect.suspend(() =>
           attachment === undefined
             ? Effect.void
             : attachment.retire.pipe(
-                // Dispatch is already fenced; give the socket close handshake the same
-                // bounded window as keepalive instead of failing a settled command after 1s.
-                timeout({
-                  duration: "10 seconds",
-                  orElse: () => Effect.fail(failure("cleanup")),
-                }),
-                Effect.tapCause((cause) => reportBrowserCause("session.disconnect", cause)),
-                mapBrowserError((error) =>
-                  failure("cleanup", "not-dispatched", "unconfirmed", error),
-                ),
-              ),
-        );
+              // Dispatch is already fenced; give the socket close handshake the same
+              // bounded window as keepalive instead of failing a settled command after 1s.
+              timeout({
+                duration: '10 seconds',
+                orElse: () => Effect.fail(failure('cleanup')),
+              }),
+              Effect.tapCause((cause) => reportBrowserCause('session.disconnect', cause)),
+              mapBrowserError((error) => failure('cleanup', 'not-dispatched', 'unconfirmed', error)),
+            )
+        )
 
-        yield* Effect.addFinalizer(() => cleanupFinalizer(retire));
+        yield* Effect.addFinalizer(() => cleanupFinalizer(retire))
 
-        const browser = yield* native("session.connect", (signal) => {
-          attachment = binding.connect(Redacted.value(sessionId), "session.connect", signal);
+        const browser = yield* native('session.connect', (signal) => {
+          attachment = binding.connect(Redacted.value(sessionId), 'session.connect', signal)
 
-          return attachment.browser;
-        });
+          return attachment.browser
+        })
 
-        return { browser, retire };
-      });
+        return { browser, retire }
+      })
 
-      const allocate = Effect.fnUntraced(function* <E, R>(
+      // Without REST credentials, connect to the exact session and send the browser's own close.
+      // Nothing confirms that the provider ended it, so success is reported as unconfirmed.
+      const closeOverBinding = (sessionId: Redacted.Redacted<string>) =>
+        Effect.scoped(
+          Effect.gen(function*() {
+            const { browser } = yield* connect(sessionId)
+
+            yield* native('session.close', () => browser.close())
+          }),
+        ).pipe(
+          timeout({
+            duration: '10 seconds',
+            orElse: () => Effect.fail(failure('timeout')),
+          }),
+          mapBrowserError((error) => failure('cleanup', 'possibly-dispatched', 'unconfirmed', error)),
+          Effect.as('unconfirmed' as const),
+        )
+
+      const close = (sessionId: Redacted.Redacted<string>) =>
+        decode(SessionId, sessionId).pipe(
+          Effect.flatMap((id): Effect.Effect<BrowserSessionCleanup, BrowserSessionError> =>
+            Option.isSome(lifecycle)
+              ? lifecycle.value.close(id).pipe(
+                Effect.as('confirmed' as const),
+                mapBrowserError((error) => failure('cleanup', 'not-dispatched', 'unconfirmed', error)),
+              )
+              : closeOverBinding(id)
+          ),
+        )
+
+      const cleanup = (sessionId: Redacted.Redacted<string>) =>
+        close(sessionId).pipe(
+          Effect.tapCause((cause) => reportBrowserCause('session.close', cause)),
+        )
+
+      const allocate = Effect.fnUntraced(function*<E, R>(
         input: BrowserSessionOptions,
         retain: (reference: BrowserSessionReference) => Effect.Effect<void, E, R>,
-        cleanupState: { result: BrowserSessionError["cleanup"] },
+        cleanupState: { result: BrowserSessionError['cleanup'] },
       ) {
-        const options = yield* decode(BrowserSessionOptions, input);
-        const expiresAt = (yield* Clock.currentTimeMillis) + options.maxElapsedMillis;
+        const options = yield* decode(BrowserSessionOptions, input)
+        const expiresAt = (yield* Clock.currentTimeMillis) + options.maxElapsedMillis
 
-        if (!Number.isSafeInteger(expiresAt)) return yield* failure("invalid");
-        let sessionId: Redacted.Redacted<string> | undefined;
-        let retained = false;
-        const runCleanup = Effect.runPromiseWith(yield* Effect.context<never>());
+        if (!Number.isSafeInteger(expiresAt)) return yield* failure('invalid')
+        let sessionId: Redacted.Redacted<string> | undefined
+        let retained = false
+        const runCleanup = Effect.runPromiseWith(yield* Effect.context<never>())
 
         yield* Effect.addFinalizer(() =>
           sessionId === undefined || retained
             ? Effect.void
             : cleanupFinalizer(
-                cleanup(sessionId).pipe(
-                  Effect.tap((result) =>
-                    Effect.sync(() => {
-                      cleanupState.result = result;
-                    }),
-                  ),
+              cleanup(sessionId).pipe(
+                Effect.tap((result) =>
+                  Effect.sync(() => {
+                    cleanupState.result = result
+                  })
                 ),
               ),
-        );
-        cleanupState.result = "unconfirmed";
-        let refusal: BrowserRunRefusal | undefined;
-        let acquisitionExited = false;
+            )
+        )
+        cleanupState.result = 'unconfirmed'
+        let refusal: BrowserRunRefusal | undefined
+        let acquisitionExited = false
 
         sessionId = yield* Effect.uninterruptibleMask((restore) =>
           restore(
-            native("session.acquire", async (signal) => {
+            native('session.acquire', async (signal) => {
               const acquired = await binding.acquire(
                 options.keepAliveMillis ?? 600_000,
-                "session.acquire",
-              );
+                'session.acquire',
+              )
 
               if (acquired instanceof BrowserRunRefusal) {
-                refusal = acquired;
-                if (acquisitionExited)
+                refusal = acquired
+                if (acquisitionExited) {
                   await runCleanup(
                     acquired.collect.pipe(
                       Effect.andThen(
-                        reportBrowserCause("session.acquire", Cause.fail(acquired.error)),
+                        reportBrowserCause('session.acquire', Cause.fail(acquired.error)),
                       ),
                     ),
-                  );
+                  )
+                }
 
-                return acquired;
+                return acquired
               }
-              const id = Redacted.make(acquired);
+              const id = Redacted.make(acquired)
 
               if (signal.aborted) {
-                await runCleanup(cleanup(id));
-                signal.throwIfAborted();
+                await runCleanup(cleanup(id))
+                signal.throwIfAborted()
               }
 
-              return id;
+              return id
             }),
           ).pipe(
             Effect.onExit((exit) => {
-              acquisitionExited = true;
+              acquisitionExited = true
 
-              return Exit.isFailure(exit) && refusal !== undefined ? refusal.failure : Effect.void;
+              return Exit.isFailure(exit) && refusal !== undefined ? refusal.failure : Effect.void
             }),
             Effect.filterOrElse(
               (
@@ -546,60 +567,60 @@ export class BrowserSessions extends Context.Service<
               ): acquired is Redacted.Redacted<string> => !(acquired instanceof BrowserRunRefusal),
               (refusal) => refusal.failure,
             ),
-            Effect.tapCause((cause) => reportBrowserCause("session.acquire", cause)),
+            Effect.tapCause((cause) => reportBrowserCause('session.acquire', cause)),
             mapBrowserError((error) =>
               error instanceof BrowserRunFailure
                 ? reportedBrowserError(
-                    failure("provider", "not-dispatched", "not-requested", error),
-                  )
-                : error,
+                  failure(error.status === 429 ? 'rate-limited' : 'provider', 'not-dispatched', 'not-requested', error),
+                )
+                : error
             ),
-          ),
-        );
-        const connection = yield* connect(sessionId);
+          )
+        )
+        const connection = yield* connect(sessionId)
 
-        const page = yield* native("session.page", async () => {
-          const context = await connection.browser.createBrowserContext();
+        const page = yield* native('session.page', async () => {
+          const context = await connection.browser.createBrowserContext()
 
-          return await context.newPage();
-        });
+          return await context.newPage()
+        })
 
         const reference = yield* decode(BrowserSessionReference, {
           version: 1,
           sessionId,
-          contextId: Redacted.make(page.browserContext().id ?? ""),
+          contextId: Redacted.make(page.browserContext().id ?? ''),
           targetId: Redacted.make(yield* targetId(page, options.commandTimeoutMillis ?? 30_000)),
           expiresAt,
           commandTimeoutMillis: options.commandTimeoutMillis ?? 30_000,
-        });
+        })
 
         yield* Effect.uninterruptibleMask((restore) =>
           restore(retain(reference)).pipe(
             Effect.tap(() =>
               Effect.sync(() => {
-                retained = true;
-                cleanupState.result = "not-requested";
-              }),
+                retained = true
+                cleanupState.result = 'not-requested'
+              })
             ),
-          ),
-        );
+          )
+        )
 
-        return { reference, page, ...connection };
-      });
+        return { reference, page, ...connection }
+      })
 
-      const create = Effect.fnUntraced(function* <E, R>(
+      const create = Effect.fnUntraced(function*<E, R>(
         input: BrowserSessionOptions,
         retain: (reference: BrowserSessionReference) => Effect.Effect<void, E, R>,
       ) {
-        const cleanupState: { result: BrowserSessionError["cleanup"] } = {
-          result: "not-requested",
-        };
+        const cleanupState: { result: BrowserSessionError['cleanup'] } = {
+          result: 'not-requested',
+        }
 
         return yield* allocate(input, retain, cleanupState).pipe(
           Effect.map(({ reference }) => reference),
           timeout({
-            duration: "30 seconds",
-            orElse: () => Effect.fail(failure("timeout")),
+            duration: '30 seconds',
+            orElse: () => Effect.fail(failure('timeout')),
           }),
           Effect.scoped,
           mapBrowserError(
@@ -607,91 +628,91 @@ export class BrowserSessions extends Context.Service<
             (defect) => annotateSessionCleanup(defect, cleanupState.result),
           ),
           Effect.withTracerEnabled(false),
-        );
-      });
+        )
+      })
 
-      const makeSession = Effect.fnUntraced(function* (
+      const makeSession = Effect.fnUntraced(function*(
         reference: BrowserSessionReference,
         browser: Browser,
         currentPage: Page,
         retire: Effect.Effect<void, BrowserSessionError>,
       ) {
-        const scope = yield* Effect.scope;
-        const lock = yield* Semaphore.make(1);
-        let invalid = false;
-        let cleanupResult: BrowserSessionError["cleanup"] = "not-requested";
+        const scope = yield* Effect.scope
+        const lock = yield* Semaphore.make(1)
+        let invalid = false
+        let cleanupResult: BrowserSessionError['cleanup'] = 'not-requested'
 
         const terminate = Effect.suspend(() => {
-          if (invalid) return Effect.void;
-          invalid = true;
-          cleanupResult = "unconfirmed";
+          if (invalid) return Effect.void
+          invalid = true
+          cleanupResult = 'unconfirmed'
 
           return retire.pipe(
             Effect.onExit(() =>
               cleanup(reference.sessionId).pipe(
                 Effect.tap((result) =>
                   Effect.sync(() => {
-                    cleanupResult = result;
-                  }),
+                    cleanupResult = result
+                  })
                 ),
                 Effect.asVoid,
-              ),
+              )
             ),
-          );
-        });
+          )
+        })
 
         const failAfterTermination = <E, E2>(
           cause: Cause.Cause<E>,
-          annotate: (error: E, cleanup: BrowserSessionError["cleanup"]) => E2,
+          annotate: (error: E, cleanup: BrowserSessionError['cleanup']) => E2,
         ) =>
           Effect.uninterruptible(
             terminate.pipe(
               Effect.exit,
               Effect.flatMap((exit) => {
-                const original = Cause.map(cause, (error) => annotate(error, cleanupResult));
+                const original = Cause.map(cause, (error) => annotate(error, cleanupResult))
 
                 return Effect.failCause(
                   Exit.isFailure(exit) ? Cause.combine(original, exit.cause) : original,
-                );
+                )
               }),
             ),
-          );
+          )
 
         const runEffect = <A, E, R>(
           action: (commandTimeoutMillis: number) => Effect.Effect<A, E, R>,
         ) =>
           lock
             .withPermitsIfAvailable(1)(
-              Effect.gen(function* () {
-                if (invalid || scope.state._tag === "Closed" || !browser.isConnected())
-                  return yield* failure("closed");
-                const remaining = reference.expiresAt - (yield* Clock.currentTimeMillis);
+              Effect.gen(function*() {
+                if (invalid || scope.state._tag === 'Closed' || !browser.connected) {
+                  return yield* failure('closed')
+                }
+                const remaining = reference.expiresAt - (yield* Clock.currentTimeMillis)
 
                 if (remaining <= 0) {
                   return yield* failAfterTermination(
-                    Cause.fail(failure("expired")),
+                    Cause.fail(failure('expired')),
                     (error, cleanup) => failure(error.reason, error.dispatch, cleanup, error),
-                  );
+                  )
                 }
 
                 return yield* action(Math.min(remaining, reference.commandTimeoutMillis)).pipe(
                   Effect.onExit((exit) =>
                     !invalid &&
-                    Exit.isFailure(exit) &&
-                    (Cause.hasDies(exit.cause) || Cause.hasInterrupts(exit.cause))
+                      Exit.isFailure(exit) &&
+                      (Cause.hasDies(exit.cause) || Cause.hasInterrupts(exit.cause))
                       ? (Cause.hasInterruptsOnly(exit.cause)
-                          ? Effect.void
-                          : reportBrowserCause("session.command", exit.cause)
-                        ).pipe(Effect.onExit(() => terminate))
-                      : Effect.void,
+                        ? Effect.void
+                        : reportBrowserCause('session.command', exit.cause)).pipe(Effect.onExit(() => terminate))
+                      : Effect.void
                   ),
-                );
+                )
               }),
             )
             .pipe(
-              Effect.flatMap(Effect.fromOption(() => failure("busy"))),
+              Effect.flatMap(Effect.fromOption(() => failure('busy'))),
               Effect.withTracerEnabled(false),
-            );
+            )
 
         const runAction = <A, E, R>(
           authorize: Effect.Effect<void, E, R>,
@@ -709,32 +730,32 @@ export class BrowserSessions extends Context.Service<
                     Effect.catchCause((cause) => {
                       const annotate = (
                         error: BrowserSessionError,
-                        cleanup: BrowserSessionError["cleanup"],
+                        cleanup: BrowserSessionError['cleanup'],
                       ) =>
                         inheritBrowserReport(
                           error,
-                          failure(error.reason, "possibly-dispatched", cleanup, error),
-                        );
+                          failure(error.reason, 'possibly-dispatched', cleanup, error),
+                        )
 
                       return terminateOnError && !invalid
                         ? failAfterTermination(cause, annotate)
                         : Effect.failCause(
-                            Cause.map(cause, (error) => annotate(error, error.cleanup)),
-                          );
+                          Cause.map(cause, (error) => annotate(error, error.cleanup)),
+                        )
                     }),
-                  ),
-                ),
+                  )
+                )
               ),
               timeout({
                 duration: Math.min(commandTimeoutMillis, timeoutMillis ?? commandTimeoutMillis),
                 orElse: () =>
                   failAfterTermination(
-                    Cause.fail(failure("timeout", "possibly-dispatched")),
+                    Cause.fail(failure('timeout', 'possibly-dispatched')),
                     (error, cleanup) => failure(error.reason, error.dispatch, cleanup, error),
                   ),
               }),
-            ),
-          );
+            )
+          )
 
         const run = <A, E, R>(
           authorize: Effect.Effect<void, E, R>,
@@ -744,10 +765,10 @@ export class BrowserSessions extends Context.Service<
         ) =>
           runAction(
             authorize,
-            () => native("session.command", () => action(currentPage)),
+            () => native('session.command', () => action(currentPage)),
             terminateOnError,
             timeoutMillis,
-          );
+          )
 
         const command = <A, E, R>(
           authorize: Effect.Effect<void, E, R>,
@@ -759,20 +780,18 @@ export class BrowserSessions extends Context.Service<
             authorize,
             (commandTimeoutMillis) =>
               withCdp(currentPage, commandTimeoutMillis, (cdp) =>
-                native("session.command", (): Promise<unknown> =>
-                  Reflect.apply(Reflect.get(cdp, "send"), cdp, [method, parameters]),
-                ).pipe(
-                  Effect.flatMap((result) =>
-                    Schema.decodeUnknownEffect(schema)(result).pipe(
-                      mapBrowserError((error) =>
-                        failure("provider", "not-dispatched", "not-requested", error),
-                      ),
+                native('session.command', (): Promise<unknown> =>
+                  Reflect.apply(Reflect.get(cdp, 'send'), cdp, [method, parameters])).pipe(
+                    Effect.flatMap((result) =>
+                      Schema.decodeUnknownEffect(schema)(result).pipe(
+                        mapBrowserError((error) =>
+                          failure('provider', 'not-dispatched', 'not-requested', error)
+                        ),
+                      )
                     ),
-                  ),
-                ),
-              ),
-            method === "Cloudflare.handoff",
-          );
+                  )),
+            method === 'Cloudflare.handoff',
+          )
 
         const session: BrowserSession = {
           reference,
@@ -780,28 +799,29 @@ export class BrowserSessions extends Context.Service<
             options === undefined
               ? run(authorize, action)
               : decode(PositiveMillis, options.timeoutMillis).pipe(
-                  Effect.flatMap((timeoutMillis) => run(authorize, action, false, timeoutMillis)),
-                ),
+                Effect.flatMap((timeoutMillis) => run(authorize, action, false, timeoutMillis)),
+              ),
           prepareCredential: (request) =>
             runEffect((commandTimeoutMillis) =>
               prepareCredential(request).pipe(
-                Effect.provideService(BrowserSessionPage, {
+                Effect.provideService(CredentialPage, {
                   page: currentPage,
                   commandTimeoutMillis,
                 }),
                 timeout({
                   duration: commandTimeoutMillis,
                   orElse: () =>
-                    failAfterTermination(Cause.fail(failure("timeout")), (error, cleanup) =>
-                      failure(error.reason, error.dispatch, cleanup, error),
+                    failAfterTermination(
+                      Cause.fail(failure('timeout')),
+                      (error, cleanup) => failure(error.reason, error.dispatch, cleanup, error),
                     ),
                 }),
-              ),
+              )
             ),
           fillCredential: (request) =>
             runEffect((commandTimeoutMillis) =>
               fillCredential(request).pipe(
-                Effect.provideService(BrowserSessionPage, {
+                Effect.provideService(CredentialPage, {
                   page: currentPage,
                   commandTimeoutMillis,
                 }),
@@ -810,80 +830,78 @@ export class BrowserSessions extends Context.Service<
                     cause.reasons.some(
                       (reason) =>
                         Cause.isFailReason(reason) &&
-                        (reason.error.reason === "timeout" ||
-                          reason.error.dispatch === "possibly-dispatched"),
+                        (reason.error.reason === 'timeout' ||
+                          reason.error.dispatch === 'possibly-dispatched'),
                     ),
                   (cause) =>
                     failAfterTermination(cause, (error, cleanup) =>
                       FailureDiagnostic.withCause(
                         CredentialFillError.make({ ...error, cleanup }),
                         error,
-                      ),
-                    ),
+                      )),
                 ),
-              ),
+              )
             ),
           handoff: (authorize, request) =>
             decode(BrowserRunHandoffRequest, request).pipe(
               Effect.flatMap((value) =>
                 command(
                   authorize,
-                  "Cloudflare.handoff",
+                  'Cloudflare.handoff',
                   { instructions: value.instructions, timeout: value.timeout },
                   Schema.Struct({
                     handoffId: Schema.NonEmptyString.check(Schema.isMaxLength(1024)),
                   }),
-                ),
+                )
               ),
-              Effect.map((value) =>
-                BrowserRunHandoffResult.make({ handoffId: Redacted.make(value.handoffId) }),
-              ),
+              Effect.map((value) => BrowserRunHandoffResult.make({ handoffId: Redacted.make(value.handoffId) })),
             ),
           getLiveView: (authorize, request) =>
             decode(BrowserRunLiveViewRequest, request).pipe(
               Effect.flatMap((value) =>
                 command(
                   authorize,
-                  "Cloudflare.getLiveView",
+                  'Cloudflare.getLiveView',
                   { mode: value.mode, expiresInMs: value.expiresInMs },
                   Schema.Struct({ devtoolsFrontendUrl: Schema.String }),
-                ),
+                )
               ),
               Effect.flatMap((value) =>
                 decode(BrowserRunLiveViewResult, {
                   devtoolsFrontendUrl: Redacted.make(value.devtoolsFrontendUrl),
-                }),
+                })
               ),
             ),
           getReadOnlyLiveView: (authorize, request) =>
             decode(BrowserRunLiveViewRequest, request).pipe(
               Effect.flatMap((value) =>
-                runEffect((commandTimeoutMillis) =>
-                  authorize.pipe(
-                    Effect.andThen(() =>
-                      readonlyLiveView.mint(reference.sessionId, reference.targetId, value).pipe(
-                        Effect.tapCause((cause) =>
-                          reportBrowserCause("session.readonlyLiveView", cause),
-                        ),
-                        mapBrowserError((error) =>
-                          reportedBrowserError(
-                            failure("provider", "not-dispatched", "not-requested", error),
+                Option.isNone(readonlyLiveView)
+                  // Fail closed before dispatch: only REST mints provider-enforced read-only views.
+                  ? Effect.fail(failure('live-view-requires-rest-credentials'))
+                  : runEffect((commandTimeoutMillis) =>
+                    authorize.pipe(
+                      Effect.andThen(() =>
+                        readonlyLiveView.value.mint(reference.sessionId, reference.targetId, value).pipe(
+                          Effect.tapCause((cause) => reportBrowserCause('session.readonlyLiveView', cause)),
+                          mapBrowserError((error) =>
+                            reportedBrowserError(
+                              failure('provider', 'not-dispatched', 'not-requested', error),
+                            )
                           ),
-                        ),
+                        )
                       ),
-                    ),
-                    timeout({
-                      duration: commandTimeoutMillis,
-                      orElse: () => Effect.fail(failure("timeout")),
-                    }),
-                  ),
-                ),
+                      timeout({
+                        duration: commandTimeoutMillis,
+                        orElse: () => Effect.fail(failure('timeout')),
+                      }),
+                    )
+                  )
               ),
             ),
           getHandoffState: (authorize) =>
             command(
               authorize,
-              "Cloudflare.getHandoffState",
+              'Cloudflare.getHandoffState',
               {},
               Schema.Struct({
                 active: Schema.Boolean,
@@ -900,32 +918,30 @@ export class BrowserSessions extends Context.Service<
                     ? {}
                     : { handoffId: Redacted.make(value.handoffId) }),
                   ...(value.durationMs === undefined ? {} : { durationMs: value.durationMs }),
-                }),
+                })
               ),
             ),
-        };
+        }
 
-        return session;
-      });
+        return session
+      })
 
-      const createAttached = Effect.fnUntraced(function* <E, R>(
+      const createAttached = Effect.fnUntraced(function*<E, R>(
         input: BrowserSessionOptions,
         retain: (reference: BrowserSessionReference) => Effect.Effect<void, E, R>,
       ) {
-        const scope = yield* Scope.fork(yield* Effect.scope);
+        const scope = yield* Scope.fork(yield* Effect.scope)
 
-        const cleanupState: { result: BrowserSessionError["cleanup"] } = {
-          result: "not-requested",
-        };
+        const cleanupState: { result: BrowserSessionError['cleanup'] } = {
+          result: 'not-requested',
+        }
 
         return yield* allocate(input, retain, cleanupState).pipe(
-          Effect.flatMap(({ reference, browser, page, retire }) =>
-            makeSession(reference, browser, page, retire),
-          ),
+          Effect.flatMap(({ reference, browser, page, retire }) => makeSession(reference, browser, page, retire)),
           Effect.provideService(Scope.Scope, scope),
           timeout({
-            duration: "30 seconds",
-            orElse: () => Effect.fail(failure("timeout")),
+            duration: '30 seconds',
+            orElse: () => Effect.fail(failure('timeout')),
           }),
           Effect.onExit((exit) => (Exit.isFailure(exit) ? Scope.close(scope, exit) : Effect.void)),
           mapBrowserError(
@@ -933,50 +949,52 @@ export class BrowserSessions extends Context.Service<
             (defect) => annotateSessionCleanup(defect, cleanupState.result),
           ),
           Effect.withTracerEnabled(false),
-        );
-      });
+        )
+      })
 
-      const attachPage = Effect.fnUntraced(function* (input: BrowserSessionReference) {
-        const reference = yield* decode(BrowserSessionReference, input);
+      const attachPage = Effect.fnUntraced(function*(input: BrowserSessionReference) {
+        const reference = yield* decode(BrowserSessionReference, input)
 
-        if (reference.expiresAt <= (yield* Clock.currentTimeMillis))
-          return yield* failure("expired");
+        if (reference.expiresAt <= (yield* Clock.currentTimeMillis)) {
+          return yield* failure('expired')
+        }
 
-        const { browser, retire } = yield* connect(reference.sessionId);
+        const { browser, retire } = yield* connect(reference.sessionId)
 
         const context = browser
           .browserContexts()
-          .find((value) => value.id === Redacted.value(reference.contextId));
+          .find((value) => value.id === Redacted.value(reference.contextId))
 
-        if (context === undefined) return yield* failure("missing-page");
+        if (context === undefined) return yield* failure('missing-page')
 
-        for (const page of yield* native("session.pages", () => context.pages())) {
+        for (const page of yield* native('session.pages', () => context.pages())) {
           if (
             (yield* targetId(page, reference.commandTimeoutMillis)) ===
-            Redacted.value(reference.targetId)
-          )
-            return yield* makeSession(reference, browser, page, retire);
+              Redacted.value(reference.targetId)
+          ) {
+            return yield* makeSession(reference, browser, page, retire)
+          }
         }
 
-        return yield* failure("missing-page");
-      });
+        return yield* failure('missing-page')
+      })
 
-      const attach = Effect.fnUntraced(function* (input: BrowserSessionReference) {
-        const reference = yield* decode(BrowserSessionReference, input);
-        const scope = yield* Scope.fork(yield* Effect.scope);
+      const attach = Effect.fnUntraced(function*(input: BrowserSessionReference) {
+        const reference = yield* decode(BrowserSessionReference, input)
+        const scope = yield* Scope.fork(yield* Effect.scope)
 
         return yield* attachPage(reference).pipe(
           Effect.provideService(Scope.Scope, scope),
           timeout({
             duration: reference.commandTimeoutMillis,
             orElse: () =>
-              reportBrowserCause("session.connect", Cause.fail(failure("timeout"))).pipe(
-                Effect.andThen(Effect.fail(reportedBrowserError(failure("timeout")))),
+              reportBrowserCause('session.connect', Cause.fail(failure('timeout'))).pipe(
+                Effect.andThen(Effect.fail(reportedBrowserError(failure('timeout')))),
               ),
           }),
           Effect.onExit((exit) => (Exit.isFailure(exit) ? Scope.close(scope, exit) : Effect.void)),
-        );
-      });
+        )
+      })
 
       return BrowserSessions.of({
         create,
@@ -988,33 +1006,34 @@ export class BrowserSessions extends Context.Service<
             Effect.flatMap((id) =>
               binding.keepAlive(Redacted.value(id)).pipe(
                 timeout({
-                  duration: "10 seconds",
-                  orElse: () => Effect.fail(failure("timeout")),
+                  duration: '10 seconds',
+                  orElse: () => Effect.fail(failure('timeout')),
                 }),
-                Effect.tapCause((cause) => reportBrowserCause("session.keepAlive", cause)),
+                Effect.tapCause((cause) => reportBrowserCause('session.keepAlive', cause)),
                 mapBrowserError((error) =>
                   reportedBrowserError(
                     failure(
-                      error.reason === "timeout" ? "timeout" : "provider",
-                      "not-dispatched",
-                      "not-requested",
+                      error.reason === 'timeout' ? 'timeout' : 'provider',
+                      'not-dispatched',
+                      'not-requested',
                       error,
                     ),
-                  ),
+                  )
                 ),
-              ),
+              )
             ),
             Effect.withTracerEnabled(false),
           ),
-      });
+      })
     }),
-  );
+  )
 
   static layer(options: BrowserSessionsOptions) {
-    return this.layerNoDeps.pipe(
-      Layer.provide(BrowserRunBinding.layer(options.browser)),
-      Layer.provide(BrowserRunSessionLifecycle.layer(options)),
-      Layer.provide(BrowserRunReadonlyLiveView.layer(options)),
-    );
+    const binding = this.layerNoDeps.pipe(Layer.provide(BrowserRunBinding.layer(options.browser)))
+
+    return options.lifecycle === undefined ? binding : binding.pipe(
+      Layer.provide(BrowserRunSessionLifecycle.layer(options.lifecycle)),
+      Layer.provide(BrowserRunReadonlyLiveView.layer(options.lifecycle)),
+    )
   }
 }

@@ -1,9 +1,9 @@
-import type { CanonicalRecordEnvelope } from "@yielded/agent/records";
-import { Schema } from "effect";
+import type { CanonicalRecordEnvelope } from '@systemfsoftware/agent/records'
+import { Schema } from 'effect'
 
-import type { EditorActivity } from "../domain.ts";
-import { emptyProgress } from "../server/progress.ts";
-import { AppEditor, EditorRequest } from "./editor.ts";
+import type { EditorActivity } from '../domain'
+import { emptyProgress } from '../server/progress'
+import { AppEditor, EditorRequest } from './editor'
 
 /** The overview uses the already loaded source journal, including its exact request locator. */
 export const editorOverview = (
@@ -11,29 +11,30 @@ export const editorOverview = (
   records: ReadonlyArray<CanonicalRecordEnvelope>,
 ): EditorActivity | null => {
   for (let index = records.length - 1; index >= 0; index--) {
-    const entry = records[index];
+    const entry = records[index]
 
-    if (entry === undefined) continue;
-    const payload = entry.record.payload;
+    if (entry === undefined) continue
+    const payload = entry.record.payload
 
     if (
-      payload._tag !== "WorkerInputRequested" ||
+      payload._tag !== 'WorkerInputRequested' ||
       payload.admission.origin.worker.delegationId !== AppEditor.delegationId
-    )
-      continue;
-    const task = Schema.decodeUnknownOption(EditorRequest)(payload.admission.parameters);
+    ) {
+      continue
+    }
+    const task = Schema.decodeUnknownOption(EditorRequest)(payload.admission.parameters)
 
-    if (task._tag === "None" || task.value.tripId !== tripId) continue;
+    if (task._tag === 'None' || task.value.tripId !== tripId) continue
 
     return {
       id: payload.admission.origin.worker.threadId,
       sourceSequence: entry.sequence,
       task: task.value.message,
-      state: "loading",
+      state: 'loading',
       progress: emptyProgress,
       activity: [],
-    };
+    }
   }
 
-  return null;
-};
+  return null
+}

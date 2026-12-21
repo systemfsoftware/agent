@@ -1,1 +1,1 @@
-export { YieldedDO, inlineWorker as default } from "./yielded.ts";
+export { inlineWorker as default, YieldedDO } from './yielded'

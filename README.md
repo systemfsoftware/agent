@@ -1,25 +1,20 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/lockup-agent-paper.svg" />
-    <img src=".github/assets/lockup-agent-ink.svg" alt="Yielded Agent" height="48" />
-  </picture>
-</h1>
+<h1 align="center">@systemfsoftware/agent</h1>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@yielded/agent"><img alt="npm" src="https://img.shields.io/npm/v/@yielded/agent/beta?label=npm&labelColor=121310&color=b9a4ff" /></a>
-  <a href="https://github.com/yielded-dev/agent/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/yielded-dev/agent/ci.yml?branch=main&label=ci&labelColor=121310" /></a>
+  <a href="https://www.npmjs.com/package/@systemfsoftware/agent"><img alt="npm" src="https://img.shields.io/npm/v/@systemfsoftware/agent/beta?label=npm&labelColor=121310&color=b9a4ff" /></a>
+  <a href="https://github.com/systemfsoftware/agent/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/systemfsoftware/agent/ci.yml?branch=main&label=ci&labelColor=121310" /></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-f3f1e8?labelColor=121310" /></a>
 </p>
 
 <p align="center">
-  <a href="https://yielded.dev/agent/"><b>Documentation</b></a>
+  <a href="https://github.com/systemfsoftware/agent/tree/main/docs"><b>Documentation</b></a>
   ·
-  <a href="https://yielded.dev/agent/guide/getting-started/">Getting started</a>
+  <a href="https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/guide/getting-started.md">Getting started</a>
   ·
-  <a href="https://yielded.dev">yielded.dev</a>
+  <a href="https://github.com/systemfsoftware/agent">GitHub</a>
 </p>
 
-Yielded Agent builds **durable agent Threads** in TypeScript with Effect and Effect AI.
+@systemfsoftware/agent builds **durable agent Threads** in TypeScript with Effect and Effect AI.
 Define schemas, instructions, and tools. The runtime runs the model/tool loop, validates
 output, and can retain accepted work across process restarts.
 
@@ -31,41 +26,41 @@ can be compacted without discarding its committed history.
 ## What you own
 
 Your application supplies authorization, tool handlers, model services, and storage.
-Yielded Agent supplies typed execution, bounded work, approvals, and recovery under a
+@systemfsoftware/agent supplies typed execution, bounded work, approvals, and recovery under a
 single owner per Thread. Native Effect AI tools and provider Layers work directly.
 
 A durable receipt means the runtime owes a terminal settlement. Recorded results are reused;
 uncertain ordinary mutations require reconciliation. Durable Steps need external idempotency.
 There is no exactly-once external execution guarantee.
-[Read the durability contract](https://yielded.dev/agent/concepts/durability/).
+[Read the durability contract](https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/concepts/durability.mdx).
 
 ## Try it
 
 ```sh
-bun add @yielded/agent@beta effect
+bun add @systemfsoftware/agent@beta effect
 ```
 
 ```ts
-import { Agent, AgentRuntime } from "@yielded/agent";
-import { Schema } from "effect";
-import { Toolkit } from "effect/ai";
+import { Agent, AgentRuntime } from '@systemfsoftware/agent'
+import { Schema } from 'effect'
+import { Toolkit } from 'effect/ai'
 
-const triage = Agent.make("triage", {
+const triage = Agent.make('triage', {
   input: Schema.String,
   output: Schema.Struct({
-    severity: Schema.Literals(["low", "medium", "high", "critical"]),
+    severity: Schema.Literals(['low', 'medium', 'high', 'critical']),
     explanation: Schema.String,
   }),
-  instructions: "Classify the bug report and explain the severity in one sentence.",
+  instructions: 'Classify the bug report and explain the severity in one sentence.',
   toolkit: Toolkit.empty,
-  policy: { maxTurns: 2, maxToolCalls: 1, maxDuration: "30 seconds" },
-});
+  policy: { maxTurns: 2, maxToolCalls: 1, maxDuration: '30 seconds' },
+})
 
-const result = AgentRuntime.run(triage, "Users cannot sign in.");
+const result = AgentRuntime.run(triage, 'Users cannot sign in.')
 ```
 
 Supply a model and history Layer to execute the Effect. The
-[getting-started guide](https://yielded.dev/agent/guide/getting-started/) has complete provider
+[getting-started guide](https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/guide/getting-started.md) has complete provider
 setup, installation, and an executable entry point.
 
 ## Choose a host
@@ -77,26 +72,18 @@ setup, installation, and an executable entry point.
 | Durable Node service        | Supplied SQLite host, or a custom PostgreSQL host |
 | Durable Cloudflare service  | SQLite-backed Thread Objects                      |
 
-[How it works](https://yielded.dev/agent/concepts/runtime-model/) ·
-[Platforms](https://yielded.dev/agent/platforms/) ·
-[Packages](https://yielded.dev/agent/reference/packages/)
-
-See the [sandbox coding agent](examples/sandbox/), [travel planner](examples/travel-planner/),
-[runnable snippets](docs/snippets/travel-planner/), [durable benchmark](examples/durable-bench/),
-and [cold-start reproduction](examples/cold-start/)
-for complete applications and comparisons.
+[How it works](https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/concepts/runtime-model.mdx) ·
+[Platforms](https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/platforms/index.md) ·
+[Packages](https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/reference/packages.md)
 
 ## Development
 
-Framework packages live in `packages/*`; runnable applications live in `examples/*`.
-Use Vite+ for repository commands and Bun as the package manager.
+Framework packages live in `packages/*`. pnpm is the package manager.
 
 ```sh
-vp install
-vp run docs:dev
-vp run ready
+pnpm install
+pnpm lint && pnpm typecheck && pnpm test
 ```
 
-Read [AGENTS.md](AGENTS.md), the [glossary](GLOSSARY.md), and the
-[toolchain guide](docs/TOOLCHAIN.md) before contributing. The full gate includes static checks,
-tests, package builds, and the documentation build with link validation.
+Read [AGENTS.md](AGENTS.md) and the [glossary](GLOSSARY.md)
+before contributing. The gate runs format, lint, typecheck, build and test.

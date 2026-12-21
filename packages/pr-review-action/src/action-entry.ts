@@ -1,13 +1,13 @@
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Effect from "effect/Effect";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import * as Layer from "effect/Layer";
+import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
+import * as NodeServices from '@effect/platform-node/NodeServices'
+import * as ConfigProvider from 'effect/ConfigProvider'
+import * as Effect from 'effect/Effect'
+import * as FetchHttpClient from 'effect/http/FetchHttpClient'
+import * as Layer from 'effect/Layer'
 
-import { reviewActionProgram, withActionInputs } from "./action.ts";
+import { reviewActionProgram, withActionInputs } from './action'
 
-const configProvider = withActionInputs(ConfigProvider.fromEnv());
+const configProvider = withActionInputs(ConfigProvider.fromEnv())
 
 NodeRuntime.runMain(
   reviewActionProgram.pipe(
@@ -16,4 +16,4 @@ NodeRuntime.runMain(
     Effect.provide(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer)),
   ),
   { disableErrorReporting: true },
-);
+)

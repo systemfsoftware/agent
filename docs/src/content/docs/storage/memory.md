@@ -11,21 +11,21 @@ can end with the process. No storage package is required.
 
 ```ts twoslash
 // ---cut---
-import { AgentRuntime, InMemory } from "@yielded/agent";
-import { Effect } from "effect";
+import { AgentRuntime, InMemory } from '@systemfsoftware/agent'
+import { Effect } from 'effect'
 
-import { planner } from "./node-agent.ts";
+import { planner } from './node-agent'
 
-const conversation = Effect.gen(function* () {
-  const first = yield* AgentRuntime.run(planner, "Plan a trip to Lisbon");
-  return yield* AgentRuntime.run(planner, "Make it cheaper", {
+const conversation = Effect.gen(function*() {
+  const first = yield* AgentRuntime.run(planner, 'Plan a trip to Lisbon')
+  return yield* AgentRuntime.run(planner, 'Make it cheaper', {
     threadId: first.threadId,
-  });
-}).pipe(Effect.provide(InMemory.layer));
+  })
+}).pipe(Effect.provide(InMemory.layer))
 ```
 
 Supply the agent's model and tool services around this program. The
-[runnable planner](https://github.com/yielded-dev/agent/tree/main/docs/snippets/travel-planner)
+[runnable planner](https://github.com/systemfsoftware/agent/tree/main/docs/snippets/travel-planner)
 contains the complete setup.
 
 ## Share the application Scope
@@ -49,7 +49,7 @@ or total content. Exceeding one fails with `ThreadLimitExceeded`.
 
 ## Canonical stores for custom assemblies
 
-`@yielded/agent-storage-memory` implements canonical Thread, Submission, and settlement
+`@systemfsoftware/agent-storage-memory` implements canonical Thread, Submission, and settlement
 ports for tests and custom runtimes. Its ledger is explicitly non-durable. These
 ports are separate from the conversation store supplied by `InMemory.layer` and
 must share one storage owner when composed.

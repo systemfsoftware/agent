@@ -1,18 +1,18 @@
-import * as Agent from "@yielded/agent/agent";
-import { CanonicalRecordEnvelope, DefinitionDigestInput } from "@yielded/agent/records";
-import { Schema } from "effect";
-import { Tool, Toolkit } from "effect/ai";
+import * as Agent from '@systemfsoftware/agent/agent'
+import { CanonicalRecordEnvelope, DefinitionDigestInput } from '@systemfsoftware/agent/records'
+import { Schema } from 'effect'
+import { Tool, Toolkit } from 'effect/ai'
 
-import { ModelUsage } from "./contracts.ts";
-import { ModelId } from "./live-model.ts";
-import { RequestAudit } from "./request-audit.ts";
+import { ModelUsage } from './contracts'
+import { ModelId } from './live-model'
+import { RequestAudit } from './request-audit'
 
-export const PERFORMANCE_FIXTURE = "cloudflare-order-v1";
-export const PERFORMANCE_BUDGET = 2_000_000;
-export const PerformancePhase = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2 }));
+export const PERFORMANCE_FIXTURE = 'cloudflare-order-v1'
+export const PERFORMANCE_BUDGET = 2_000_000
+export const PerformancePhase = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2 }))
 
 export const PerformanceOutput = Schema.Struct({
-  sku: Schema.Literal("lamp"),
+  sku: Schema.Literal('lamp'),
   units: Schema.Int,
   unitPriceCents: Schema.Int,
   totalCents: Schema.Int,
@@ -20,44 +20,44 @@ export const PerformanceOutput = Schema.Struct({
   priceEvidence: Schema.String,
   stockEvidence: Schema.String,
   previousTotalCents: Schema.NullOr(Schema.Int),
-});
+})
 
 export const performanceToolkit = Toolkit.make(
-  Tool.make("read_price", {
-    description: "Read the current lamp unit price and its evidence code.",
-    parameters: Schema.Struct({ sku: Schema.Literal("lamp") }),
+  Tool.make('read_price', {
+    description: 'Read the current lamp unit price and its evidence code.',
+    parameters: Schema.Struct({ sku: Schema.Literal('lamp') }),
     success: Schema.Struct({ unitPriceCents: Schema.Int, evidence: Schema.String }),
   }),
-  Tool.make("read_stock", {
-    description: "Read the current lamp stock and its evidence code. Independent of price.",
-    parameters: Schema.Struct({ sku: Schema.Literal("lamp") }),
+  Tool.make('read_stock', {
+    description: 'Read the current lamp stock and its evidence code. Independent of price.',
+    parameters: Schema.Struct({ sku: Schema.Literal('lamp') }),
     success: Schema.Struct({ availableUnits: Schema.Int, evidence: Schema.String }),
   }),
-);
+)
 
-export const performanceDefinition = Agent.make("performance-cloudflare-order", {
+export const performanceDefinition = Agent.make('performance-cloudflare-order', {
   input: Schema.String,
   output: PerformanceOutput,
   instructions:
-    "For every order update call both read_price and read_stock, preferably together. Never reuse stale tool evidence. Use their results to calculate the total in cents and whether stock covers the order. Copy both evidence codes into your final structured output. Carry previousTotalCents from the most recent completed order on this thread; null only for its first order. Do not invent tool values.",
+    'For every order update call both read_price and read_stock, preferably together. Never reuse stale tool evidence. Use their results to calculate the total in cents and whether stock covers the order. Copy both evidence codes into your final structured output. Carry previousTotalCents from the most recent completed order on this thread; null only for its first order. Do not invent tool values.',
   toolkit: performanceToolkit,
   policy: {
     maxTurns: 4,
     maxToolCalls: 4,
-    maxDuration: "2 minutes",
+    maxDuration: '2 minutes',
     toolConcurrency: 2,
     contextTokenLimit: 8_192,
-    onExhaustion: "fail",
+    onExhaustion: 'fail',
   },
-});
+})
 
 export const performanceSettings = {
   max_output_tokens: 4_096,
-  reasoning: { effort: "low" },
+  reasoning: { effort: 'low' },
   store: false,
-  service_tier: "default",
+  service_tier: 'default',
   strictJsonSchema: true,
-} as const;
+} as const
 
 export const PerformanceIdentity = Schema.Struct({
   sourceCommit: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/)),
@@ -71,12 +71,12 @@ export const PerformanceIdentity = Schema.Struct({
   maxInputTokens: Schema.Literal(8_192),
   settings: Schema.Struct({
     max_output_tokens: Schema.Literal(4_096),
-    reasoning: Schema.Struct({ effort: Schema.Literal("low") }),
+    reasoning: Schema.Struct({ effort: Schema.Literal('low') }),
     store: Schema.Literal(false),
-    service_tier: Schema.Literal("default"),
+    service_tier: Schema.Literal('default'),
     strictJsonSchema: Schema.Literal(true),
   }),
-});
+})
 
 export const PerformanceEvent = Schema.Struct({
   index: Schema.Natural,
@@ -85,7 +85,7 @@ export const PerformanceEvent = Schema.Struct({
   kind: Schema.String,
   atMillis: Schema.Finite,
   request: Schema.NullOr(Schema.Int),
-});
+})
 
 export const PerformanceSnapshot = Schema.Struct({
   identity: PerformanceIdentity,
@@ -97,7 +97,7 @@ export const PerformanceSnapshot = Schema.Struct({
   usage: ModelUsage,
   failure: Schema.NullOr(Schema.String),
   databaseBytes: Schema.Natural,
-});
+})
 
 export const PerformanceState = Schema.Struct({
   identity: PerformanceIdentity,
@@ -106,7 +106,7 @@ export const PerformanceState = Schema.Struct({
   usage: ModelUsage,
   aborted: Schema.Boolean,
   closed: Schema.Boolean,
-});
+})
 
 export const emptyPerformanceUsage: ModelUsage = {
   calls: 0,
@@ -117,7 +117,7 @@ export const emptyPerformanceUsage: ModelUsage = {
   estimatedCostMicrousd: 0,
   reservedCostMicrousd: 0,
   returnedModels: [],
-};
+}
 
 export const performanceDefinitions = (identity: typeof PerformanceIdentity.Type) =>
   DefinitionDigestInput.make({
@@ -131,13 +131,15 @@ export const performanceDefinitions = (identity: typeof PerformanceIdentity.Type
       name,
       revision: identity.fixtureDigest,
     })),
-  });
+  })
 
 export const performanceMessage = (phase: number) =>
-  `Order update ${phase}: quote ${phase + 2} lamps. Read both current tools, compute the order and preserve the previous completed order total.`;
+  `Order update ${phase}: quote ${
+    phase + 2
+  } lamps. Read both current tools, compute the order and preserve the previous completed order total.`
 
 export const expectedPerformanceOutput = (phase: number): typeof PerformanceOutput.Type => ({
-  sku: "lamp",
+  sku: 'lamp',
   units: phase + 2,
   unitPriceCents: 3_700,
   totalCents: (phase + 2) * 3_700,
@@ -145,4 +147,4 @@ export const expectedPerformanceOutput = (phase: number): typeof PerformanceOutp
   priceEvidence: `price-${phase}-q7`,
   stockEvidence: `stock-${phase}-m9`,
   previousTotalCents: phase === 0 ? null : (phase + 1) * 3_700,
-});
+})

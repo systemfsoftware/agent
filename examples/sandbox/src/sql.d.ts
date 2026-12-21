@@ -1,5 +1,5 @@
-declare module "*.sql" {
-  const sql: string;
+declare module '*.sql' {
+  const sql: string
 
-  export default sql;
+  export default sql
 }

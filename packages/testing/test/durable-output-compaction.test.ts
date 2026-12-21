@@ -1,41 +1,41 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { expect, layer } from "@effect/vitest";
-import { MemorySubmissionLedgerLive } from "@yielded/agent-storage-memory/memory-submission-ledger";
-import { MemoryThreadStoreLive } from "@yielded/agent-storage-memory/memory-thread-store";
-import * as Agent from "@yielded/agent/agent";
-import { CompactionPolicy } from "@yielded/agent/agent-policy";
-import { CLEARED_TOOL_RESULT, CONTEXT_ROLLOVER_PREFIX } from "@yielded/agent/compaction";
-import { ContextRolloverRequest, ContextRolloverTool } from "@yielded/agent/context-window";
-import { DurableAgentRuntime, DurableRuntimeConfig } from "@yielded/agent/durable-agent-runtime";
-import { DurableRuntimeFailpointError } from "@yielded/agent/durable-failpoint";
-import { ToolExecutionClass } from "@yielded/agent/durable-step";
-import { ThreadId } from "@yielded/agent/identifiers";
-import * as Output from "@yielded/agent/output";
-import { DefinitionDigests, DeploymentId, Digest, ProducerId } from "@yielded/agent/records";
-import { projectRunJournal, runIdForSubmission } from "@yielded/agent/run-journal";
-import { RunToolAuthorization } from "@yielded/agent/run-options";
-import { layer as runStorageLayer } from "@yielded/agent/run-storage";
-import { IdempotencyKey, Principal } from "@yielded/agent/submission-ledger";
-import { DurableRuntimeFailpointTestControl } from "@yielded/agent/testing/durable-failpoint-test-control";
-import { ThreadRead, ThreadStore } from "@yielded/agent/thread-store";
-import { ToolReconciler } from "@yielded/agent/tool-reconciler";
-import { WakeScheduler } from "@yielded/agent/wake-scheduler";
-import * as LanguageModel from "effect/ai/LanguageModel";
-import * as Model from "effect/ai/Model";
-import * as Prompt from "effect/ai/Prompt";
-import type * as Response from "effect/ai/Response";
-import * as Tool from "effect/ai/Tool";
-import * as Toolkit from "effect/ai/Toolkit";
-import * as Cause from "effect/Cause";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
+import { expect, layer } from '@effect/vitest'
+import { MemorySubmissionLedgerLive } from '@systemfsoftware/agent-storage-memory/memory-submission-ledger'
+import { MemoryThreadStoreLive } from '@systemfsoftware/agent-storage-memory/memory-thread-store'
+import * as Agent from '@systemfsoftware/agent/agent'
+import { CompactionPolicy } from '@systemfsoftware/agent/agent-policy'
+import { CLEARED_TOOL_RESULT, CONTEXT_ROLLOVER_PREFIX } from '@systemfsoftware/agent/compaction'
+import { ContextRolloverRequest, ContextRolloverTool } from '@systemfsoftware/agent/context-window'
+import { DurableAgentRuntime, DurableRuntimeConfig } from '@systemfsoftware/agent/durable-agent-runtime'
+import { DurableRuntimeFailpointError } from '@systemfsoftware/agent/durable-failpoint'
+import { ToolExecutionClass } from '@systemfsoftware/agent/durable-step'
+import { ThreadId } from '@systemfsoftware/agent/identifiers'
+import * as Output from '@systemfsoftware/agent/output'
+import { DefinitionDigests, DeploymentId, Digest, ProducerId } from '@systemfsoftware/agent/records'
+import { projectRunJournal, runIdForSubmission } from '@systemfsoftware/agent/run-journal'
+import { RunToolAuthorization } from '@systemfsoftware/agent/run-options'
+import { layer as runStorageLayer } from '@systemfsoftware/agent/run-storage'
+import { IdempotencyKey, Principal } from '@systemfsoftware/agent/submission-ledger'
+import { DurableRuntimeFailpointTestControl } from '@systemfsoftware/agent/testing/durable-failpoint-test-control'
+import { ThreadRead, ThreadStore } from '@systemfsoftware/agent/thread-store'
+import { ToolReconciler } from '@systemfsoftware/agent/tool-reconciler'
+import { WakeScheduler } from '@systemfsoftware/agent/wake-scheduler'
+import * as LanguageModel from 'effect/ai/LanguageModel'
+import * as Model from 'effect/ai/Model'
+import * as Prompt from 'effect/ai/Prompt'
+import type * as Response from 'effect/ai/Response'
+import * as Tool from 'effect/ai/Tool'
+import * as Toolkit from 'effect/ai/Toolkit'
+import * as Cause from 'effect/Cause'
+import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 
-const digest = Digest.make("a".repeat(64));
-const definitions = DefinitionDigests.make({ agent: digest, model: digest, tools: digest });
+const digest = Digest.make('a'.repeat(64))
+const definitions = DefinitionDigests.make({ agent: digest, model: digest, tools: digest })
 
 const testLayer = DurableAgentRuntime.layer.pipe(
   Layer.provide(runStorageLayer),
@@ -47,28 +47,28 @@ const testLayer = DurableAgentRuntime.layer.pipe(
       RunToolAuthorization.allowAll,
       DurableRuntimeFailpointTestControl.layer,
       DurableRuntimeConfig.layer({
-        deploymentId: DeploymentId.make("output-compaction"),
-        producerId: ProducerId.make("output-compaction"),
+        deploymentId: DeploymentId.make('output-compaction'),
+        producerId: ProducerId.make('output-compaction'),
       }),
     ).pipe(Layer.provideMerge(NodeCrypto.layer)),
   ),
-);
+)
 
 const submitOptions = (id: string) => ({
   threadId: ThreadId.make(id),
-  principal: Principal.make("output-compaction"),
+  principal: Principal.make('output-compaction'),
   idempotencyKey: IdempotencyKey.make(id),
   definitions,
-});
+})
 
-const usage = { inputTokens: { total: 1_300 }, outputTokens: { total: 10 } };
+const usage = { inputTokens: { total: 1_300 }, outputTokens: { total: 10 } }
 
 const finalParts = (text: string): ReadonlyArray<Response.StreamPartEncoded> => [
-  { type: "text-start", id: "answer" },
-  { type: "text-delta", id: "answer", delta: text },
-  { type: "text-end", id: "answer" },
-  { type: "finish", reason: "stop", usage },
-];
+  { type: 'text-start', id: 'answer' },
+  { type: 'text-delta', id: 'answer', delta: text },
+  { type: 'text-end', id: 'answer' },
+  { type: 'finish', reason: 'stop', usage },
+]
 
 const callParts = (
   id: string,
@@ -76,77 +76,77 @@ const callParts = (
   params: Schema.Json,
   inputTokens = 100,
 ): ReadonlyArray<Response.StreamPartEncoded> => [
-  { type: "tool-call", id, name, params, providerExecuted: false },
+  { type: 'tool-call', id, name, params, providerExecuted: false },
   {
-    type: "finish",
-    reason: "tool-calls",
+    type: 'finish',
+    reason: 'tool-calls',
     usage: { ...usage, inputTokens: { total: inputTokens } },
   },
-];
+]
 
 // Model calls and captured requests outlive rebuilt Layers across Attempts.
 const scriptedModel = (script: (call: number) => ReadonlyArray<Response.StreamPartEncoded>) => {
-  const prompts: Array<Prompt.Prompt> = [];
+  const prompts: Array<Prompt.Prompt> = []
 
   const model = Model.make(
-    "test",
-    "output-compaction",
+    'test',
+    'output-compaction',
     Layer.effect(
       LanguageModel.LanguageModel,
       LanguageModel.make({
         generateText: () => Effect.succeed([]),
         streamText: (request) => {
-          const call = prompts.length;
+          const call = prompts.length
 
-          prompts.push(request.prompt);
+          prompts.push(request.prompt)
 
-          return Stream.fromIterable(script(call));
+          return Stream.fromIterable(script(call))
         },
       }),
     ),
-  );
+  )
 
-  return { model, prompts };
-};
+  return { model, prompts }
+}
 
-const readLog = Effect.fn("readLog")(function* (threadId: ThreadId) {
-  const store = yield* ThreadStore;
+const readLog = Effect.fn('readLog')(function*(threadId: ThreadId) {
+  const store = yield* ThreadStore
 
-  return yield* store.read(ThreadRead.make({ threadId, limit: 1_024 })).pipe(Stream.runCollect);
-});
+  return yield* store.read(ThreadRead.make({ threadId, limit: 1_024 })).pipe(Stream.runCollect)
+})
 
 const results = (prompt: Prompt.Prompt) =>
   prompt.content.flatMap((message) =>
-    typeof message.content === "string"
+    typeof message.content === 'string'
       ? []
-      : message.content.flatMap((part) => (part.type === "tool-result" ? [part.result] : [])),
-  );
+      : message.content.flatMap((part) => (part.type === 'tool-result' ? [part.result] : []))
+  )
 
 const expectCrash = <A, E>(exit: Exit.Exit<A, E>) => {
-  expect(Exit.isFailure(exit)).toBe(true);
-  if (Exit.isSuccess(exit)) throw new Error("Expected the crash failpoint");
-  const failure = Cause.findErrorOption(exit.cause);
+  expect(Exit.isFailure(exit)).toBe(true)
+  if (Exit.isSuccess(exit)) throw new Error('Expected the crash failpoint')
+  const failure = Cause.findErrorOption(exit.cause)
 
   expect(Option.isSome(failure) && Schema.is(DurableRuntimeFailpointError)(failure.value)).toBe(
     true,
-  );
-};
+  )
+}
 
-layer(testLayer)("durable output and current-Run pruning", (it) => {
+layer(testLayer)('durable output and current-Run pruning', (it) => {
   // https://github.com/yielded-dev/agent/issues/745
   it.effect(
-    "keeps replying when summary retention falls between a user message and its reply",
+    'keeps replying when summary retention falls between a user message and its reply',
     () =>
-      Effect.gen(function* () {
-        const runtime = yield* DurableAgentRuntime;
-        const reply = "lorem ipsum dolor sit amet ".repeat(150);
-        const scripted = scriptedModel(() => finalParts(reply));
+      Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const reply = 'lorem ipsum dolor sit amet '.repeat(150)
+        const scripted = scriptedModel(() => finalParts(reply))
 
         const agent = Agent.withModel(
-          Agent.make("compaction-chat", {
+          Agent.make('compaction-chat', {
             input: Schema.Struct({ text: Schema.String }),
             output: Output.text(Schema.String),
-            instructions: "Reply in detail.",
+            instructions: 'Reply in detail.',
             toolkit: Toolkit.empty,
             policy: {
               contextTokenLimit: 6_000,
@@ -154,9 +154,9 @@ layer(testLayer)("durable output and current-Run pruning", (it) => {
             },
           }),
           scripted.model,
-        );
+        )
 
-        const options = submitOptions("compaction-chat");
+        const options = submitOptions('compaction-chat')
 
         for (let message = 1; message <= 10; message++) {
           const receipt = yield* runtime.submit(
@@ -166,222 +166,221 @@ layer(testLayer)("durable output and current-Run pruning", (it) => {
               ...options,
               idempotencyKey: IdempotencyKey.make(`message-${message}`),
             },
-          );
+          )
 
-          const settled = yield* runtime.processThread(agent, receipt.threadId);
+          const settled = yield* runtime.processThread(agent, receipt.threadId)
 
-          expect(settled).toHaveLength(1);
+          expect(settled).toHaveLength(1)
           expect(
             settled[0]?.outcome,
-            `message ${message}: ${settled[0]?.failure?.message ?? "no failure"}`,
-          ).toBe("completed");
+            `message ${message}: ${settled[0]?.failure?.message ?? 'no failure'}`,
+          ).toBe('completed')
         }
-        const records = yield* readLog(options.threadId);
+        const records = yield* readLog(options.threadId)
 
         expect(
-          records.filter(({ record }) => record.payload._tag === "CompactionCreated").length,
-        ).toBeGreaterThan(1);
+          records.filter(({ record }) => record.payload._tag === 'CompactionCreated').length,
+        ).toBeGreaterThan(1)
 
-        const finalPrompt = scripted.prompts.at(-1) ?? Prompt.empty;
+        const finalPrompt = scripted.prompts.at(-1) ?? Prompt.empty
 
         expect(
-          finalPrompt.content.filter((message) => message.role !== "system").slice(-5, -1),
+          finalPrompt.content.filter((message) => message.role !== 'system').slice(-5, -1),
         ).toEqual([
           Prompt.userMessage({ content: [Prompt.textPart({ text: '{"text":"message 8"}' })] }),
           Prompt.assistantMessage({ content: [Prompt.textPart({ text: reply })] }),
           Prompt.userMessage({ content: [Prompt.textPart({ text: '{"text":"message 9"}' })] }),
           Prompt.assistantMessage({ content: [Prompt.textPart({ text: reply })] }),
-        ]);
+        ])
       }),
-  );
+  )
 
   {
-    const text = '  Committed once.\n"Keep these quotes."  ' as const;
+    const text = '  Committed once.\n"Keep these quotes."  ' as const
 
-    it.effect(`replays canonical plain text without another model call (${"verbatim"})`, () =>
-      Effect.gen(function* () {
-        const runtime = yield* DurableAgentRuntime;
-        const control = yield* DurableRuntimeFailpointTestControl;
-        const scripted = scriptedModel(() => finalParts(text));
+    it.effect(`replays canonical plain text without another model call (${'verbatim'})`, () =>
+      Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const control = yield* DurableRuntimeFailpointTestControl
+        const scripted = scriptedModel(() => finalParts(text))
 
         const agent = Agent.withModel(
-          Agent.make("durable-text", {
+          Agent.make('durable-text', {
             input: Schema.String,
             output: Output.text(Schema.String.check(Schema.isMaxLength(100))),
-            instructions: "Reply in plain text.",
+            instructions: 'Reply in plain text.',
             toolkit: Toolkit.empty,
           }),
           scripted.model,
-        );
+        )
 
-        const receipt = yield* runtime.submit(agent, "reply", submitOptions(`text-${text.length}`));
+        const receipt = yield* runtime.submit(agent, 'reply', submitOptions(`text-${text.length}`))
 
         yield* control.setHandler((location) =>
-          location === "turn:after-canonical-append"
+          location === 'turn:after-canonical-append'
             ? Effect.fail(DurableRuntimeFailpointError.make({ location }))
-            : Effect.void,
-        );
+            : Effect.void
+        )
         expectCrash(
           yield* runtime
             .processThread(agent, receipt.threadId)
             .pipe(Effect.exit, Effect.ensuring(control.clear)),
-        );
-        const settled = yield* runtime.processThread(agent, receipt.threadId);
+        )
+        const settled = yield* runtime.processThread(agent, receipt.threadId)
 
-        expect(settled).toHaveLength(1);
-        expect(settled[0]?.outcome).toBe("completed");
-        expect(scripted.prompts).toHaveLength(1);
-        const records = yield* readLog(receipt.threadId);
+        expect(settled).toHaveLength(1)
+        expect(settled[0]?.outcome).toBe('completed')
+        expect(scripted.prompts).toHaveLength(1)
+        const records = yield* readLog(receipt.threadId)
 
         expect(
           records
-            .filter(({ record }) => record.payload._tag === "SubmissionSettled")
+            .filter(({ record }) => record.payload._tag === 'SubmissionSettled')
             .map(({ record }) => record.payload),
-        ).toEqual([expect.objectContaining({ result: text })]);
-      }),
-    );
+        ).toEqual([expect.objectContaining({ result: text })])
+      }))
   }
 
   {
-    const rollover = true as const;
+    const rollover = true as const
 
     {
-      const barrier = "compaction:after-canonical-append" as const;
+      const barrier = 'compaction:after-canonical-append' as const
 
       it.effect(
         `prunes settled current-Run results across ${barrier}, prior rollover=${rollover}`,
         () =>
-          Effect.gen(function* () {
-            const runtime = yield* DurableAgentRuntime;
-            const control = yield* DurableRuntimeFailpointTestControl;
+          Effect.gen(function*() {
+            const runtime = yield* DurableAgentRuntime
+            const control = yield* DurableRuntimeFailpointTestControl
 
             const toolkit = Toolkit.make(
-              Tool.make("search", {
+              Tool.make('search', {
                 parameters: Schema.Struct({}),
                 success: Schema.String,
-              }).annotate(ToolExecutionClass, "readonly"),
-              Tool.make("new_context", {
+              }).annotate(ToolExecutionClass, 'readonly'),
+              Tool.make('new_context', {
                 parameters: ContextRolloverRequest,
                 success: ContextRolloverRequest,
               })
-                .annotate(ToolExecutionClass, "readonly")
+                .annotate(ToolExecutionClass, 'readonly')
                 .annotate(ContextRolloverTool, true),
-            );
+            )
 
             const evidence = [
-              "OLD-EVIDENCE " + "a".repeat(4_000),
-              "NEWEST-EVIDENCE " + "b".repeat(4_000),
-            ];
+              'OLD-EVIDENCE ' + 'a'.repeat(4_000),
+              'NEWEST-EVIDENCE ' + 'b'.repeat(4_000),
+            ]
 
-            let executions = 0;
+            let executions = 0
 
             const handlers = toolkit.toLayer({
-              search: () => Effect.sync(() => evidence[executions++] ?? "Unexpected replay"),
+              search: () => Effect.sync(() => evidence[executions++] ?? 'Unexpected replay'),
               new_context: Effect.succeed,
-            });
+            })
 
             const scripted = scriptedModel((call) => {
-              if (rollover && call === 0)
-                return callParts("window", "new_context", {
-                  handoff: "Continue the original objective.",
-                });
-              const search = call - 1;
+              if (rollover && call === 0) {
+                return callParts('window', 'new_context', {
+                  handoff: 'Continue the original objective.',
+                })
+              }
+              const search = call - 1
 
               return search < 2
-                ? callParts(`search-${search}`, "search", {}, search === 0 ? 100 : 1_800)
-                : finalParts("Finished.");
-            });
+                ? callParts(`search-${search}`, 'search', {}, search === 0 ? 100 : 1_800)
+                : finalParts('Finished.')
+            })
 
             const agent = Agent.withModel(
-              Agent.make("durable-pruning", {
+              Agent.make('durable-pruning', {
                 input: Schema.String,
                 output: Output.text(Schema.String),
-                instructions: "Complete the original objective.",
+                instructions: 'Complete the original objective.',
                 toolkit,
                 policy: {
                   maxTurns: 6,
                   maxToolCalls: 5,
                   contextTokenLimit: 2_400,
-                  compaction: { mode: "prune", keepRecentTokens: 20_000 },
+                  compaction: { mode: 'prune', keepRecentTokens: 20_000 },
                 },
               }),
               scripted.model,
-            );
+            )
 
             const receipt = yield* runtime.submit(
               agent,
-              "ORIGINAL-INPUT",
+              'ORIGINAL-INPUT',
               submitOptions(`prune-${rollover}-${barrier}`),
-            );
+            )
 
             const process = runtime
               .processThread(agent, receipt.threadId)
-              .pipe(Effect.provide(handlers));
+              .pipe(Effect.provide(handlers))
 
             yield* control.setHandler((location) =>
               location === barrier && executions === 2
                 ? Effect.fail(DurableRuntimeFailpointError.make({ location }))
-                : Effect.void,
-            );
-            const firstAttempt = yield* process.pipe(Effect.exit, Effect.ensuring(control.clear));
+                : Effect.void
+            )
+            const firstAttempt = yield* process.pipe(Effect.exit, Effect.ensuring(control.clear))
 
-            expectCrash(firstAttempt);
-            const before = yield* readLog(receipt.threadId);
+            expectCrash(firstAttempt)
+            const before = yield* readLog(receipt.threadId)
 
             const beforePrunes = before.filter(
               ({ record }) =>
-                record.payload._tag === "CompactionCreated" &&
-                record.payload.kind === "clear-tool-results",
-            );
+                record.payload._tag === 'CompactionCreated' &&
+                record.payload.kind === 'clear-tool-results',
+            )
 
-            expect(beforePrunes).toHaveLength(1);
-            expect(executions).toBe(2);
-            const settled = yield* process;
+            expect(beforePrunes).toHaveLength(1)
+            expect(executions).toBe(2)
+            const settled = yield* process
 
-            expect(settled[0]?.outcome).toBe("completed");
-            expect(executions).toBe(2);
-            expect(scripted.prompts).toHaveLength(4);
-            const finalPrompt = scripted.prompts.at(-1) ?? Prompt.empty;
+            expect(settled[0]?.outcome).toBe('completed')
+            expect(executions).toBe(2)
+            expect(scripted.prompts).toHaveLength(4)
+            const finalPrompt = scripted.prompts.at(-1) ?? Prompt.empty
 
-            expect(results(finalPrompt)).toEqual([CLEARED_TOOL_RESULT, evidence[1]]);
-            expect(JSON.stringify(finalPrompt)).toContain("ORIGINAL-INPUT");
-            expect(JSON.stringify(finalPrompt)).toContain("Complete the original objective.");
+            expect(results(finalPrompt)).toEqual([CLEARED_TOOL_RESULT, evidence[1]])
+            expect(JSON.stringify(finalPrompt)).toContain('ORIGINAL-INPUT')
+            expect(JSON.stringify(finalPrompt)).toContain('Complete the original objective.')
             expect(
               finalPrompt.content.some(
                 (message) =>
-                  message.role === "user" &&
+                  message.role === 'user' &&
                   message.content.some(
-                    (part) => part.type === "text" && part.text.startsWith(CONTEXT_ROLLOVER_PREFIX),
+                    (part) => part.type === 'text' && part.text.startsWith(CONTEXT_ROLLOVER_PREFIX),
                   ),
               ),
-            ).toBe(rollover);
-            const records = yield* readLog(receipt.threadId);
+            ).toBe(rollover)
+            const records = yield* readLog(receipt.threadId)
 
             const prunes = records.filter(
               ({ record }) =>
-                record.payload._tag === "CompactionCreated" &&
-                record.payload.kind === "clear-tool-results",
-            );
+                record.payload._tag === 'CompactionCreated' &&
+                record.payload.kind === 'clear-tool-results',
+            )
 
-            expect(prunes).toHaveLength(1);
+            expect(prunes).toHaveLength(1)
 
             const oldResult = records.find(
-              ({ record }) =>
-                record.payload._tag === "ToolCallSettled" && record.payload.result === evidence[0],
-            );
+              ({ record }) => record.payload._tag === 'ToolCallSettled' && record.payload.result === evidence[0],
+            )
 
-            expect(prunes[0]?.record.payload).toMatchObject({ coversThrough: oldResult?.sequence });
-            expect(JSON.stringify(records)).toContain(evidence[0]);
+            expect(prunes[0]?.record.payload).toMatchObject({ coversThrough: oldResult?.sequence })
+            expect(JSON.stringify(records)).toContain(evidence[0])
 
             const replay = yield* projectRunJournal(
               records,
               runIdForSubmission(receipt.submissionId),
-            );
+            )
 
-            expect(results(replay.prompt)).toEqual([CLEARED_TOOL_RESULT, evidence[1]]);
-            expect(replay.usage.inputTokens).toBe(3_300);
+            expect(results(replay.prompt)).toEqual([CLEARED_TOOL_RESULT, evidence[1]])
+            expect(replay.usage.inputTokens).toBe(3_300)
           }),
-      );
+      )
     }
   }
-});
+})

@@ -93,7 +93,7 @@ export CHECKOUT_RUN_ID="checkout-$(openssl rand -hex 6)"
 export CHECKOUT_TOKEN="$(openssl rand -hex 32)"
 export CHECKOUT_PASSWORD="$(openssl rand -hex 32)"
 export CHECKOUT_MODEL=gpt-6-luna
-vp run --no-cache -F @yielded/agent-example-browser-run-worker-proof prove:live
+pnpm run --no-cache -F @systemfsoftware/agent-example-browser-run-worker-proof prove:live
 ```
 
 Missing configuration, a dirty checkout, a mismatched SHA, an existing report, or an
@@ -134,7 +134,7 @@ Keep the same clean revision, environment, and report.
 Recovery performs closure and retirement only:
 
 ```sh
-CHECKOUT_CLEANUP=true vp run --no-cache -F @yielded/agent-example-browser-run-worker-proof prove:live
+CHECKOUT_CLEANUP=true pnpm run --no-cache -F @systemfsoftware/agent-example-browser-run-worker-proof prove:live
 ```
 
 Recovery never deploys or calls `/run`. An absent owner is acceptable after recorded

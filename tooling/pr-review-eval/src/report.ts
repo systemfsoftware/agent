@@ -1,5 +1,5 @@
-import { ReviewFinding, ReviewFollowUp, type ReviewOutcome } from "@yielded/agent-pr-review/review";
-import { Effect, Schema } from "effect";
+import { ReviewFinding, ReviewFollowUp, type ReviewOutcome } from '@systemfsoftware/agent-pr-review/review'
+import { Effect, Schema } from 'effect'
 
 import {
   type EvalCase,
@@ -16,16 +16,16 @@ import {
   EvalTrialCount,
   EvalVariantConfiguration,
   EvalVariantId,
-} from "./contracts.ts";
-import { digestText } from "./corpus.ts";
-import type { EvalFindingJudgment, EvalJudgmentSet } from "./judgments.ts";
+} from './contracts'
+import { digestText } from './corpus'
+import type { EvalFindingJudgment, EvalJudgmentSet } from './judgments'
 
-export class EvalReportError extends Schema.TaggedError<EvalReportError>()("EvalReportError", {
+export class EvalReportError extends Schema.TaggedError<EvalReportError>()('EvalReportError', {
   message: Schema.NonEmptyString.check(Schema.isMaxLength(4_096)),
 }) {}
 
-export const EvalMetricStatus = Schema.Literals(["measured", "unresolved", "not-applicable"]);
-export type EvalMetricStatus = typeof EvalMetricStatus.Type;
+export const EvalMetricStatus = Schema.Literals(['measured', 'unresolved', 'not-applicable'])
+export type EvalMetricStatus = typeof EvalMetricStatus.Type
 
 const RateFields = Schema.Struct({
   numerator: Schema.Natural,
@@ -35,17 +35,17 @@ const RateFields = Schema.Struct({
   Schema.makeFilter(
     (rate) =>
       rate.numerator <= rate.denominator &&
-      (rate.status === "measured"
+      (rate.status === 'measured'
         ? rate.denominator > 0
-        : rate.status === "not-applicable"
-          ? rate.denominator === 0
-          : true),
-    { title: "Metric rate counts and status are consistent" },
+        : rate.status === 'not-applicable'
+        ? rate.denominator === 0
+        : true),
+    { title: 'Metric rate counts and status are consistent' },
   ),
-);
+)
 
 export class EvalRate extends Schema.Class<EvalRate>(
-  "@effect-agent/example-pr-review-eval/EvalRate",
+  '@effect-agent/example-pr-review-eval/EvalRate',
 )(RateFields) {}
 
 const FindingQualityFields = Schema.Struct({
@@ -57,27 +57,26 @@ const FindingQualityFields = Schema.Struct({
 }).check(
   Schema.makeFilter(
     (quality) => {
-      const denominator = quality.valid + quality.invalid;
+      const denominator = quality.valid + quality.invalid
 
-      const expectedStatus =
-        quality.unclear + quality.unjudged > 0
-          ? "unresolved"
-          : denominator === 0
-            ? "not-applicable"
-            : "measured";
+      const expectedStatus = quality.unclear + quality.unjudged > 0
+        ? 'unresolved'
+        : denominator === 0
+        ? 'not-applicable'
+        : 'measured'
 
       return (
         quality.precision.numerator === quality.valid &&
         quality.precision.denominator === denominator &&
         quality.precision.status === expectedStatus
-      );
+      )
     },
-    { title: "Finding counts and precision are consistent" },
+    { title: 'Finding counts and precision are consistent' },
   ),
-);
+)
 
 export class EvalFindingQuality extends Schema.Class<EvalFindingQuality>(
-  "@effect-agent/example-pr-review-eval/EvalFindingQuality",
+  '@effect-agent/example-pr-review-eval/EvalFindingQuality',
 )(FindingQualityFields) {}
 
 const BlockingFindingQualityFields = Schema.Struct({
@@ -88,27 +87,26 @@ const BlockingFindingQualityFields = Schema.Struct({
 }).check(
   Schema.makeFilter(
     (quality) => {
-      const denominator = quality.aligned + quality.overstated;
+      const denominator = quality.aligned + quality.overstated
 
-      const expectedStatus =
-        quality.unresolved > 0 ? "unresolved" : denominator === 0 ? "not-applicable" : "measured";
+      const expectedStatus = quality.unresolved > 0 ? 'unresolved' : denominator === 0 ? 'not-applicable' : 'measured'
 
       return (
         quality.precision.numerator === quality.aligned &&
         quality.precision.denominator === denominator &&
         quality.precision.status === expectedStatus
-      );
+      )
     },
-    { title: "Blocking-finding counts and precision are consistent" },
+    { title: 'Blocking-finding counts and precision are consistent' },
   ),
-);
+)
 
 export class EvalBlockingFindingQuality extends Schema.Class<EvalBlockingFindingQuality>(
-  "@effect-agent/example-pr-review-eval/EvalBlockingFindingQuality",
+  '@effect-agent/example-pr-review-eval/EvalBlockingFindingQuality',
 )(BlockingFindingQualityFields) {}
 
 export class EvalFailureCount extends Schema.Class<EvalFailureCount>(
-  "@effect-agent/example-pr-review-eval/EvalFailureCount",
+  '@effect-agent/example-pr-review-eval/EvalFailureCount',
 )({
   errorTag: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
   count: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -147,7 +145,7 @@ const ResourceSummaryFields = Schema.Struct({
 }).check(
   Schema.makeFilter(
     (resources) => {
-      const failureTags = resources.failuresByTag.map((failure) => failure.errorTag);
+      const failureTags = resources.failuresByTag.map((failure) => failure.errorTag)
 
       return (
         resources.attemptedTrials ===
@@ -167,18 +165,18 @@ const ResourceSummaryFields = Schema.Struct({
         resources.measuredCompactionTrials <=
           resources.succeededTrials + resources.incompleteTrials &&
         resources.measuredResearchTrials <= resources.succeededTrials + resources.incompleteTrials
-      );
+      )
     },
-    { title: "Resource summary counts and token classes are consistent" },
+    { title: 'Resource summary counts and token classes are consistent' },
   ),
-);
+)
 
 export class EvalResourceSummary extends Schema.Class<EvalResourceSummary>(
-  "@effect-agent/example-pr-review-eval/EvalResourceSummary",
+  '@effect-agent/example-pr-review-eval/EvalResourceSummary',
 )(ResourceSummaryFields) {}
 
 export class EvalFindingReference extends Schema.Class<EvalFindingReference>(
-  "@effect-agent/example-pr-review-eval/EvalFindingReference",
+  '@effect-agent/example-pr-review-eval/EvalFindingReference',
 )({
   caseId: EvalCaseId,
   caseVersion: Schema.Literal(1),
@@ -190,7 +188,7 @@ export class EvalFindingReference extends Schema.Class<EvalFindingReference>(
 }) {}
 
 export class EvalLaterBlocker extends Schema.Class<EvalLaterBlocker>(
-  "@effect-agent/example-pr-review-eval/EvalLaterBlocker",
+  '@effect-agent/example-pr-review-eval/EvalLaterBlocker',
 )({
   caseId: EvalCaseId,
   defectId: EvalDefectId,
@@ -198,16 +196,16 @@ export class EvalLaterBlocker extends Schema.Class<EvalLaterBlocker>(
 }) {}
 
 export const EvalBlockerCaseStatus = Schema.Literals([
-  "complete",
-  "incomplete",
-  "unresolved",
-  "not-applicable",
-]);
+  'complete',
+  'incomplete',
+  'unresolved',
+  'not-applicable',
+])
 
-export type EvalBlockerCaseStatus = typeof EvalBlockerCaseStatus.Type;
+export type EvalBlockerCaseStatus = typeof EvalBlockerCaseStatus.Type
 
 export class EvalCaseQualityReport extends Schema.Class<EvalCaseQualityReport>(
-  "@effect-agent/example-pr-review-eval/EvalCaseQualityReport",
+  '@effect-agent/example-pr-review-eval/EvalCaseQualityReport',
 )({
   caseId: EvalCaseId,
   caseVersion: Schema.Literal(1),
@@ -244,12 +242,12 @@ const CaseCompletionFields = Schema.Struct({
 }).check(
   Schema.makeFilter(
     (summary) => summary.complete + summary.incomplete + summary.unresolved === summary.total,
-    { title: "Case completion counts equal the total" },
+    { title: 'Case completion counts equal the total' },
   ),
-);
+)
 
 export class EvalCaseCompletionSummary extends Schema.Class<EvalCaseCompletionSummary>(
-  "@effect-agent/example-pr-review-eval/EvalCaseCompletionSummary",
+  '@effect-agent/example-pr-review-eval/EvalCaseCompletionSummary',
 )(CaseCompletionFields) {}
 
 const CleanControlFields = Schema.Struct({
@@ -257,16 +255,16 @@ const CleanControlFields = Schema.Struct({
   total: Schema.Natural,
 }).check(
   Schema.makeFilter((summary) => summary.passed <= summary.total, {
-    title: "Clean-control passes do not exceed the total",
+    title: 'Clean-control passes do not exceed the total',
   }),
-);
+)
 
 export class EvalCleanControlSummary extends Schema.Class<EvalCleanControlSummary>(
-  "@effect-agent/example-pr-review-eval/EvalCleanControlSummary",
+  '@effect-agent/example-pr-review-eval/EvalCleanControlSummary',
 )(CleanControlFields) {}
 
 export class EvalVariantQualityReport extends Schema.Class<EvalVariantQualityReport>(
-  "@effect-agent/example-pr-review-eval/EvalVariantQualityReport",
+  '@effect-agent/example-pr-review-eval/EvalVariantQualityReport',
 )({
   configuration: EvalVariantConfiguration,
   defectRecall: EvalRate,
@@ -288,7 +286,7 @@ export class EvalVariantQualityReport extends Schema.Class<EvalVariantQualityRep
 }) {}
 
 export class EvalCaseIdentity extends Schema.Class<EvalCaseIdentity>(
-  "@effect-agent/example-pr-review-eval/EvalCaseIdentity",
+  '@effect-agent/example-pr-review-eval/EvalCaseIdentity',
 )({
   id: EvalCaseId,
   version: Schema.Literal(1),
@@ -297,7 +295,7 @@ export class EvalCaseIdentity extends Schema.Class<EvalCaseIdentity>(
 }) {}
 
 export class EvalQualityReport extends Schema.Class<EvalQualityReport>(
-  "@effect-agent/example-pr-review-eval/EvalQualityReport",
+  '@effect-agent/example-pr-review-eval/EvalQualityReport',
 )({
   version: Schema.Literal(7),
   observationSetDigest: EvalObservationSetDigest,
@@ -313,7 +311,7 @@ export class EvalQualityReport extends Schema.Class<EvalQualityReport>(
 
 const encodeObservationArray = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Array(EvalObservation)),
-);
+)
 
 const encodeOracleSet = Schema.encodeEffect(
   Schema.fromJsonString(
@@ -331,23 +329,23 @@ const encodeOracleSet = Schema.encodeEffect(
       ),
     }),
   ),
-);
+)
 
 const trialKey = (caseId: EvalCaseId, variantId: EvalVariantId, trial: number): string =>
-  `${caseId}\0${variantId}\0${trial}`;
+  `${caseId}\0${variantId}\0${trial}`
 
 const observationKey = (observation: EvalObservation): string =>
-  trialKey(observation.caseId, observation.variant.id, observation.trial);
+  trialKey(observation.caseId, observation.variant.id, observation.trial)
 
 const judgmentKey = (judgment: EvalFindingJudgment): string =>
-  `${judgment.caseId}\0${judgment.variantId}\0${judgment.trial}\0${judgment.findingIndex}`;
+  `${judgment.caseId}\0${judgment.variantId}\0${judgment.trial}\0${judgment.findingIndex}`
 
 const findingKey = (
   caseId: EvalCaseId,
   variantId: EvalVariantId,
   trial: number,
   findingIndex: number,
-): string => `${caseId}\0${variantId}\0${trial}\0${findingIndex}`;
+): string => `${caseId}\0${variantId}\0${trial}\0${findingIndex}`
 
 const sortedObservations = (observations: ReadonlyArray<EvalObservation>) =>
   [...observations].sort(
@@ -355,27 +353,23 @@ const sortedObservations = (observations: ReadonlyArray<EvalObservation>) =>
       left.caseId.localeCompare(right.caseId) ||
       left.variant.id.localeCompare(right.variant.id) ||
       left.trial - right.trial,
-  );
+  )
 
-export const digestObservationSet = Effect.fn("PrReviewEval.digestObservationSet")(function* (
+export const digestObservationSet = Effect.fn('PrReviewEval.digestObservationSet')(function*(
   observations: ReadonlyArray<EvalObservation>,
 ) {
   const encoded = yield* encodeObservationArray(sortedObservations(observations)).pipe(
-    Effect.mapError(() =>
-      EvalReportError.make({ message: "Eval observations failed canonical encoding" }),
-    ),
-  );
+    Effect.mapError(() => EvalReportError.make({ message: 'Eval observations failed canonical encoding' })),
+  )
 
-  const digest = yield* digestText(encoded);
+  const digest = yield* digestText(encoded)
 
   return yield* Schema.decodeEffect(EvalObservationSetDigest)(digest).pipe(
-    Effect.mapError(() =>
-      EvalReportError.make({ message: "Observation set digest failed validation" }),
-    ),
-  );
-});
+    Effect.mapError(() => EvalReportError.make({ message: 'Observation set digest failed validation' })),
+  )
+})
 
-export const digestEvalSuiteOracles = Effect.fn("PrReviewEval.digestEvalSuiteOracles")(function* (
+export const digestEvalSuiteOracles = Effect.fn('PrReviewEval.digestEvalSuiteOracles')(function*(
   suite: EvalSuite,
 ) {
   const encoded = yield* encodeOracleSet({
@@ -395,46 +389,44 @@ export const digestEvalSuiteOracles = Effect.fn("PrReviewEval.digestEvalSuiteOra
           : { expectedUnresolvedFollowUpIds: evalCase.expectedUnresolvedFollowUpIds }),
       })),
   }).pipe(
-    Effect.mapError(() =>
-      EvalReportError.make({ message: "Eval suite oracle failed canonical encoding" }),
-    ),
-  );
+    Effect.mapError(() => EvalReportError.make({ message: 'Eval suite oracle failed canonical encoding' })),
+  )
 
-  const digest = yield* digestText(encoded);
+  const digest = yield* digestText(encoded)
 
   return yield* Schema.decodeEffect(EvalOracleSetDigest)(digest).pipe(
-    Effect.mapError(() => EvalReportError.make({ message: "Oracle set digest failed validation" })),
-  );
-});
+    Effect.mapError(() => EvalReportError.make({ message: 'Oracle set digest failed validation' })),
+  )
+})
 
 const makeRate = (numerator: number, denominator: number, unresolved: boolean): EvalRate =>
   EvalRate.make({
     numerator,
     denominator,
-    status: unresolved ? "unresolved" : denominator === 0 ? "not-applicable" : "measured",
-  });
+    status: unresolved ? 'unresolved' : denominator === 0 ? 'not-applicable' : 'measured',
+  })
 
 const findingQuality = (findings: ReadonlyArray<IndexedFinding>): EvalFindingQuality => {
-  let valid = 0;
-  let invalid = 0;
-  let unclear = 0;
-  let unjudged = 0;
+  let valid = 0
+  let invalid = 0
+  let unclear = 0
+  let unjudged = 0
 
   for (const indexed of findings) {
     switch (indexed.judgment?.label) {
-      case "matches-expected":
-      case "new-valid":
-        valid += 1;
-        break;
-      case "invalid":
-        invalid += 1;
-        break;
-      case "unclear":
-        unclear += 1;
-        break;
+      case 'matches-expected':
+      case 'new-valid':
+        valid += 1
+        break
+      case 'invalid':
+        invalid += 1
+        break
+      case 'unclear':
+        unclear += 1
+        break
       case undefined:
-        unjudged += 1;
-        break;
+        unjudged += 1
+        break
     }
   }
 
@@ -444,8 +436,8 @@ const findingQuality = (findings: ReadonlyArray<IndexedFinding>): EvalFindingQua
     unclear,
     unjudged,
     precision: makeRate(valid, valid + invalid, unclear + unjudged > 0),
-  });
-};
+  })
+}
 
 const blockingFindingQuality = (
   findings: ReadonlyArray<IndexedFinding>,
@@ -453,34 +445,34 @@ const blockingFindingQuality = (
 ): EvalBlockingFindingQuality => {
   const expectedSeverity = new Map(
     evalCase.expectedDefects.map((defect) => [defect.id, defect.severity] as const),
-  );
+  )
 
-  let aligned = 0;
-  let overstated = 0;
-  let unresolved = 0;
+  let aligned = 0
+  let overstated = 0
+  let unresolved = 0
 
   for (const indexed of findings) {
-    if (indexed.reference.finding.severity !== "blocking") continue;
+    if (indexed.reference.finding.severity !== 'blocking') continue
     switch (indexed.judgment?.label) {
-      case "matches-expected":
+      case 'matches-expected':
         if (
           indexed.judgment.matchedDefectIds.some(
-            (defectId) => expectedSeverity.get(defectId) === "blocking",
+            (defectId) => expectedSeverity.get(defectId) === 'blocking',
           )
         ) {
-          aligned += 1;
+          aligned += 1
         } else {
-          overstated += 1;
+          overstated += 1
         }
-        break;
-      case "invalid":
-        overstated += 1;
-        break;
-      case "new-valid":
-      case "unclear":
+        break
+      case 'invalid':
+        overstated += 1
+        break
+      case 'new-valid':
+      case 'unclear':
       case undefined:
-        unresolved += 1;
-        break;
+        unresolved += 1
+        break
     }
   }
 
@@ -489,89 +481,89 @@ const blockingFindingQuality = (
     overstated,
     unresolved,
     precision: makeRate(aligned, aligned + overstated, unresolved > 0),
-  });
-};
+  })
+}
 
 const isIncompleteReview = (outcome: ReviewOutcome): boolean =>
-  outcome.incomplete === true || outcome.exhausted !== undefined;
+  outcome.incomplete === true || outcome.exhausted !== undefined
 
 const resourceSummary = (observations: ReadonlyArray<EvalObservation>): EvalResourceSummary => {
-  let succeededTrials = 0;
-  let incompleteTrials = 0;
-  let failedTrials = 0;
-  let turns = 0;
-  let inputTokens = 0;
-  let uncachedInputTokens = 0;
-  let cachedInputTokens = 0;
-  let cacheWriteInputTokens = 0;
-  let outputTokens = 0;
-  let costedSucceededTrials = 0;
-  let costedIncompleteTrials = 0;
-  let costedFailedTrials = 0;
-  let estimatedCostMicrousd = 0;
-  let elapsedMillis = 0;
-  let measuredCompactionTrials = 0;
-  let pruneCompactions = 0;
-  let rolloverCompactions = 0;
-  let summaryCompactions = 0;
-  let measuredResearchTrials = 0;
-  let researchDelegations = 0;
-  let researchStarted = 0;
-  let researchCompleted = 0;
-  let researchFailed = 0;
-  let researchInterrupted = 0;
-  let researchIncomplete = 0;
-  const failureCounts = new Map<string, number>();
+  let succeededTrials = 0
+  let incompleteTrials = 0
+  let failedTrials = 0
+  let turns = 0
+  let inputTokens = 0
+  let uncachedInputTokens = 0
+  let cachedInputTokens = 0
+  let cacheWriteInputTokens = 0
+  let outputTokens = 0
+  let costedSucceededTrials = 0
+  let costedIncompleteTrials = 0
+  let costedFailedTrials = 0
+  let estimatedCostMicrousd = 0
+  let elapsedMillis = 0
+  let measuredCompactionTrials = 0
+  let pruneCompactions = 0
+  let rolloverCompactions = 0
+  let summaryCompactions = 0
+  let measuredResearchTrials = 0
+  let researchDelegations = 0
+  let researchStarted = 0
+  let researchCompleted = 0
+  let researchFailed = 0
+  let researchInterrupted = 0
+  let researchIncomplete = 0
+  const failureCounts = new Map<string, number>()
 
   for (const observation of observations) {
-    elapsedMillis += observation.elapsedMillis;
-    if (observation.result._tag === "Failed") {
-      failedTrials += 1;
+    elapsedMillis += observation.elapsedMillis
+    if (observation.result._tag === 'Failed') {
+      failedTrials += 1
       failureCounts.set(
         observation.result.errorTag,
         (failureCounts.get(observation.result.errorTag) ?? 0) + 1,
-      );
+      )
       if (observation.result.estimatedCostMicrousd !== undefined) {
-        costedFailedTrials += 1;
-        estimatedCostMicrousd += observation.result.estimatedCostMicrousd;
+        costedFailedTrials += 1
+        estimatedCostMicrousd += observation.result.estimatedCostMicrousd
       }
-      continue;
+      continue
     }
-    const incomplete = isIncompleteReview(observation.result.outcome);
+    const incomplete = isIncompleteReview(observation.result.outcome)
 
-    if (incomplete) incompleteTrials += 1;
-    else succeededTrials += 1;
-    const { usage, compactions, research } = observation.result.outcome;
+    if (incomplete) incompleteTrials += 1
+    else succeededTrials += 1
+    const { usage, compactions, research } = observation.result.outcome
 
     if (compactions !== undefined) {
-      measuredCompactionTrials += 1;
+      measuredCompactionTrials += 1
       for (const compaction of compactions) {
-        if (compaction.kind === "rollover") rolloverCompactions += 1;
-        else if (compaction.kind === "summarize") summaryCompactions += 1;
-        else pruneCompactions += 1;
+        if (compaction.kind === 'rollover') rolloverCompactions += 1
+        else if (compaction.kind === 'summarize') summaryCompactions += 1
+        else pruneCompactions += 1
       }
     }
 
     if (research !== undefined) {
-      measuredResearchTrials += 1;
-      researchDelegations += research.delegations;
-      researchStarted += research.started;
-      researchCompleted += research.completed;
-      researchFailed += research.failed;
-      researchInterrupted += research.interrupted;
-      researchIncomplete += research.incomplete;
+      measuredResearchTrials += 1
+      researchDelegations += research.delegations
+      researchStarted += research.started
+      researchCompleted += research.completed
+      researchFailed += research.failed
+      researchInterrupted += research.interrupted
+      researchIncomplete += research.incomplete
     }
 
-    turns += observation.result.outcome.turns;
-    inputTokens += usage.inputTokens;
-    uncachedInputTokens += usage.uncachedInputTokens;
-    cachedInputTokens += usage.cachedInputTokens;
-    cacheWriteInputTokens += usage.cacheWriteInputTokens;
-    outputTokens += usage.outputTokens;
+    turns += observation.result.outcome.turns
+    inputTokens += usage.inputTokens
+    uncachedInputTokens += usage.uncachedInputTokens
+    cachedInputTokens += usage.cachedInputTokens
+    cacheWriteInputTokens += usage.cacheWriteInputTokens
+    outputTokens += usage.outputTokens
     if (usage.estimatedCostMicrousd !== undefined) {
-      if (incomplete) costedIncompleteTrials += 1;
-      else costedSucceededTrials += 1;
-      estimatedCostMicrousd += usage.estimatedCostMicrousd;
+      if (incomplete) costedIncompleteTrials += 1
+      else costedSucceededTrials += 1
+      estimatedCostMicrousd += usage.estimatedCostMicrousd
     }
   }
 
@@ -607,50 +599,48 @@ const resourceSummary = (observations: ReadonlyArray<EvalObservation>): EvalReso
     researchFailed,
     researchInterrupted,
     researchIncomplete,
-  });
-};
+  })
+}
 
 interface IndexedFinding {
-  readonly reference: EvalFindingReference;
-  readonly judgment: EvalFindingJudgment | undefined;
+  readonly reference: EvalFindingReference
+  readonly judgment: EvalFindingJudgment | undefined
 }
 
 interface ValidatedInputs {
-  readonly observationSetDigest: EvalObservationSetDigest;
-  readonly oracleSetDigest: EvalOracleSetDigest;
-  readonly runnerVersion: EvalRunnerVersion;
-  readonly trialCount: number;
-  readonly cases: ReadonlyArray<EvalCase>;
-  readonly configurations: ReadonlyMap<EvalVariantId, EvalVariantConfiguration>;
-  readonly observations: ReadonlyMap<string, EvalObservation>;
-  readonly judgments: ReadonlyMap<string, EvalFindingJudgment>;
+  readonly observationSetDigest: EvalObservationSetDigest
+  readonly oracleSetDigest: EvalOracleSetDigest
+  readonly runnerVersion: EvalRunnerVersion
+  readonly trialCount: number
+  readonly cases: ReadonlyArray<EvalCase>
+  readonly configurations: ReadonlyMap<EvalVariantId, EvalVariantConfiguration>
+  readonly observations: ReadonlyMap<string, EvalObservation>
+  readonly judgments: ReadonlyMap<string, EvalFindingJudgment>
 }
 
-const validateInputs = Effect.fn("PrReviewEval.validateReportInputs")(function* (
+const validateInputs = Effect.fn('PrReviewEval.validateReportInputs')(function*(
   suite: EvalSuite,
   observations: ReadonlyArray<EvalObservation>,
   expectedTrialCount: number,
   judgmentSet: EvalJudgmentSet | undefined,
 ) {
   const trialCount = yield* Schema.decodeEffect(EvalTrialCount)(expectedTrialCount).pipe(
-    Effect.mapError(() =>
-      EvalReportError.make({ message: "Declare the expected trial count between 1 and 20" }),
-    ),
-  );
+    Effect.mapError(() => EvalReportError.make({ message: 'Declare the expected trial count between 1 and 20' })),
+  )
 
   if (observations.length === 0) {
-    return yield* EvalReportError.make({ message: "At least one eval observation is required" });
+    return yield* EvalReportError.make({ message: 'At least one eval observation is required' })
   }
 
-  const cases = new Map(suite.cases.map((evalCase) => [evalCase.id, evalCase]));
-  const byKey = new Map<string, EvalObservation>();
-  const configurations = new Map<EvalVariantId, EvalVariantConfiguration>();
-  const encodedConfigurations = new Map<EvalVariantId, string>();
-  const sourceIdentities = new Map<EvalCaseId, string>();
-  const runnerVersions = new Set<EvalRunnerVersion>();
+  const cases = new Map(suite.cases.map((evalCase) => [evalCase.id, evalCase]))
+  const byKey = new Map<string, EvalObservation>()
+  const configurations = new Map<EvalVariantId, EvalVariantConfiguration>()
+  const encodedConfigurations = new Map<EvalVariantId, string>()
+  const sourceIdentities = new Map<EvalCaseId, string>()
+  const runnerVersions = new Set<EvalRunnerVersion>()
 
   for (const observation of observations) {
-    const evalCase = cases.get(observation.caseId);
+    const evalCase = cases.get(observation.caseId)
 
     if (
       evalCase === undefined ||
@@ -660,84 +650,83 @@ const validateInputs = Effect.fn("PrReviewEval.validateReportInputs")(function* 
     ) {
       return yield* EvalReportError.make({
         message: `Observation case identity is incompatible for ${observation.caseId}`,
-      });
+      })
     }
-    const key = observationKey(observation);
-    const sourceIdentity = JSON.stringify(observation.repositorySource ?? null);
-    const priorSource = sourceIdentities.get(observation.caseId);
+    const key = observationKey(observation)
+    const sourceIdentity = JSON.stringify(observation.repositorySource ?? null)
+    const priorSource = sourceIdentities.get(observation.caseId)
 
     if (priorSource !== undefined && priorSource !== sourceIdentity) {
       return yield* EvalReportError.make({
         message: `Case ${observation.caseId} has incompatible repository sources across variants`,
-      });
+      })
     }
-    sourceIdentities.set(observation.caseId, sourceIdentity);
+    sourceIdentities.set(observation.caseId, sourceIdentity)
 
     if (byKey.has(key)) {
-      return yield* EvalReportError.make({ message: `Duplicate eval observation ${key}` });
+      return yield* EvalReportError.make({ message: `Duplicate eval observation ${key}` })
     }
-    byKey.set(key, observation);
-    runnerVersions.add(observation.runnerVersion);
+    byKey.set(key, observation)
+    runnerVersions.add(observation.runnerVersion)
 
     const encoded = JSON.stringify(
       yield* Schema.encodeEffect(EvalVariantConfiguration)(observation.variant).pipe(Effect.orDie),
-    );
+    )
 
-    const existing = encodedConfigurations.get(observation.variant.id);
+    const existing = encodedConfigurations.get(observation.variant.id)
 
     if (existing !== undefined && existing !== encoded) {
       return yield* EvalReportError.make({
         message: `Variant ${observation.variant.id} has incompatible model configurations`,
-      });
+      })
     }
-    encodedConfigurations.set(observation.variant.id, encoded);
-    configurations.set(observation.variant.id, observation.variant);
+    encodedConfigurations.set(observation.variant.id, encoded)
+    configurations.set(observation.variant.id, observation.variant)
   }
 
   if (runnerVersions.size !== 1) {
     return yield* EvalReportError.make({
-      message: "A quality report cannot combine different runner versions",
-    });
+      message: 'A quality report cannot combine different runner versions',
+    })
   }
 
   for (const variantId of configurations.keys()) {
     for (const evalCase of suite.cases) {
       const trials = observations
         .filter(
-          (observation) =>
-            observation.variant.id === variantId && observation.caseId === evalCase.id,
+          (observation) => observation.variant.id === variantId && observation.caseId === evalCase.id,
         )
         .map((observation) => observation.trial)
-        .sort((left, right) => left - right);
+        .sort((left, right) => left - right)
 
       if (trials.length !== trialCount || trials.some((trial, index) => trial !== index + 1)) {
         return yield* EvalReportError.make({
           message: `Variant ${variantId} does not have the expected ${trialCount} trials for ${evalCase.id}`,
-        });
+        })
       }
     }
   }
 
-  const observationSetDigest = yield* digestObservationSet(observations);
-  const oracleSetDigest = yield* digestEvalSuiteOracles(suite);
+  const observationSetDigest = yield* digestObservationSet(observations)
+  const oracleSetDigest = yield* digestEvalSuiteOracles(suite)
 
   if (judgmentSet !== undefined && judgmentSet.observationSetDigest !== observationSetDigest) {
     return yield* EvalReportError.make({
-      message: "Judgments do not match the exact eval observation set",
-    });
+      message: 'Judgments do not match the exact eval observation set',
+    })
   }
 
   if (judgmentSet !== undefined && judgmentSet.oracleSetDigest !== oracleSetDigest) {
     return yield* EvalReportError.make({
-      message: "Judgments do not match the current eval suite oracle",
-    });
+      message: 'Judgments do not match the current eval suite oracle',
+    })
   }
 
-  const judgments = new Map<string, EvalFindingJudgment>();
+  const judgments = new Map<string, EvalFindingJudgment>()
 
   for (const judgment of judgmentSet?.judgments ?? []) {
-    const key = judgmentKey(judgment);
-    const matchedIds = judgment.matchedDefectIds;
+    const key = judgmentKey(judgment)
+    const matchedIds = judgment.matchedDefectIds
 
     if (
       judgments.has(key) ||
@@ -746,44 +735,44 @@ const validateInputs = Effect.fn("PrReviewEval.validateReportInputs")(function* 
       !Number.isSafeInteger(judgment.findingIndex) ||
       judgment.findingIndex < 0 ||
       new Set(matchedIds).size !== matchedIds.length ||
-      (judgment.label === "matches-expected" ? matchedIds.length === 0 : matchedIds.length > 0)
+      (judgment.label === 'matches-expected' ? matchedIds.length === 0 : matchedIds.length > 0)
     ) {
       return yield* EvalReportError.make({
         message: `Invalid or duplicate finding judgment ${key}`,
-      });
+      })
     }
-    const observation = byKey.get(trialKey(judgment.caseId, judgment.variantId, judgment.trial));
-    const evalCase = cases.get(judgment.caseId);
+    const observation = byKey.get(trialKey(judgment.caseId, judgment.variantId, judgment.trial))
+    const evalCase = cases.get(judgment.caseId)
 
     if (
       observation === undefined ||
       evalCase === undefined ||
       judgment.caseVersion !== evalCase.version ||
       judgment.inputDigest !== evalCase.inputDigest ||
-      observation.result._tag !== "Succeeded" ||
+      observation.result._tag !== 'Succeeded' ||
       judgment.findingIndex >= observation.result.outcome.report.findings.length
     ) {
       return yield* EvalReportError.make({
         message: `Finding judgment does not identify an emitted finding: ${key}`,
-      });
+      })
     }
-    const expectedIds = new Set(evalCase.expectedDefects.map((defect) => defect.id));
+    const expectedIds = new Set(evalCase.expectedDefects.map((defect) => defect.id))
 
     if (
-      judgment.label === "matches-expected" &&
+      judgment.label === 'matches-expected' &&
       judgment.matchedDefectIds.some((id) => !expectedIds.has(id))
     ) {
       return yield* EvalReportError.make({
         message: `Finding judgment ${key} names an unknown expected defect`,
-      });
+      })
     }
-    judgments.set(key, judgment);
+    judgments.set(key, judgment)
   }
 
-  const runnerVersion = runnerVersions.values().next().value;
+  const runnerVersion = runnerVersions.values().next().value
 
   if (runnerVersion === undefined) {
-    return yield* EvalReportError.make({ message: "Eval observation grid is empty" });
+    return yield* EvalReportError.make({ message: 'Eval observation grid is empty' })
   }
 
   return {
@@ -795,14 +784,14 @@ const validateInputs = Effect.fn("PrReviewEval.validateReportInputs")(function* 
     configurations,
     observations: byKey,
     judgments,
-  } satisfies ValidatedInputs;
-});
+  } satisfies ValidatedInputs
+})
 
 const indexFindings = (
   observation: EvalObservation,
   judgments: ReadonlyMap<string, EvalFindingJudgment>,
 ): ReadonlyArray<IndexedFinding> => {
-  if (observation.result._tag === "Failed") return [];
+  if (observation.result._tag === 'Failed') return []
 
   return observation.result.outcome.report.findings.map((finding, findingIndex) => {
     const key = findingKey(
@@ -810,7 +799,7 @@ const indexFindings = (
       observation.variant.id,
       observation.trial,
       findingIndex,
-    );
+    )
 
     return {
       reference: EvalFindingReference.make({
@@ -823,33 +812,33 @@ const indexFindings = (
         finding,
       }),
       judgment: judgments.get(key),
-    };
-  });
-};
+    }
+  })
+}
 
 const matchedDefects = (
   findings: ReadonlyArray<IndexedFinding>,
-  expectedDefects: EvalCase["expectedDefects"],
+  expectedDefects: EvalCase['expectedDefects'],
   requireBlockingSeverity: boolean,
 ): ReadonlySet<EvalDefectId> => {
-  const expectedIds = new Set(expectedDefects.map((defect) => defect.id));
+  const expectedIds = new Set(expectedDefects.map((defect) => defect.id))
 
-  const matched = new Set<EvalDefectId>();
+  const matched = new Set<EvalDefectId>()
 
   for (const indexed of findings) {
     if (
-      (requireBlockingSeverity && indexed.reference.finding.severity !== "blocking") ||
-      indexed.judgment?.label !== "matches-expected"
+      (requireBlockingSeverity && indexed.reference.finding.severity !== 'blocking') ||
+      indexed.judgment?.label !== 'matches-expected'
     ) {
-      continue;
+      continue
     }
     for (const defectId of indexed.judgment.matchedDefectIds) {
-      if (expectedIds.has(defectId)) matched.add(defectId);
+      if (expectedIds.has(defectId)) matched.add(defectId)
     }
   }
 
-  return matched;
-};
+  return matched
+}
 
 const caseReport = (
   evalCase: EvalCase,
@@ -857,114 +846,105 @@ const caseReport = (
   observations: ReadonlyArray<EvalObservation>,
   judgments: ReadonlyMap<string, EvalFindingJudgment>,
 ): EvalCaseQualityReport => {
-  const indexed = observations.flatMap((observation) => indexFindings(observation, judgments));
-  const firstFindings = indexed.filter((finding) => finding.reference.trial === 1);
+  const indexed = observations.flatMap((observation) => indexFindings(observation, judgments))
+  const firstFindings = indexed.filter((finding) => finding.reference.trial === 1)
 
   const expectedBlockers = evalCase.expectedDefects.filter(
-    (defect) => defect.severity === "blocking",
-  );
+    (defect) => defect.severity === 'blocking',
+  )
 
-  const firstFound = matchedDefects(firstFindings, evalCase.expectedDefects, false);
-  const firstDetected = matchedDefects(firstFindings, expectedBlockers, false);
-  const firstMatched = matchedDefects(firstFindings, expectedBlockers, true);
+  const firstFound = matchedDefects(firstFindings, evalCase.expectedDefects, false)
+  const firstDetected = matchedDefects(firstFindings, expectedBlockers, false)
+  const firstMatched = matchedDefects(firstFindings, expectedBlockers, true)
 
-  const firstQuality = findingQuality(firstFindings);
+  const firstQuality = findingQuality(firstFindings)
 
   const unresolvedBlockingFindings = firstFindings.filter(
     (finding) =>
-      finding.reference.finding.severity === "blocking" &&
-      (finding.judgment === undefined || finding.judgment.label === "unclear"),
-  );
+      finding.reference.finding.severity === 'blocking' &&
+      (finding.judgment === undefined || finding.judgment.label === 'unclear'),
+  )
 
-  const firstUnresolved =
-    firstMatched.size < expectedBlockers.length &&
-    firstObservation.result._tag === "Succeeded" &&
-    unresolvedBlockingFindings.length > 0;
+  const firstUnresolved = firstMatched.size < expectedBlockers.length &&
+    firstObservation.result._tag === 'Succeeded' &&
+    unresolvedBlockingFindings.length > 0
 
   const unresolvedDetectionFindings = firstFindings.filter(
-    (finding) => finding.judgment === undefined || finding.judgment.label === "unclear",
-  );
+    (finding) => finding.judgment === undefined || finding.judgment.label === 'unclear',
+  )
 
-  const firstDetectionUnresolved =
-    firstDetected.size < expectedBlockers.length &&
-    firstObservation.result._tag === "Succeeded" &&
-    unresolvedDetectionFindings.length > 0;
+  const firstDetectionUnresolved = firstDetected.size < expectedBlockers.length &&
+    firstObservation.result._tag === 'Succeeded' &&
+    unresolvedDetectionFindings.length > 0
 
-  const firstDefectsUnresolved =
-    firstFound.size < evalCase.expectedDefects.length &&
-    firstObservation.result._tag === "Succeeded" &&
-    unresolvedDetectionFindings.length > 0;
+  const firstDefectsUnresolved = firstFound.size < evalCase.expectedDefects.length &&
+    firstObservation.result._tag === 'Succeeded' &&
+    unresolvedDetectionFindings.length > 0
 
-  const firstIncomplete =
-    firstObservation.result._tag === "Succeeded" &&
-    isIncompleteReview(firstObservation.result.outcome);
+  const firstIncomplete = firstObservation.result._tag === 'Succeeded' &&
+    isIncompleteReview(firstObservation.result.outcome)
 
-  const expectedResolved = evalCase.expectedResolvedFollowUpIds;
-  const expectedUnresolved = evalCase.expectedUnresolvedFollowUpIds;
-  const hasResolutionOracle = expectedResolved !== undefined && expectedUnresolved !== undefined;
+  const expectedResolved = evalCase.expectedResolvedFollowUpIds
+  const expectedUnresolved = evalCase.expectedUnresolvedFollowUpIds
+  const hasResolutionOracle = expectedResolved !== undefined && expectedUnresolved !== undefined
 
-  const observedResolutions =
-    firstObservation.result._tag === "Succeeded"
-      ? (firstObservation.result.outcome.resolutions ?? []).map(({ id }) => id)
-      : [];
+  const observedResolutions = firstObservation.result._tag === 'Succeeded'
+    ? (firstObservation.result.outcome.resolutions ?? []).map(({ id }) => id)
+    : []
 
-  const observedIds = new Set(observedResolutions);
-  const resolvedIds = new Set(expectedResolved ?? []);
-  const missedResolvedFollowUpIds = (expectedResolved ?? []).filter((id) => !observedIds.has(id));
+  const observedIds = new Set(observedResolutions)
+  const resolvedIds = new Set(expectedResolved ?? [])
+  const missedResolvedFollowUpIds = (expectedResolved ?? []).filter((id) => !observedIds.has(id))
 
   const erroneouslyResolvedFollowUpIds = hasResolutionOracle
     ? [...new Set(observedResolutions.filter((id) => !resolvedIds.has(id)))]
-    : [];
+    : []
 
-  const canCreditResolutions =
-    hasResolutionOracle && firstObservation.result._tag === "Succeeded" && !firstIncomplete;
+  const canCreditResolutions = hasResolutionOracle && firstObservation.result._tag === 'Succeeded' && !firstIncomplete
 
   const resolutionStatus: EvalBlockerCaseStatus = !hasResolutionOracle
-    ? "not-applicable"
+    ? 'not-applicable'
     : !canCreditResolutions ||
         missedResolvedFollowUpIds.length > 0 ||
         erroneouslyResolvedFollowUpIds.length > 0
-      ? "incomplete"
-      : "complete";
+    ? 'incomplete'
+    : 'complete'
 
-  const blockerStatus: EvalBlockerCaseStatus =
-    expectedBlockers.length === 0
-      ? "not-applicable"
-      : firstObservation.result._tag === "Failed" || firstIncomplete
-        ? "incomplete"
-        : firstMatched.size === expectedBlockers.length
-          ? "complete"
-          : firstUnresolved
-            ? "unresolved"
-            : "incomplete";
+  const blockerStatus: EvalBlockerCaseStatus = expectedBlockers.length === 0
+    ? 'not-applicable'
+    : firstObservation.result._tag === 'Failed' || firstIncomplete
+    ? 'incomplete'
+    : firstMatched.size === expectedBlockers.length
+    ? 'complete'
+    : firstUnresolved
+    ? 'unresolved'
+    : 'incomplete'
 
-  const defectStatus: EvalBlockerCaseStatus =
-    evalCase.expectedDefects.length === 0
-      ? "not-applicable"
-      : firstObservation.result._tag === "Failed" || firstIncomplete
-        ? "incomplete"
-        : firstFound.size === evalCase.expectedDefects.length
-          ? "complete"
-          : firstDefectsUnresolved
-            ? "unresolved"
-            : "incomplete";
+  const defectStatus: EvalBlockerCaseStatus = evalCase.expectedDefects.length === 0
+    ? 'not-applicable'
+    : firstObservation.result._tag === 'Failed' || firstIncomplete
+    ? 'incomplete'
+    : firstFound.size === evalCase.expectedDefects.length
+    ? 'complete'
+    : firstDefectsUnresolved
+    ? 'unresolved'
+    : 'incomplete'
 
-  const laterOnlyBlockingDefects: Array<EvalLaterBlocker> = [];
+  const laterOnlyBlockingDefects: Array<EvalLaterBlocker> = []
 
-  const firstTrialIsResolved =
-    firstObservation.result._tag === "Failed" ||
+  const firstTrialIsResolved = firstObservation.result._tag === 'Failed' ||
     unresolvedBlockingFindings.length === 0 ||
-    firstMatched.size === expectedBlockers.length;
+    firstMatched.size === expectedBlockers.length
 
   if (firstTrialIsResolved) {
     for (const defect of expectedBlockers) {
-      if (firstMatched.has(defect.id)) continue;
+      if (firstMatched.has(defect.id)) continue
       for (let trial = 2; trial <= observations.length; trial += 1) {
         const trialMatched = matchedDefects(
           indexed.filter((finding) => finding.reference.trial === trial),
           expectedBlockers,
           true,
-        );
+        )
 
         if (trialMatched.has(defect.id)) {
           laterOnlyBlockingDefects.push(
@@ -973,8 +953,8 @@ const caseReport = (
               defectId: defect.id,
               firstFoundTrial: trial,
             }),
-          );
-          break;
+          )
+          break
         }
       }
     }
@@ -1013,28 +993,27 @@ const caseReport = (
     resolutionStatus,
     missedResolvedFollowUpIds,
     erroneouslyResolvedFollowUpIds,
-    ...(evalCase.kind === "clean-control"
+    ...(evalCase.kind === 'clean-control'
       ? {
-          cleanControlPassed:
-            firstObservation.result._tag === "Succeeded" &&
-            !firstIncomplete &&
-            firstFindings.length === 0,
-        }
+        cleanControlPassed: firstObservation.result._tag === 'Succeeded' &&
+          !firstIncomplete &&
+          firstFindings.length === 0,
+      }
       : {}),
     laterOnlyBlockingDefects,
     firstTrialFindings: firstQuality,
     allTrialFindings: findingQuality(indexed),
     firstTrialBlockingFindings: blockingFindingQuality(firstFindings, evalCase),
-    ...(firstObservation.result._tag === "Failed"
+    ...(firstObservation.result._tag === 'Failed'
       ? { firstTrialFailureTag: firstObservation.result.errorTag }
       : {}),
     resources: resourceSummary(observations),
-  });
-};
+  })
+}
 
 const aggregateFindingQuality = (
   reports: ReadonlyArray<EvalCaseQualityReport>,
-  field: "firstTrialFindings" | "allTrialFindings",
+  field: 'firstTrialFindings' | 'allTrialFindings',
 ): EvalFindingQuality => {
   const totals = reports.reduce(
     (accumulator, report) => ({
@@ -1044,7 +1023,7 @@ const aggregateFindingQuality = (
       unjudged: accumulator.unjudged + report[field].unjudged,
     }),
     { valid: 0, invalid: 0, unclear: 0, unjudged: 0 },
-  );
+  )
 
   return EvalFindingQuality.make({
     ...totals,
@@ -1053,8 +1032,8 @@ const aggregateFindingQuality = (
       totals.valid + totals.invalid,
       totals.unclear + totals.unjudged > 0,
     ),
-  });
-};
+  })
+}
 
 const aggregateBlockingFindingQuality = (
   reports: ReadonlyArray<EvalCaseQualityReport>,
@@ -1066,116 +1045,118 @@ const aggregateBlockingFindingQuality = (
       unresolved: accumulator.unresolved + report.firstTrialBlockingFindings.unresolved,
     }),
     { aligned: 0, overstated: 0, unresolved: 0 },
-  );
+  )
 
   return EvalBlockingFindingQuality.make({
     ...totals,
     precision: makeRate(totals.aligned, totals.aligned + totals.overstated, totals.unresolved > 0),
-  });
-};
+  })
+}
 
-export const makeQualityReport = Effect.fn("PrReviewEval.makeQualityReport")(function* (
+export const makeQualityReport = Effect.fn('PrReviewEval.makeQualityReport')(function*(
   suite: EvalSuite,
   observations: ReadonlyArray<EvalObservation>,
   expectedTrialCount: number,
   judgmentSet?: EvalJudgmentSet,
 ) {
-  const validated = yield* validateInputs(suite, observations, expectedTrialCount, judgmentSet);
-  const variants: Array<EvalVariantQualityReport> = [];
-  const unjudgedFindings: Array<EvalFindingReference> = [];
-  const unmappedValidFindings: Array<EvalFindingReference> = [];
+  const validated = yield* validateInputs(suite, observations, expectedTrialCount, judgmentSet)
+  const variants: Array<EvalVariantQualityReport> = []
+  const unjudgedFindings: Array<EvalFindingReference> = []
+  const unmappedValidFindings: Array<EvalFindingReference> = []
 
-  for (const [variantId, configuration] of [...validated.configurations].sort(([left], [right]) =>
-    left.localeCompare(right),
-  )) {
+  for (
+    const [variantId, configuration] of [...validated.configurations].sort(([left], [right]) =>
+      left.localeCompare(right)
+    )
+  ) {
     const variantObservations = sortedObservations(
       observations.filter((observation) => observation.variant.id === variantId),
-    );
+    )
 
-    const cases: Array<EvalCaseQualityReport> = [];
+    const cases: Array<EvalCaseQualityReport> = []
 
     for (const evalCase of validated.cases) {
       const caseObservations = variantObservations.filter(
         (observation) => observation.caseId === evalCase.id,
-      );
+      )
 
-      const firstObservation = caseObservations[0];
+      const firstObservation = caseObservations[0]
 
       if (firstObservation === undefined) {
         return yield* EvalReportError.make({
           message: `Variant ${variantId} has no observations for ${evalCase.id}`,
-        });
+        })
       }
       for (const observation of caseObservations) {
         for (const indexed of indexFindings(observation, validated.judgments)) {
-          if (indexed.judgment === undefined) unjudgedFindings.push(indexed.reference);
-          if (indexed.judgment?.label === "new-valid") {
-            unmappedValidFindings.push(indexed.reference);
+          if (indexed.judgment === undefined) unjudgedFindings.push(indexed.reference)
+          if (indexed.judgment?.label === 'new-valid') {
+            unmappedValidFindings.push(indexed.reference)
           }
         }
       }
-      cases.push(caseReport(evalCase, firstObservation, caseObservations, validated.judgments));
+      cases.push(caseReport(evalCase, firstObservation, caseObservations, validated.judgments))
     }
 
-    const defectsFound = cases.reduce((total, report) => total + report.defectRecall.numerator, 0);
+    const defectsFound = cases.reduce((total, report) => total + report.defectRecall.numerator, 0)
 
     const defectsTotal = cases.reduce(
       (total, report) => total + report.defectRecall.denominator,
       0,
-    );
+    )
 
-    const defectsUnresolved = cases.some((report) => report.defectRecall.status === "unresolved");
+    const defectsUnresolved = cases.some((report) => report.defectRecall.status === 'unresolved')
 
     const blockerDetected = cases.reduce(
       (total, report) => total + report.blockerDetection.numerator,
       0,
-    );
+    )
 
-    const blockerFound = cases.reduce((total, report) => total + report.blockerRecall.numerator, 0);
+    const blockerFound = cases.reduce((total, report) => total + report.blockerRecall.numerator, 0)
 
     const blockerTotal = cases.reduce(
       (total, report) => total + report.blockerRecall.denominator,
       0,
-    );
+    )
 
-    const blockerUnresolved = cases.some((report) => report.blockerRecall.status === "unresolved");
+    const blockerUnresolved = cases.some((report) => report.blockerRecall.status === 'unresolved')
 
     const detectionUnresolved = cases.some(
-      (report) => report.blockerDetection.status === "unresolved",
-    );
+      (report) => report.blockerDetection.status === 'unresolved',
+    )
 
-    const eligibleCases = cases.filter((report) => report.blockerStatus !== "not-applicable");
-    const defectCases = cases.filter((report) => report.defectStatus !== "not-applicable");
-    const resolutionCases = cases.filter((report) => report.resolutionStatus !== "not-applicable");
-    const cleanControls = cases.filter((report) => report.kind === "clean-control");
+    const eligibleCases = cases.filter((report) => report.blockerStatus !== 'not-applicable')
+    const defectCases = cases.filter((report) => report.defectStatus !== 'not-applicable')
+    const resolutionCases = cases.filter((report) => report.resolutionStatus !== 'not-applicable')
+    const cleanControls = cases.filter((report) => report.kind === 'clean-control')
 
     const resolutionExpected = cases.reduce(
       (total, report) => total + report.resolutionRecall.denominator,
       0,
-    );
+    )
 
     const unresolvedExpected = cases.reduce(
       (total, report) => total + report.unresolvedRetention.denominator,
       0,
-    );
+    )
 
     variants.push(
       EvalVariantQualityReport.make({
         configuration,
         defectRecall: makeRate(defectsFound, defectsTotal, defectsUnresolved),
         defectCases: EvalCaseCompletionSummary.make({
-          complete: defectCases.filter((report) => report.defectStatus === "complete").length,
-          incomplete: defectCases.filter((report) => report.defectStatus === "incomplete").length,
-          unresolved: defectCases.filter((report) => report.defectStatus === "unresolved").length,
+          complete: defectCases.filter((report) => report.defectStatus === 'complete').length,
+          incomplete: defectCases.filter((report) => report.defectStatus === 'incomplete').length,
+          unresolved: defectCases.filter((report) => report.defectStatus === 'unresolved').length,
           total: defectCases.length,
         }),
         blockerDetection: makeRate(blockerDetected, blockerTotal, detectionUnresolved),
         blockerRecall: makeRate(blockerFound, blockerTotal, blockerUnresolved),
         blockerCases: EvalCaseCompletionSummary.make({
-          complete: eligibleCases.filter((report) => report.blockerStatus === "complete").length,
-          incomplete: eligibleCases.filter((report) => report.blockerStatus === "incomplete")
+          complete: eligibleCases.filter((report) => report.blockerStatus === 'complete').length,
+          incomplete: eligibleCases.filter((report) => report.blockerStatus === 'incomplete')
             .length,
-          unresolved: eligibleCases.filter((report) => report.blockerStatus === "unresolved")
+          unresolved: eligibleCases.filter((report) => report.blockerStatus === 'unresolved')
             .length,
           total: eligibleCases.length,
         }),
@@ -1190,9 +1171,9 @@ export const makeQualityReport = Effect.fn("PrReviewEval.makeQualityReport")(fun
           false,
         ),
         resolutionCases: EvalCaseCompletionSummary.make({
-          complete: resolutionCases.filter((report) => report.resolutionStatus === "complete")
+          complete: resolutionCases.filter((report) => report.resolutionStatus === 'complete')
             .length,
-          incomplete: resolutionCases.filter((report) => report.resolutionStatus === "incomplete")
+          incomplete: resolutionCases.filter((report) => report.resolutionStatus === 'incomplete')
             .length,
           unresolved: 0,
           total: resolutionCases.length,
@@ -1202,15 +1183,15 @@ export const makeQualityReport = Effect.fn("PrReviewEval.makeQualityReport")(fun
           total: cleanControls.length,
         }),
         laterOnlyBlockingDefects: cases.flatMap((report) => report.laterOnlyBlockingDefects),
-        firstTrialFindings: aggregateFindingQuality(cases, "firstTrialFindings"),
-        allTrialFindings: aggregateFindingQuality(cases, "allTrialFindings"),
+        firstTrialFindings: aggregateFindingQuality(cases, 'firstTrialFindings'),
+        allTrialFindings: aggregateFindingQuality(cases, 'allTrialFindings'),
         firstTrialBlockingFindings: aggregateBlockingFindingQuality(cases),
         firstTrialFailures: cases.filter((report) => report.firstTrialFailureTag !== undefined)
           .length,
         resources: resourceSummary(variantObservations),
         cases,
       }),
-    );
+    )
   }
 
   return EvalQualityReport.make({
@@ -1227,24 +1208,24 @@ export const makeQualityReport = Effect.fn("PrReviewEval.makeQualityReport")(fun
         ...(evalCase.repository === undefined
           ? {}
           : { repositoryDigest: evalCase.repository.digest }),
-      }),
+      })
     ),
     variants,
     unjudgedFindings,
     unmappedValidFindings,
-  });
-});
+  })
+})
 
 const renderRate = (rate: EvalRate): string =>
-  rate.status === "measured"
+  rate.status === 'measured'
     ? `${rate.numerator}/${rate.denominator}`
-    : `${rate.numerator}/${rate.denominator} (${rate.status})`;
+    : `${rate.numerator}/${rate.denominator} (${rate.status})`
 
 export const renderQualityReport = (report: EvalQualityReport): string =>
   report.variants
     .map((variant) => {
-      const quality = variant.firstTrialFindings;
-      const blockingQuality = variant.firstTrialBlockingFindings;
+      const quality = variant.firstTrialFindings
+      const blockingQuality = variant.firstTrialBlockingFindings
 
       return [
         `${variant.configuration.id}: defect-recall ${renderRate(variant.defectRecall)}`,
@@ -1266,14 +1247,14 @@ export const renderQualityReport = (report: EvalQualityReport): string =>
         `failures ${variant.resources.failedTrials}/${variant.resources.attemptedTrials}`,
         `tokens ${variant.resources.inputTokens} in/${variant.resources.outputTokens} out`,
         variant.resources.costedSucceededTrials +
-          variant.resources.costedIncompleteTrials +
-          variant.resources.costedFailedTrials ===
-        0
-          ? "cost unavailable"
+              variant.resources.costedIncompleteTrials +
+              variant.resources.costedFailedTrials ===
+            0
+          ? 'cost unavailable'
           : `cost ${variant.resources.estimatedCostMicrousd}µUSD (${variant.resources.costedSucceededTrials} succeeded + ${variant.resources.costedIncompleteTrials} incomplete + ${variant.resources.costedFailedTrials} failed costed)`,
         `elapsed ${variant.resources.elapsedMillis}ms`,
         `compactions ${variant.resources.pruneCompactions} prune/${variant.resources.rolloverCompactions} rollover/${variant.resources.summaryCompactions} summary (${variant.resources.measuredCompactionTrials} trials measured)`,
         `research ${variant.resources.researchDelegations} delegated/${variant.resources.researchStarted} started/${variant.resources.researchCompleted} completed/${variant.resources.researchFailed} failed/${variant.resources.researchInterrupted} interrupted/${variant.resources.researchIncomplete} incomplete (${variant.resources.measuredResearchTrials} trials measured)`,
-      ].join("; ");
+      ].join('; ')
     })
-    .join("\n");
+    .join('\n')

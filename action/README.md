@@ -11,13 +11,13 @@ to a distribution ref to receive updates. Older SHA pins that contain a bundle
 continue to work.
 
 The private
-[`@yielded/agent-pr-review-action`](../packages/pr-review-action) workspace
+[`@systemfsoftware/agent-pr-review-action`](../packages/pr-review-action) workspace
 owns the source and tests. The public
-[`@yielded/agent-pr-review`](../packages/pr-review) package remains provider-
+[`@systemfsoftware/agent-pr-review`](../packages/pr-review) package remains provider-
 and transport-neutral.
 
-Build locally with `vp run action:build`. The generated `action/dist/` directory
-is ignored by Git. `vp run ready` also builds the Action; no bundle update or
+Build locally with `pnpm run action:build`. The generated `action/dist/` directory
+is ignored by Git. `pnpm ready` also builds the Action; no bundle update or
 generated-file merge is needed in a source PR.
 
 After a push to `main` passes static checks, tests, and builds, CI publishes that
@@ -360,11 +360,11 @@ Set `priority: default` to force Standard processing, `priority: fast` for
 [Fast mode](https://developers.openai.com/api/docs/guides/fast-mode), or
 `priority: ultrafast` for [Ultrafast mode](https://developers.openai.com/api/docs/guides/ultrafast-mode).
 Local runs use the same values in `PR_REVIEW_PRIORITY`. Fast supports all listed models;
-Ultrafast supports GPT-6 Astra, GPT-6.2 Sol, and GPT-6.1 Sol. Unsupported model/tier combinations fail before
+Ultrafast supports GPT-6 Astra and GPT-6.1 Sol. Unsupported model/tier combinations fail before
 paid inference. Availability depends on the account and region.
-Fast costs twice the Standard token rates; Ultrafast reserves up to six times Standard. Every tier uses
-the same size-scaled spending cap, so faster tiers buy fewer tokens. The @yielded/agent
-repository's workflow uses GPT-6.2 Sol with Fast, `effort: high`, `base-cost-usd: "20.00"` and
+Fast costs twice the Standard token rates; Ultrafast costs six times Standard. Every tier uses
+the same size-scaled spending cap, so faster tiers buy fewer tokens. The @systemfsoftware/agent
+repository's workflow uses GPT-6.1 Sol with Ultrafast, `base-cost-usd: "20.00"` and
 `max-cost-usd: "25.00"`; its allowance still scales with PR size.
 Requests with omitted priority reserve at Fast rates because the project setting can enable Fast.
 Explicit priorities reserve at the selected tier's rates, and settlement uses the tier reported by OpenAI,
@@ -387,7 +387,7 @@ requests are not retried at another tier; the selected model and effort stay unc
 **BEHAVIOR CHANGE:** Add an explicit `model`. Replace `fast: "true"` with `priority: fast`;
 use `priority: default` to retain explicitly Standard processing.
 
-It accepts GPT-6 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6 Sol, and GPT-6 Luna. See
+It accepts GPT-6 Astra, GPT-6.1 Sol, GPT-6 Sol, and GPT-6 Luna. See
 [OpenAI pricing](https://developers.openai.com/api/docs/pricing) for the tier rates.
 
 Before each research, compaction, or completion request, the Action uses OpenAI's

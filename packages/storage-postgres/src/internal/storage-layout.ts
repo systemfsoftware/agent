@@ -1,30 +1,30 @@
-import { RECORD_TAGS } from "@yielded/agent-storage-sql/sql-canonical-storage";
+import { RECORD_TAGS } from '@systemfsoftware/agent-storage-sql/sql-canonical-storage'
 import {
   assertLegacyMessagePublicationDrained,
   backfillPeerMessageRetention,
-} from "@yielded/agent-storage-sql/sql-message-delivery-store";
-import { makeSqlQuery, SqlInteger } from "@yielded/agent-storage-sql/sql-storage";
+} from '@systemfsoftware/agent-storage-sql/sql-message-delivery-store'
+import { makeSqlQuery, SqlInteger } from '@systemfsoftware/agent-storage-sql/sql-storage'
 import {
   SQL_PROMPT_PREDICATE,
   upgradeExecutionCheckpoints,
-} from "@yielded/agent-storage-sql/sql-thread-native-reads";
+} from '@systemfsoftware/agent-storage-sql/sql-thread-native-reads'
 import {
   createSqlThreadWorkTables,
   upgradeSqlThreadWorkIndex,
-} from "@yielded/agent-storage-sql/sql-thread-work";
-import { CURRENT_RECORD_FORMAT, PROMPT_EVIDENCE_TAGS } from "@yielded/agent/records";
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as SqlClient from "effect/sql/SqlClient";
+} from '@systemfsoftware/agent-storage-sql/sql-thread-work'
+import { CURRENT_RECORD_FORMAT, PROMPT_EVIDENCE_TAGS } from '@systemfsoftware/agent/records'
+import * as Effect from 'effect/Effect'
+import * as Schema from 'effect/Schema'
+import * as SqlClient from 'effect/sql/SqlClient'
 
 import {
   PostgresStorageCompatibilityError,
-  PostgresStorageError,
   PostgresStorageCorruptionError,
-} from "../PostgresStorageError.ts";
-import { matchesLayoutExpressions, type LayoutExpression } from "./layout-expression.ts";
+  PostgresStorageError,
+} from '../PostgresStorageError'
+import { type LayoutExpression, matchesLayoutExpressions } from './layout-expression'
 
-export const CurrentPostgresStorageVersion = 31;
+export const CurrentPostgresStorageVersion = 32
 
 /** The released layout 25 already has observe_settlement; only these indexes are new. */
 const layout26IndexStatements = {
@@ -37,8 +37,8 @@ const layout26IndexStatements = {
   effect_agent_subscription_deliveries_observing:
     "CREATE INDEX effect_agent_subscription_deliveries_observing ON __NAMESPACE__.effect_agent_subscription_deliveries (tenant_id, source_address, owner_id) WHERE state='delivered' AND observe_settlement",
   effect_agent_message_deliveries_peer_retained:
-    "CREATE INDEX effect_agent_message_deliveries_peer_retained ON __NAMESPACE__.effect_agent_message_deliveries(owner_thread_id, peer_retained_until_millis, message_id) WHERE peer_retained_until_millis IS NOT NULL",
-};
+    'CREATE INDEX effect_agent_message_deliveries_peer_retained ON __NAMESPACE__.effect_agent_message_deliveries(owner_thread_id, peer_retained_until_millis, message_id) WHERE peer_retained_until_millis IS NOT NULL',
+}
 
 /** Only live child membership changes on reservation mutations. */
 const liveChildFunctionBody = `
@@ -54,25 +54,25 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END;
-`;
+`
 
 const liveChildTriggers = [
   {
-    name: "effect_agent_live_child_insert",
-    table: "effect_agent_child_reservations",
-    event: "INSERT",
+    name: 'effect_agent_live_child_insert',
+    table: 'effect_agent_child_reservations',
+    event: 'INSERT',
   },
   {
-    name: "effect_agent_live_child_update",
-    table: "effect_agent_child_reservations",
-    event: "UPDATE",
+    name: 'effect_agent_live_child_update',
+    table: 'effect_agent_child_reservations',
+    event: 'UPDATE',
   },
   {
-    name: "effect_agent_live_child_delete",
-    table: "effect_agent_child_reservations",
-    event: "DELETE",
+    name: 'effect_agent_live_child_delete',
+    table: 'effect_agent_child_reservations',
+    event: 'DELETE',
   },
-] as const;
+] as const
 
 /** Fresh layout. Released predecessors take the ordered steps below. */
 const layoutStatements = [
@@ -87,11 +87,11 @@ const layoutStatements = [
   'CREATE TABLE __NAMESPACE__."effect_agent_record_runs" ( thread_id TEXT COLLATE "C" NOT NULL, run_id BIGINT NOT NULL, sequence BIGINT NOT NULL, PRIMARY KEY (thread_id, run_id, sequence), FOREIGN KEY (thread_id, sequence) REFERENCES __NAMESPACE__."effect_agent_canonical_records"(thread_id, sequence) ON DELETE RESTRICT )',
   'CREATE TABLE __NAMESPACE__.effect_agent_rollover_buckets (thread_id TEXT COLLATE "C" NOT NULL, height BIGINT NOT NULL, bucket BIGINT NOT NULL, sequence BIGINT NOT NULL, PRIMARY KEY (thread_id, height, bucket, sequence), FOREIGN KEY (thread_id, sequence) REFERENCES __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) ON DELETE RESTRICT)',
   'CREATE TABLE __NAMESPACE__.effect_agent_tool_declarations (thread_id TEXT COLLATE "C" NOT NULL, settlement_record_id TEXT COLLATE "C" NOT NULL, sequence BIGINT NOT NULL, PRIMARY KEY (thread_id, settlement_record_id, sequence), FOREIGN KEY (thread_id, sequence) REFERENCES __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) ON DELETE RESTRICT)',
-  "CREATE INDEX effect_agent_tool_declarations_sequence ON __NAMESPACE__.effect_agent_tool_declarations(thread_id, sequence)",
+  'CREATE INDEX effect_agent_tool_declarations_sequence ON __NAMESPACE__.effect_agent_tool_declarations(thread_id, sequence)',
   'CREATE TABLE __NAMESPACE__.effect_agent_record_refusals (thread_id TEXT COLLATE "C" NOT NULL, reservation_record_id TEXT COLLATE "C" NOT NULL, sequence BIGINT NOT NULL, PRIMARY KEY (thread_id, reservation_record_id, sequence), FOREIGN KEY (thread_id, sequence) REFERENCES __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) ON DELETE RESTRICT)',
-  "CREATE INDEX effect_agent_record_refusals_sequence ON __NAMESPACE__.effect_agent_record_refusals(thread_id, sequence)",
-  'CREATE TABLE __NAMESPACE__."effect_agent_submissions" ( submission_id TEXT COLLATE "C" PRIMARY KEY NOT NULL, thread_id TEXT COLLATE "C" NOT NULL, queue_sequence BIGINT NOT NULL, principal TEXT COLLATE "C" NOT NULL, idempotency_key TEXT COLLATE "C" NOT NULL, agent_id TEXT COLLATE "C" NOT NULL, definition_key BIGINT NOT NULL, deployment_id TEXT COLLATE "C" NOT NULL, input_json TEXT COLLATE "C" NOT NULL, input_digest TEXT COLLATE "C" NOT NULL, receipt_id TEXT COLLATE "C" NOT NULL, state TEXT COLLATE "C" NOT NULL, settled_outcome TEXT COLLATE "C", settled_record_id TEXT COLLATE "C", finalized_at TEXT COLLATE "C", created_at TEXT COLLATE "C" NOT NULL, ready_at TEXT COLLATE "C", input_applied_record_id TEXT COLLATE "C", input_applied_sequence BIGINT, joined_host_submission_id TEXT COLLATE "C", suspended_reason_json TEXT COLLATE "C", suspended_at TEXT COLLATE "C", unknown_reason TEXT COLLATE "C", unknown_tool_call_ids_json TEXT COLLATE "C", parent_submission_id TEXT COLLATE "C", parent_tool_call_id TEXT COLLATE "C", admission_group TEXT COLLATE "C", admission_fence_json TEXT COLLATE "C", worker_admission_json TEXT COLLATE "C", message_admission_json TEXT COLLATE "C", UNIQUE (thread_id, principal, idempotency_key), UNIQUE (thread_id, queue_sequence) )',
-  "CREATE INDEX effect_agent_submissions_group ON __NAMESPACE__.\"effect_agent_submissions\" (thread_id, admission_group) WHERE admission_group IS NOT NULL AND state <> 'settled'",
+  'CREATE INDEX effect_agent_record_refusals_sequence ON __NAMESPACE__.effect_agent_record_refusals(thread_id, sequence)',
+  'CREATE TABLE __NAMESPACE__."effect_agent_submissions" ( submission_id TEXT COLLATE "C" PRIMARY KEY NOT NULL, thread_id TEXT COLLATE "C" NOT NULL, queue_sequence BIGINT NOT NULL, principal TEXT COLLATE "C" NOT NULL, idempotency_key TEXT COLLATE "C" NOT NULL, agent_id TEXT COLLATE "C" NOT NULL, definition_key BIGINT NOT NULL, deployment_id TEXT COLLATE "C" NOT NULL, input_json TEXT COLLATE "C" NOT NULL, input_digest TEXT COLLATE "C" NOT NULL, receipt_id TEXT COLLATE "C" NOT NULL, state TEXT COLLATE "C" NOT NULL, settled_outcome TEXT COLLATE "C", settled_record_id TEXT COLLATE "C", finalized_at TEXT COLLATE "C", created_at TEXT COLLATE "C" NOT NULL, ready_at TEXT COLLATE "C", input_applied_record_id TEXT COLLATE "C", input_applied_sequence BIGINT, joined_host_submission_id TEXT COLLATE "C", suspended_reason_json TEXT COLLATE "C", suspended_at TEXT COLLATE "C", unknown_reason TEXT COLLATE "C", unknown_tool_call_ids_json TEXT COLLATE "C", parent_submission_id TEXT COLLATE "C", parent_tool_call_id TEXT COLLATE "C", admission_group TEXT COLLATE "C", admission_fence_json TEXT COLLATE "C", worker_admission_json TEXT COLLATE "C", message_admission_json TEXT COLLATE "C", run_settings_json TEXT COLLATE "C", UNIQUE (thread_id, principal, idempotency_key), UNIQUE (thread_id, queue_sequence) )',
+  'CREATE INDEX effect_agent_submissions_group ON __NAMESPACE__."effect_agent_submissions" (thread_id, admission_group) WHERE admission_group IS NOT NULL AND state <> \'settled\'',
   'CREATE TABLE __NAMESPACE__."effect_agent_abort_intents" ( submission_id TEXT COLLATE "C" PRIMARY KEY NOT NULL, author TEXT COLLATE "C" NOT NULL, reason TEXT COLLATE "C" NOT NULL, requested_at TEXT COLLATE "C" NOT NULL, canonical_record_id TEXT COLLATE "C", FOREIGN KEY (submission_id) REFERENCES __NAMESPACE__."effect_agent_submissions"(submission_id) ON DELETE RESTRICT )',
   'CREATE INDEX effect_agent_submissions_joined_host ON __NAMESPACE__."effect_agent_submissions" (joined_host_submission_id) WHERE joined_host_submission_id IS NOT NULL',
   'CREATE TABLE __NAMESPACE__."effect_agent_approval_decisions" ( submission_id TEXT COLLATE "C" NOT NULL, tool_call_id TEXT COLLATE "C" NOT NULL, decision TEXT COLLATE "C" NOT NULL, resolver TEXT COLLATE "C" NOT NULL, reason TEXT COLLATE "C" NOT NULL, decided_at TEXT COLLATE "C" NOT NULL, PRIMARY KEY (submission_id, tool_call_id), FOREIGN KEY (submission_id) REFERENCES __NAMESPACE__."effect_agent_submissions"(submission_id) ON DELETE RESTRICT )',
@@ -113,36 +113,36 @@ const layoutStatements = [
   'CREATE INDEX effect_agent_subscription_deliveries_registration ON __NAMESPACE__."effect_agent_subscription_deliveries" (tenant_id, source_address, owner_id, subscription_id, delivery_key)',
   'CREATE TABLE __NAMESPACE__."effect_agent_message_deliveries" ( owner_thread_id TEXT COLLATE "C" NOT NULL, message_id TEXT COLLATE "C" NOT NULL, version BIGINT NOT NULL, state TEXT COLLATE "C" NOT NULL, deadline_at_millis BIGINT, peer_retained_until_millis BIGINT, record_json TEXT COLLATE "C" NOT NULL, read_metadata JSONB NOT NULL, PRIMARY KEY (owner_thread_id, message_id) )',
   'CREATE INDEX effect_agent_message_deliveries_due ON __NAMESPACE__."effect_agent_message_deliveries" (deadline_at_millis, owner_thread_id, message_id) WHERE deadline_at_millis IS NOT NULL',
-  "CREATE INDEX effect_agent_submissions_nonterminal ON __NAMESPACE__.\"effect_agent_submissions\" (thread_id, queue_sequence) WHERE state <> 'settled'",
+  'CREATE INDEX effect_agent_submissions_nonterminal ON __NAMESPACE__."effect_agent_submissions" (thread_id, queue_sequence) WHERE state <> \'settled\'',
   'CREATE TABLE __NAMESPACE__."effect_agent_worker_stops" (thread_id TEXT COLLATE "C" PRIMARY KEY NOT NULL, terminal TEXT COLLATE "C")',
   "CREATE INDEX effect_agent_worker_starts ON __NAMESPACE__.\"effect_agent_message_deliveries\"(owner_thread_id, (read_metadata ->> 'delegationId'), (read_metadata ->> 'targetAgentId'), message_id) WHERE (read_metadata ->> 'workerStart') = 'true'",
   "CREATE INDEX effect_agent_worker_pending ON __NAMESPACE__.\"effect_agent_message_deliveries\"(owner_thread_id, (read_metadata ->> 'threadId'), message_id) WHERE state IN ('pending', 'parked') AND (read_metadata ->> 'hasReceipt') = 'false'",
   'CREATE INDEX effect_agent_records_call ON __NAMESPACE__."effect_agent_canonical_records"(thread_id, record_tag, run_id, tool_call_id) WHERE tool_call_id IS NOT NULL',
-  "CREATE INDEX effect_agent_records_run_input ON __NAMESPACE__.\"effect_agent_canonical_records\"(thread_id, run_id) WHERE record_tag = 30 AND input_kind = 'user'",
+  'CREATE INDEX effect_agent_records_run_input ON __NAMESPACE__."effect_agent_canonical_records"(thread_id, run_id) WHERE record_tag = 30 AND input_kind = \'user\'',
   'CREATE INDEX effect_agent_records_subtree ON __NAMESPACE__."effect_agent_canonical_records"(thread_id, source_submission_id, sequence) WHERE record_tag = 22',
   'CREATE INDEX effect_agent_records_worker_input ON __NAMESPACE__."effect_agent_canonical_records"(thread_id, message_id) WHERE record_tag = 34',
   "CREATE INDEX effect_agent_message_deliveries_pending ON __NAMESPACE__.\"effect_agent_message_deliveries\"(owner_thread_id, message_id) WHERE state NOT IN ('processed', 'refused')",
   'CREATE INDEX effect_agent_records_tag ON __NAMESPACE__."effect_agent_canonical_records"(thread_id, record_tag, sequence)',
   'CREATE INDEX effect_agent_records_handoff ON __NAMESPACE__."effect_agent_canonical_records"(thread_id, sequence) WHERE handoff = 1',
-  "CREATE INDEX effect_agent_records_application_input ON __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) WHERE application_input = 1",
+  'CREATE INDEX effect_agent_records_application_input ON __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) WHERE application_input = 1',
   `CREATE INDEX effect_agent_records_prompt ON __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) WHERE ${SQL_PROMPT_PREDICATE}`,
-  "CREATE INDEX effect_agent_records_admitted_input ON __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) WHERE record_tag = 30 AND submission_id IS NOT NULL",
-  "CREATE INDEX effect_agent_records_worker_funding ON __NAMESPACE__.effect_agent_canonical_records(thread_id, source_submission_id, sequence, message_id) WHERE record_tag = 34",
-  "CREATE INDEX effect_agent_records_worker_completed ON __NAMESPACE__.effect_agent_canonical_records(thread_id, message_id, sequence) WHERE record_tag = 32",
-  "CREATE INDEX effect_agent_records_worker_stop ON __NAMESPACE__.effect_agent_canonical_records(thread_id, worker_thread_id, sequence) WHERE record_tag = 38",
+  'CREATE INDEX effect_agent_records_admitted_input ON __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) WHERE record_tag = 30 AND submission_id IS NOT NULL',
+  'CREATE INDEX effect_agent_records_worker_funding ON __NAMESPACE__.effect_agent_canonical_records(thread_id, source_submission_id, sequence, message_id) WHERE record_tag = 34',
+  'CREATE INDEX effect_agent_records_worker_completed ON __NAMESPACE__.effect_agent_canonical_records(thread_id, message_id, sequence) WHERE record_tag = 32',
+  'CREATE INDEX effect_agent_records_worker_stop ON __NAMESPACE__.effect_agent_canonical_records(thread_id, worker_thread_id, sequence) WHERE record_tag = 38',
   "CREATE INDEX effect_agent_message_deliveries_identity ON __NAMESPACE__.effect_agent_message_deliveries(owner_thread_id, (read_metadata ->> 'messageId'))",
   "CREATE INDEX effect_agent_message_deliveries_peer ON __NAMESPACE__.effect_agent_message_deliveries(owner_thread_id, message_id) WHERE state NOT IN ('processed', 'refused') AND (read_metadata ->> 'peer') = 'true'",
   'CREATE TABLE __NAMESPACE__.effect_agent_journal_ranges (thread_id TEXT COLLATE "C" NOT NULL, first_sequence BIGINT NOT NULL, last_sequence BIGINT NOT NULL, record_count BIGINT NOT NULL, batch_count BIGINT NOT NULL, byte_count BIGINT NOT NULL, state TEXT COLLATE "C" NOT NULL, locator TEXT COLLATE "C", PRIMARY KEY (thread_id, first_sequence), FOREIGN KEY (thread_id) REFERENCES __NAMESPACE__.effect_agent_threads(thread_id) ON DELETE RESTRICT)',
   'CREATE TABLE __NAMESPACE__.effect_agent_archive_batches (thread_id TEXT COLLATE "C" NOT NULL, batch_id TEXT COLLATE "C" NOT NULL, range_first_sequence BIGINT NOT NULL, batch_json TEXT COLLATE "C" NOT NULL, PRIMARY KEY (thread_id, batch_id), FOREIGN KEY (thread_id, batch_id) REFERENCES __NAMESPACE__.effect_agent_canonical_batches(thread_id, batch_id) ON DELETE RESTRICT, CONSTRAINT effect_agent_archive_batches_range_fkey FOREIGN KEY (thread_id, range_first_sequence) REFERENCES __NAMESPACE__.effect_agent_journal_ranges(thread_id, first_sequence) ON DELETE RESTRICT)',
   'CREATE TABLE __NAMESPACE__.effect_agent_archive_records (thread_id TEXT COLLATE "C" NOT NULL, sequence BIGINT NOT NULL, range_first_sequence BIGINT NOT NULL, record_json TEXT COLLATE "C" NOT NULL, PRIMARY KEY (thread_id, sequence), FOREIGN KEY (thread_id, sequence) REFERENCES __NAMESPACE__.effect_agent_canonical_records(thread_id, sequence) ON DELETE RESTRICT, CONSTRAINT effect_agent_archive_records_range_fkey FOREIGN KEY (thread_id, range_first_sequence) REFERENCES __NAMESPACE__.effect_agent_journal_ranges(thread_id, first_sequence) ON DELETE RESTRICT)',
-  "CREATE UNIQUE INDEX effect_agent_canonical_batches_sequence ON __NAMESPACE__.effect_agent_canonical_batches(thread_id, first_sequence)",
+  'CREATE UNIQUE INDEX effect_agent_canonical_batches_sequence ON __NAMESPACE__.effect_agent_canonical_batches(thread_id, first_sequence)',
   'CREATE TABLE __NAMESPACE__.effect_agent_live_child_reservations (reservation_id TEXT COLLATE "C" PRIMARY KEY NOT NULL, thread_id TEXT COLLATE "C" NOT NULL)',
-  "CREATE INDEX effect_agent_live_child_reservations_thread ON __NAMESPACE__.effect_agent_live_child_reservations(thread_id, reservation_id)",
+  'CREATE INDEX effect_agent_live_child_reservations_thread ON __NAMESPACE__.effect_agent_live_child_reservations(thread_id, reservation_id)',
   // Compact native positions keep accepted identities out of bounded export cursors.
   // Persistent scalar FIFO derivatives; rebuild from canonical input/settlement boundaries.
   // Writer-local import indexes; rows are removed before publication.
   'CREATE TABLE __NAMESPACE__.effect_agent_import_delivery_visits (thread_id TEXT COLLATE "C" NOT NULL, message_id TEXT COLLATE "C" NOT NULL, path_id TEXT COLLATE "C" NOT NULL, completed BIGINT NOT NULL, PRIMARY KEY (thread_id, message_id))',
-  "CREATE INDEX effect_agent_import_delivery_visits_path ON __NAMESPACE__.effect_agent_import_delivery_visits(thread_id, path_id)",
+  'CREATE INDEX effect_agent_import_delivery_visits_path ON __NAMESPACE__.effect_agent_import_delivery_visits(thread_id, path_id)',
   `CREATE FUNCTION __NAMESPACE__.effect_agent_live_child_mutation() RETURNS trigger LANGUAGE plpgsql AS $transfer$${liveChildFunctionBody}$transfer$`,
   "CREATE INDEX effect_agent_message_deliveries_capacity ON __NAMESPACE__.effect_agent_message_deliveries(owner_thread_id, (read_metadata ->> 'workerUpdate'), message_id) WHERE state IN ('pending', 'accepted', 'parked')",
   ...liveChildTriggers.map(
@@ -150,25 +150,25 @@ const layoutStatements = [
       `CREATE TRIGGER ${trigger.name} AFTER ${trigger.event} ON __NAMESPACE__.${trigger.table} FOR EACH ROW EXECUTE FUNCTION __NAMESPACE__.effect_agent_live_child_mutation()`,
   ),
   ...Object.values(layout26IndexStatements),
-] as const;
+] as const
 
 type LayoutConstraint =
-  | readonly [kind: "p" | "u", columns: ReadonlyArray<string>]
+  | readonly [kind: 'p' | 'u', columns: ReadonlyArray<string>]
   | readonly [
-      kind: "f",
-      columns: ReadonlyArray<string>,
-      targetTable: string,
-      targetColumns: ReadonlyArray<string>,
-    ]
-  | readonly [kind: "c", columns: ReadonlyArray<string>, expression: LayoutExpression];
+    kind: 'f',
+    columns: ReadonlyArray<string>,
+    targetTable: string,
+    targetColumns: ReadonlyArray<string>,
+  ]
+  | readonly [kind: 'c', columns: ReadonlyArray<string>, expression: LayoutExpression]
 
 interface LayoutIndex {
-  readonly table: string;
-  readonly columns: ReadonlyArray<string | null>;
-  readonly unique?: boolean;
-  readonly primary?: boolean;
-  readonly expressions?: ReadonlyArray<string | LayoutExpression>;
-  readonly predicate?: LayoutExpression;
+  readonly table: string
+  readonly columns: ReadonlyArray<string | null>
+  readonly unique?: boolean
+  readonly primary?: boolean
+  readonly expressions?: ReadonlyArray<string | LayoutExpression>
+  readonly predicate?: LayoutExpression
 }
 
 // Logical layout expectations. Physical index storage parameters and tablespaces are not
@@ -178,812 +178,812 @@ const layoutShape: Readonly<
   Record<
     string,
     {
-      readonly columns: ReadonlyArray<string>;
-      readonly constraints: Readonly<Record<string, LayoutConstraint>>;
+      readonly columns: ReadonlyArray<string>
+      readonly constraints: Readonly<Record<string, LayoutConstraint>>
     }
   >
 > = {
   effect_agent_executions: {
     columns: [
-      "thread_id:text:true",
-      "run_id:text:true",
-      "input_sequence:bigint:true",
-      "revision:bigint:true",
-      "checkpoint_json:text:true",
-      "last_commit_id:text:false",
-      "last_commit_digest:text:false",
+      'thread_id:text:true',
+      'run_id:text:true',
+      'input_sequence:bigint:true',
+      'revision:bigint:true',
+      'checkpoint_json:text:true',
+      'last_commit_id:text:false',
+      'last_commit_digest:text:false',
     ],
     constraints: {
-      effect_agent_executions_pkey: ["p", ["thread_id", "run_id"]],
+      effect_agent_executions_pkey: ['p', ['thread_id', 'run_id']],
       effect_agent_executions_thread_id_fkey: [
-        "f",
-        ["thread_id"],
-        "effect_agent_threads",
-        ["thread_id"],
+        'f',
+        ['thread_id'],
+        'effect_agent_threads',
+        ['thread_id'],
       ],
     },
   },
   effect_agent_journal_ranges: {
     columns: [
-      "thread_id:text:true",
-      "first_sequence:bigint:true",
-      "last_sequence:bigint:true",
-      "record_count:bigint:true",
-      "batch_count:bigint:true",
-      "byte_count:bigint:true",
-      "state:text:true",
-      "locator:text:false",
+      'thread_id:text:true',
+      'first_sequence:bigint:true',
+      'last_sequence:bigint:true',
+      'record_count:bigint:true',
+      'batch_count:bigint:true',
+      'byte_count:bigint:true',
+      'state:text:true',
+      'locator:text:false',
     ],
     constraints: {
-      effect_agent_journal_ranges_pkey: ["p", ["thread_id", "first_sequence"]],
+      effect_agent_journal_ranges_pkey: ['p', ['thread_id', 'first_sequence']],
       effect_agent_journal_ranges_thread_id_fkey: [
-        "f",
-        ["thread_id"],
-        "effect_agent_threads",
-        ["thread_id"],
+        'f',
+        ['thread_id'],
+        'effect_agent_threads',
+        ['thread_id'],
       ],
     },
   },
   effect_agent_archive_batches: {
     columns: [
-      "thread_id:text:true",
-      "batch_id:text:true",
-      "range_first_sequence:bigint:true",
-      "batch_json:text:true",
+      'thread_id:text:true',
+      'batch_id:text:true',
+      'range_first_sequence:bigint:true',
+      'batch_json:text:true',
     ],
     constraints: {
-      effect_agent_archive_batches_pkey: ["p", ["thread_id", "batch_id"]],
+      effect_agent_archive_batches_pkey: ['p', ['thread_id', 'batch_id']],
       effect_agent_archive_batches_thread_id_batch_id_fkey: [
-        "f",
-        ["thread_id", "batch_id"],
-        "effect_agent_canonical_batches",
-        ["thread_id", "batch_id"],
+        'f',
+        ['thread_id', 'batch_id'],
+        'effect_agent_canonical_batches',
+        ['thread_id', 'batch_id'],
       ],
       effect_agent_archive_batches_range_fkey: [
-        "f",
-        ["thread_id", "range_first_sequence"],
-        "effect_agent_journal_ranges",
-        ["thread_id", "first_sequence"],
+        'f',
+        ['thread_id', 'range_first_sequence'],
+        'effect_agent_journal_ranges',
+        ['thread_id', 'first_sequence'],
       ],
     },
   },
   effect_agent_archive_records: {
     columns: [
-      "thread_id:text:true",
-      "sequence:bigint:true",
-      "range_first_sequence:bigint:true",
-      "record_json:text:true",
+      'thread_id:text:true',
+      'sequence:bigint:true',
+      'range_first_sequence:bigint:true',
+      'record_json:text:true',
     ],
     constraints: {
-      effect_agent_archive_records_pkey: ["p", ["thread_id", "sequence"]],
+      effect_agent_archive_records_pkey: ['p', ['thread_id', 'sequence']],
       effect_agent_archive_records_thread_id_sequence_fkey: [
-        "f",
-        ["thread_id", "sequence"],
-        "effect_agent_canonical_records",
-        ["thread_id", "sequence"],
+        'f',
+        ['thread_id', 'sequence'],
+        'effect_agent_canonical_records',
+        ['thread_id', 'sequence'],
       ],
       effect_agent_archive_records_range_fkey: [
-        "f",
-        ["thread_id", "range_first_sequence"],
-        "effect_agent_journal_ranges",
-        ["thread_id", "first_sequence"],
+        'f',
+        ['thread_id', 'range_first_sequence'],
+        'effect_agent_journal_ranges',
+        ['thread_id', 'first_sequence'],
       ],
     },
   },
   effect_agent_abort_intents: {
     columns: [
-      "submission_id:text:true",
-      "author:text:true",
-      "reason:text:true",
-      "requested_at:text:true",
-      "canonical_record_id:text:false",
+      'submission_id:text:true',
+      'author:text:true',
+      'reason:text:true',
+      'requested_at:text:true',
+      'canonical_record_id:text:false',
     ],
     constraints: {
-      effect_agent_abort_intents_pkey: ["p", ["submission_id"]],
+      effect_agent_abort_intents_pkey: ['p', ['submission_id']],
       effect_agent_abort_intents_submission_id_fkey: [
-        "f",
-        ["submission_id"],
-        "effect_agent_submissions",
-        ["submission_id"],
+        'f',
+        ['submission_id'],
+        'effect_agent_submissions',
+        ['submission_id'],
       ],
     },
   },
   effect_agent_approval_decisions: {
     columns: [
-      "submission_id:text:true",
-      "tool_call_id:text:true",
-      "decision:text:true",
-      "resolver:text:true",
-      "reason:text:true",
-      "decided_at:text:true",
+      'submission_id:text:true',
+      'tool_call_id:text:true',
+      'decision:text:true',
+      'resolver:text:true',
+      'reason:text:true',
+      'decided_at:text:true',
     ],
     constraints: {
-      effect_agent_approval_decisions_pkey: ["p", ["submission_id", "tool_call_id"]],
+      effect_agent_approval_decisions_pkey: ['p', ['submission_id', 'tool_call_id']],
       effect_agent_approval_decisions_submission_id_fkey: [
-        "f",
-        ["submission_id"],
-        "effect_agent_submissions",
-        ["submission_id"],
+        'f',
+        ['submission_id'],
+        'effect_agent_submissions',
+        ['submission_id'],
       ],
     },
   },
   effect_agent_envelopes: {
     columns: [
-      "envelope_key:bigint:true",
-      "content_digest:text:true",
-      "prefix:text:true",
-      "before_payload:text:true",
-      "before_record_id:text:true",
-      "suffix:text:true",
+      'envelope_key:bigint:true',
+      'content_digest:text:true',
+      'prefix:text:true',
+      'before_payload:text:true',
+      'before_record_id:text:true',
+      'suffix:text:true',
     ],
     constraints: {
-      effect_agent_envelopes_pkey: ["p", ["envelope_key"]],
-      effect_agent_envelopes_content_digest_key: ["u", ["content_digest"]],
+      effect_agent_envelopes_pkey: ['p', ['envelope_key']],
+      effect_agent_envelopes_content_digest_key: ['u', ['content_digest']],
     },
   },
   effect_agent_run_keys: {
-    columns: ["run_key:bigint:true", "thread_id:text:true", "run_id:text:true"],
+    columns: ['run_key:bigint:true', 'thread_id:text:true', 'run_id:text:true'],
     constraints: {
-      effect_agent_run_keys_pkey: ["p", ["run_key"]],
-      effect_agent_run_keys_thread_id_run_id_key: ["u", ["thread_id", "run_id"]],
+      effect_agent_run_keys_pkey: ['p', ['run_key']],
+      effect_agent_run_keys_thread_id_run_id_key: ['u', ['thread_id', 'run_id']],
       effect_agent_run_keys_thread_id_fkey: [
-        "f",
-        ["thread_id"],
-        "effect_agent_threads",
-        ["thread_id"],
+        'f',
+        ['thread_id'],
+        'effect_agent_threads',
+        ['thread_id'],
       ],
     },
   },
   effect_agent_definitions: {
-    columns: ["definition_key:bigint:true", "content_digest:text:true", "value_json:text:true"],
+    columns: ['definition_key:bigint:true', 'content_digest:text:true', 'value_json:text:true'],
     constraints: {
-      effect_agent_definitions_pkey: ["p", ["definition_key"]],
-      effect_agent_definitions_content_digest_key: ["u", ["content_digest"]],
+      effect_agent_definitions_pkey: ['p', ['definition_key']],
+      effect_agent_definitions_content_digest_key: ['u', ['content_digest']],
     },
   },
   effect_agent_canonical_batches: {
     columns: [
-      "thread_id:text:true",
-      "batch_id:text:true",
-      "first_sequence:bigint:true",
-      "last_sequence:bigint:true",
-      "producer_id_json:text:true",
+      'thread_id:text:true',
+      'batch_id:text:true',
+      'first_sequence:bigint:true',
+      'last_sequence:bigint:true',
+      'producer_id_json:text:true',
     ],
     constraints: {
-      effect_agent_canonical_batches_pkey: ["p", ["thread_id", "batch_id"]],
+      effect_agent_canonical_batches_pkey: ['p', ['thread_id', 'batch_id']],
       effect_agent_canonical_batches_span: [
-        "c",
-        ["first_sequence", "last_sequence"],
+        'c',
+        ['first_sequence', 'last_sequence'],
         [
-          "and",
+          'and',
           [
-            ["ge", ["column", "first_sequence"], ["integer", 1]],
-            ["ge", ["column", "last_sequence"], ["column", "first_sequence"]],
+            ['ge', ['column', 'first_sequence'], ['integer', 1]],
+            ['ge', ['column', 'last_sequence'], ['column', 'first_sequence']],
             [
-              "lt",
-              ["subtract", ["column", "last_sequence"], ["column", "first_sequence"]],
-              ["integer", 256],
+              'lt',
+              ['subtract', ['column', 'last_sequence'], ['column', 'first_sequence']],
+              ['integer', 256],
             ],
           ],
         ],
       ],
       effect_agent_canonical_batches_thread_id_fkey: [
-        "f",
-        ["thread_id"],
-        "effect_agent_threads",
-        ["thread_id"],
+        'f',
+        ['thread_id'],
+        'effect_agent_threads',
+        ['thread_id'],
       ],
     },
   },
   effect_agent_tool_declarations: {
-    columns: ["thread_id:text:true", "settlement_record_id:text:true", "sequence:bigint:true"],
+    columns: ['thread_id:text:true', 'settlement_record_id:text:true', 'sequence:bigint:true'],
     constraints: {
-      effect_agent_tool_declarations_pkey: ["p", ["thread_id", "settlement_record_id", "sequence"]],
+      effect_agent_tool_declarations_pkey: ['p', ['thread_id', 'settlement_record_id', 'sequence']],
       effect_agent_tool_declarations_thread_id_sequence_fkey: [
-        "f",
-        ["thread_id", "sequence"],
-        "effect_agent_canonical_records",
-        ["thread_id", "sequence"],
+        'f',
+        ['thread_id', 'sequence'],
+        'effect_agent_canonical_records',
+        ['thread_id', 'sequence'],
       ],
     },
   },
   effect_agent_record_refusals: {
-    columns: ["thread_id:text:true", "reservation_record_id:text:true", "sequence:bigint:true"],
+    columns: ['thread_id:text:true', 'reservation_record_id:text:true', 'sequence:bigint:true'],
     constraints: {
-      effect_agent_record_refusals_pkey: ["p", ["thread_id", "reservation_record_id", "sequence"]],
+      effect_agent_record_refusals_pkey: ['p', ['thread_id', 'reservation_record_id', 'sequence']],
       effect_agent_record_refusals_thread_id_sequence_fkey: [
-        "f",
-        ["thread_id", "sequence"],
-        "effect_agent_canonical_records",
-        ["thread_id", "sequence"],
+        'f',
+        ['thread_id', 'sequence'],
+        'effect_agent_canonical_records',
+        ['thread_id', 'sequence'],
       ],
     },
   },
   effect_agent_live_child_reservations: {
-    columns: ["reservation_id:text:true", "thread_id:text:true"],
-    constraints: { effect_agent_live_child_reservations_pkey: ["p", ["reservation_id"]] },
+    columns: ['reservation_id:text:true', 'thread_id:text:true'],
+    constraints: { effect_agent_live_child_reservations_pkey: ['p', ['reservation_id']] },
   },
   effect_agent_record_runs: {
-    columns: ["thread_id:text:true", "run_id:bigint:true", "sequence:bigint:true"],
+    columns: ['thread_id:text:true', 'run_id:bigint:true', 'sequence:bigint:true'],
     constraints: {
-      effect_agent_record_runs_pkey: ["p", ["thread_id", "run_id", "sequence"]],
+      effect_agent_record_runs_pkey: ['p', ['thread_id', 'run_id', 'sequence']],
       effect_agent_record_runs_thread_id_sequence_fkey: [
-        "f",
-        ["thread_id", "sequence"],
-        "effect_agent_canonical_records",
-        ["thread_id", "sequence"],
+        'f',
+        ['thread_id', 'sequence'],
+        'effect_agent_canonical_records',
+        ['thread_id', 'sequence'],
       ],
     },
   },
   effect_agent_canonical_records: {
     columns: [
-      "thread_id:text:true",
-      "sequence:bigint:true",
-      "record_id:text:true",
-      "created_at_json:text:true",
-      "envelope_key:bigint:true",
-      "payload_json:text:false",
-      "record_tag:bigint:true",
-      "run_id:bigint:false",
-      "tool_call_id:text:false",
-      "input_kind:text:false",
-      "source_submission_id:text:false",
-      "message_id:text:false",
-      "submission_id:text:false",
-      "application_input:bigint:true",
-      "context_through:bigint:false",
-      "context_kind:text:false",
-      "worker_thread_id:text:false",
-      "handoff:bigint:true",
+      'thread_id:text:true',
+      'sequence:bigint:true',
+      'record_id:text:true',
+      'created_at_json:text:true',
+      'envelope_key:bigint:true',
+      'payload_json:text:false',
+      'record_tag:bigint:true',
+      'run_id:bigint:false',
+      'tool_call_id:text:false',
+      'input_kind:text:false',
+      'source_submission_id:text:false',
+      'message_id:text:false',
+      'submission_id:text:false',
+      'application_input:bigint:true',
+      'context_through:bigint:false',
+      'context_kind:text:false',
+      'worker_thread_id:text:false',
+      'handoff:bigint:true',
     ],
     constraints: {
-      effect_agent_canonical_records_pkey: ["p", ["thread_id", "sequence"]],
+      effect_agent_canonical_records_pkey: ['p', ['thread_id', 'sequence']],
       effect_agent_canonical_records_thread_id_fkey: [
-        "f",
-        ["thread_id"],
-        "effect_agent_threads",
-        ["thread_id"],
+        'f',
+        ['thread_id'],
+        'effect_agent_threads',
+        ['thread_id'],
       ],
-      effect_agent_canonical_records_thread_id_record_id_key: ["u", ["thread_id", "record_id"]],
+      effect_agent_canonical_records_thread_id_record_id_key: ['u', ['thread_id', 'record_id']],
     },
   },
   // Retained only for exact predecessor layout validation.
   effect_agent_checkpoints: {
-    columns: ["thread_id:text:true", "through_sequence:bigint:true", "checkpoint_json:text:true"],
+    columns: ['thread_id:text:true', 'through_sequence:bigint:true', 'checkpoint_json:text:true'],
     constraints: {
-      effect_agent_checkpoints_pkey: ["p", ["thread_id", "through_sequence"]],
+      effect_agent_checkpoints_pkey: ['p', ['thread_id', 'through_sequence']],
       effect_agent_checkpoints_thread_id_fkey: [
-        "f",
-        ["thread_id"],
-        "effect_agent_threads",
-        ["thread_id"],
+        'f',
+        ['thread_id'],
+        'effect_agent_threads',
+        ['thread_id'],
       ],
     },
   },
   effect_agent_child_reservations: {
     columns: [
-      "reservation_id:text:true",
-      "parent_submission_id:text:true",
-      "parent_tool_call_id:text:true",
-      "child_submission_id:text:false",
-      "status:text:true",
-      "allocation_json:text:true",
-      "allocation_digest:text:true",
-      "accounting_json:text:false",
-      "reserved_at:text:true",
-      "release_began_at:text:false",
-      "released_at:text:false",
+      'reservation_id:text:true',
+      'parent_submission_id:text:true',
+      'parent_tool_call_id:text:true',
+      'child_submission_id:text:false',
+      'status:text:true',
+      'allocation_json:text:true',
+      'allocation_digest:text:true',
+      'accounting_json:text:false',
+      'reserved_at:text:true',
+      'release_began_at:text:false',
+      'released_at:text:false',
     ],
     constraints: {
       effect_agent_child_reservatio_parent_submission_id_parent_t_key: [
-        "u",
-        ["parent_submission_id", "parent_tool_call_id"],
+        'u',
+        ['parent_submission_id', 'parent_tool_call_id'],
       ],
       effect_agent_child_reservations_parent_submission_id_fkey: [
-        "f",
-        ["parent_submission_id"],
-        "effect_agent_submissions",
-        ["submission_id"],
+        'f',
+        ['parent_submission_id'],
+        'effect_agent_submissions',
+        ['submission_id'],
       ],
-      effect_agent_child_reservations_pkey: ["p", ["reservation_id"]],
+      effect_agent_child_reservations_pkey: ['p', ['reservation_id']],
     },
   },
   effect_agent_message_deliveries: {
     columns: [
-      "owner_thread_id:text:true",
-      "message_id:text:true",
-      "version:bigint:true",
-      "state:text:true",
-      "deadline_at_millis:bigint:false",
-      "peer_retained_until_millis:bigint:false",
-      "record_json:text:true",
-      "read_metadata:jsonb:true",
+      'owner_thread_id:text:true',
+      'message_id:text:true',
+      'version:bigint:true',
+      'state:text:true',
+      'deadline_at_millis:bigint:false',
+      'peer_retained_until_millis:bigint:false',
+      'record_json:text:true',
+      'read_metadata:jsonb:true',
     ],
-    constraints: { effect_agent_message_deliveries_pkey: ["p", ["owner_thread_id", "message_id"]] },
+    constraints: { effect_agent_message_deliveries_pkey: ['p', ['owner_thread_id', 'message_id']] },
   },
   effect_agent_schedules: {
     columns: [
-      "tenant_id:text:true",
-      "owner_id:text:true",
-      "schedule_id:text:true",
-      "deadline_at_millis:bigint:false",
-      "record_json:text:true",
-      "uses_capacity:boolean:true",
+      'tenant_id:text:true',
+      'owner_id:text:true',
+      'schedule_id:text:true',
+      'deadline_at_millis:bigint:false',
+      'record_json:text:true',
+      'uses_capacity:boolean:true',
     ],
-    constraints: { effect_agent_schedules_pkey: ["p", ["tenant_id", "owner_id", "schedule_id"]] },
+    constraints: { effect_agent_schedules_pkey: ['p', ['tenant_id', 'owner_id', 'schedule_id']] },
   },
   effect_agent_storage_version: {
-    columns: ["id:boolean:true", "version:bigint:true"],
+    columns: ['id:boolean:true', 'version:bigint:true'],
     constraints: {
-      effect_agent_storage_version_pkey: ["p", ["id"]],
-      effect_agent_storage_version_single_row: ["c", ["id"], ["column", "id"]],
+      effect_agent_storage_version_pkey: ['p', ['id']],
+      effect_agent_storage_version_single_row: ['c', ['id'], ['column', 'id']],
     },
   },
   effect_agent_submissions: {
     columns: [
-      "submission_id:text:true",
-      "thread_id:text:true",
-      "queue_sequence:bigint:true",
-      "principal:text:true",
-      "idempotency_key:text:true",
-      "agent_id:text:true",
-      "definition_key:bigint:true",
-      "deployment_id:text:true",
-      "input_json:text:true",
-      "input_digest:text:true",
-      "receipt_id:text:true",
-      "state:text:true",
-      "settled_outcome:text:false",
-      "settled_record_id:text:false",
-      "finalized_at:text:false",
-      "created_at:text:true",
-      "ready_at:text:false",
-      "input_applied_record_id:text:false",
-      "input_applied_sequence:bigint:false",
-      "joined_host_submission_id:text:false",
-      "suspended_reason_json:text:false",
-      "suspended_at:text:false",
-      "unknown_reason:text:false",
-      "unknown_tool_call_ids_json:text:false",
-      "parent_submission_id:text:false",
-      "parent_tool_call_id:text:false",
-      "admission_group:text:false",
-      "admission_fence_json:text:false",
-      "worker_admission_json:text:false",
-      "message_admission_json:text:false",
+      'submission_id:text:true',
+      'thread_id:text:true',
+      'queue_sequence:bigint:true',
+      'principal:text:true',
+      'idempotency_key:text:true',
+      'agent_id:text:true',
+      'definition_key:bigint:true',
+      'deployment_id:text:true',
+      'input_json:text:true',
+      'input_digest:text:true',
+      'receipt_id:text:true',
+      'state:text:true',
+      'settled_outcome:text:false',
+      'settled_record_id:text:false',
+      'finalized_at:text:false',
+      'created_at:text:true',
+      'ready_at:text:false',
+      'input_applied_record_id:text:false',
+      'input_applied_sequence:bigint:false',
+      'joined_host_submission_id:text:false',
+      'suspended_reason_json:text:false',
+      'suspended_at:text:false',
+      'unknown_reason:text:false',
+      'unknown_tool_call_ids_json:text:false',
+      'parent_submission_id:text:false',
+      'parent_tool_call_id:text:false',
+      'admission_group:text:false',
+      'admission_fence_json:text:false',
+      'worker_admission_json:text:false',
+      'message_admission_json:text:false',
+      'run_settings_json:text:false',
     ],
     constraints: {
-      effect_agent_submissions_pkey: ["p", ["submission_id"]],
+      effect_agent_submissions_pkey: ['p', ['submission_id']],
       effect_agent_submissions_thread_id_principal_idempotency_ke_key: [
-        "u",
-        ["thread_id", "principal", "idempotency_key"],
+        'u',
+        ['thread_id', 'principal', 'idempotency_key'],
       ],
-      effect_agent_submissions_thread_id_queue_sequence_key: ["u", ["thread_id", "queue_sequence"]],
+      effect_agent_submissions_thread_id_queue_sequence_key: ['u', ['thread_id', 'queue_sequence']],
     },
   },
   effect_agent_subscription_deliveries: {
     columns: [
-      "tenant_id:text:true",
-      "source_address:text:true",
-      "owner_id:text:true",
-      "subscription_id:text:true",
-      "event_id:text:true",
-      "delivery_key:text:true",
-      "state:text:true",
-      "next_attempt_at_millis:bigint:true",
-      "record_json:text:true",
-      "retry_parked:boolean:true",
-      "observe_settlement:boolean:true",
+      'tenant_id:text:true',
+      'source_address:text:true',
+      'owner_id:text:true',
+      'subscription_id:text:true',
+      'event_id:text:true',
+      'delivery_key:text:true',
+      'state:text:true',
+      'next_attempt_at_millis:bigint:true',
+      'record_json:text:true',
+      'retry_parked:boolean:true',
+      'observe_settlement:boolean:true',
     ],
     constraints: {
       effect_agent_subscription_del_tenant_id_source_address_deli_key: [
-        "u",
-        ["tenant_id", "source_address", "delivery_key"],
+        'u',
+        ['tenant_id', 'source_address', 'delivery_key'],
       ],
       effect_agent_subscription_deliveries_pkey: [
-        "p",
-        ["tenant_id", "source_address", "owner_id", "subscription_id", "event_id"],
+        'p',
+        ['tenant_id', 'source_address', 'owner_id', 'subscription_id', 'event_id'],
       ],
     },
   },
   effect_agent_subscription_events: {
     columns: [
-      "tenant_id:text:true",
-      "source_address:text:true",
-      "event_id:text:true",
-      "source_name:text:true",
-      "source_version:text:true",
-      "matching_key:text:true",
-      "payload_digest:text:true",
-      "cutoff:bigint:true",
-      "cursor:bigint:true",
-      "routing_complete:bigint:true",
-      "tombstone:bigint:true",
-      "next_attempt_at_millis:bigint:true",
-      "record_json:text:true",
+      'tenant_id:text:true',
+      'source_address:text:true',
+      'event_id:text:true',
+      'source_name:text:true',
+      'source_version:text:true',
+      'matching_key:text:true',
+      'payload_digest:text:true',
+      'cutoff:bigint:true',
+      'cursor:bigint:true',
+      'routing_complete:bigint:true',
+      'tombstone:bigint:true',
+      'next_attempt_at_millis:bigint:true',
+      'record_json:text:true',
     ],
     constraints: {
-      effect_agent_subscription_events_pkey: ["p", ["tenant_id", "source_address", "event_id"]],
+      effect_agent_subscription_events_pkey: ['p', ['tenant_id', 'source_address', 'event_id']],
     },
   },
   effect_agent_subscription_sequences: {
     columns: [
-      "tenant_id:text:true",
-      "source_address:text:true",
-      "sequence:bigint:true",
-      "event_scan_cursor:text:true",
-      "delivery_scan_cursor:text:true",
-      "recovery_scan_cursor:bigint:true",
+      'tenant_id:text:true',
+      'source_address:text:true',
+      'sequence:bigint:true',
+      'event_scan_cursor:text:true',
+      'delivery_scan_cursor:text:true',
+      'recovery_scan_cursor:bigint:true',
     ],
     constraints: {
-      effect_agent_subscription_sequences_pkey: ["p", ["tenant_id", "source_address"]],
+      effect_agent_subscription_sequences_pkey: ['p', ['tenant_id', 'source_address']],
     },
   },
   effect_agent_subscriptions: {
     columns: [
-      "tenant_id:text:true",
-      "source_address:text:true",
-      "owner_id:text:true",
-      "subscription_id:text:true",
-      "ordinal:bigint:true",
-      "source_name:text:true",
-      "source_version:text:true",
-      "matching_key:text:true",
-      "state:text:true",
-      "expires_at_millis:bigint:false",
-      "recovery_at_millis:bigint:false",
-      "recovery_present:bigint:true",
-      "record_json:text:true",
+      'tenant_id:text:true',
+      'source_address:text:true',
+      'owner_id:text:true',
+      'subscription_id:text:true',
+      'ordinal:bigint:true',
+      'source_name:text:true',
+      'source_version:text:true',
+      'matching_key:text:true',
+      'state:text:true',
+      'expires_at_millis:bigint:false',
+      'recovery_at_millis:bigint:false',
+      'recovery_present:bigint:true',
+      'record_json:text:true',
     ],
     constraints: {
       effect_agent_subscriptions_pkey: [
-        "p",
-        ["tenant_id", "source_address", "owner_id", "subscription_id"],
+        'p',
+        ['tenant_id', 'source_address', 'owner_id', 'subscription_id'],
       ],
       effect_agent_subscriptions_tenant_id_source_address_ordinal_key: [
-        "u",
-        ["tenant_id", "source_address", "ordinal"],
+        'u',
+        ['tenant_id', 'source_address', 'ordinal'],
       ],
     },
   },
   effect_agent_rollover_buckets: {
     columns: [
-      "thread_id:text:true",
-      "height:bigint:true",
-      "bucket:bigint:true",
-      "sequence:bigint:true",
+      'thread_id:text:true',
+      'height:bigint:true',
+      'bucket:bigint:true',
+      'sequence:bigint:true',
     ],
     constraints: {
-      effect_agent_rollover_buckets_pkey: ["p", ["thread_id", "height", "bucket", "sequence"]],
+      effect_agent_rollover_buckets_pkey: ['p', ['thread_id', 'height', 'bucket', 'sequence']],
       effect_agent_rollover_buckets_thread_id_sequence_fkey: [
-        "f",
-        ["thread_id", "sequence"],
-        "effect_agent_canonical_records",
-        ["thread_id", "sequence"],
+        'f',
+        ['thread_id', 'sequence'],
+        'effect_agent_canonical_records',
+        ['thread_id', 'sequence'],
       ],
     },
   },
   effect_agent_threads: {
     columns: [
-      "thread_id:text:true",
-      "created_at:text:false",
-      "tail_sequence:bigint:true",
-      "work_version:bigint:true",
-      "work_state:text:true",
-      "work_through_sequence:bigint:true",
-      "work_reporting:bigint:true",
-      "work_entry_count:bigint:true",
-      "worker_input_sequence:bigint:false",
-      "worker_settlement_sequence:bigint:false",
+      'thread_id:text:true',
+      'created_at:text:false',
+      'tail_sequence:bigint:true',
+      'work_version:bigint:true',
+      'work_state:text:true',
+      'work_through_sequence:bigint:true',
+      'work_reporting:bigint:true',
+      'work_entry_count:bigint:true',
+      'worker_input_sequence:bigint:false',
+      'worker_settlement_sequence:bigint:false',
     ],
-    constraints: { effect_agent_threads_pkey: ["p", ["thread_id"]] },
+    constraints: { effect_agent_threads_pkey: ['p', ['thread_id']] },
   },
   effect_agent_unknown_resolutions: {
     columns: [
-      "submission_id:text:true",
-      "tool_call_id:text:true",
-      "resolution_kind:text:true",
-      "author:text:true",
-      "reason:text:true",
-      "resolution_json:text:true",
-      "resolved_at:text:true",
+      'submission_id:text:true',
+      'tool_call_id:text:true',
+      'resolution_kind:text:true',
+      'author:text:true',
+      'reason:text:true',
+      'resolution_json:text:true',
+      'resolved_at:text:true',
     ],
     constraints: {
       effect_agent_unknown_resolutions_pkey: [
-        "p",
-        ["submission_id", "tool_call_id", "resolution_kind"],
+        'p',
+        ['submission_id', 'tool_call_id', 'resolution_kind'],
       ],
       effect_agent_unknown_resolutions_submission_id_fkey: [
-        "f",
-        ["submission_id"],
-        "effect_agent_submissions",
-        ["submission_id"],
+        'f',
+        ['submission_id'],
+        'effect_agent_submissions',
+        ['submission_id'],
       ],
     },
   },
   effect_agent_import_delivery_visits: {
     columns: [
-      "thread_id:text:true",
-      "message_id:text:true",
-      "path_id:text:true",
-      "completed:bigint:true",
+      'thread_id:text:true',
+      'message_id:text:true',
+      'path_id:text:true',
+      'completed:bigint:true',
     ],
-    constraints: { effect_agent_import_delivery_visits_pkey: ["p", ["thread_id", "message_id"]] },
+    constraints: { effect_agent_import_delivery_visits_pkey: ['p', ['thread_id', 'message_id']] },
   },
   effect_agent_worker_stops: {
-    columns: ["thread_id:text:true", "terminal:text:false"],
-    constraints: { effect_agent_worker_stops_pkey: ["p", ["thread_id"]] },
+    columns: ['thread_id:text:true', 'terminal:text:false'],
+    constraints: { effect_agent_worker_stops_pkey: ['p', ['thread_id']] },
   },
-};
+}
 
 const layoutIndexes: Readonly<Record<string, LayoutIndex>> = {
   effect_agent_tool_declarations_sequence: {
-    table: "effect_agent_tool_declarations",
-    columns: ["thread_id", "sequence"],
+    table: 'effect_agent_tool_declarations',
+    columns: ['thread_id', 'sequence'],
   },
   effect_agent_record_refusals_sequence: {
-    table: "effect_agent_record_refusals",
-    columns: ["thread_id", "sequence"],
+    table: 'effect_agent_record_refusals',
+    columns: ['thread_id', 'sequence'],
   },
   effect_agent_live_child_reservations_thread: {
-    table: "effect_agent_live_child_reservations",
-    columns: ["thread_id", "reservation_id"],
+    table: 'effect_agent_live_child_reservations',
+    columns: ['thread_id', 'reservation_id'],
   },
   effect_agent_canonical_batches_last: {
-    table: "effect_agent_canonical_batches",
-    columns: ["thread_id", "last_sequence"],
+    table: 'effect_agent_canonical_batches',
+    columns: ['thread_id', 'last_sequence'],
   },
   effect_agent_canonical_batches_sequence: {
-    table: "effect_agent_canonical_batches",
-    columns: ["thread_id", "first_sequence"],
+    table: 'effect_agent_canonical_batches',
+    columns: ['thread_id', 'first_sequence'],
     unique: true,
   },
 
   effect_agent_import_delivery_visits_path: {
-    table: "effect_agent_import_delivery_visits",
-    columns: ["thread_id", "path_id"],
+    table: 'effect_agent_import_delivery_visits',
+    columns: ['thread_id', 'path_id'],
   },
   effect_agent_records_application_input: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "sequence"],
-    predicate: ["eq", ["column", "application_input"], ["integer", 1]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'sequence'],
+    predicate: ['eq', ['column', 'application_input'], ['integer', 1]],
   },
   effect_agent_records_prompt: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "sequence"],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'sequence'],
     predicate: [
-      "in",
-      ["column", "record_tag"],
+      'in',
+      ['column', 'record_tag'],
       PROMPT_EVIDENCE_TAGS.map((tag) => RECORD_TAGS[tag]),
     ],
   },
   effect_agent_records_admitted_input: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "sequence"],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'sequence'],
     predicate: [
-      "and",
+      'and',
       [
-        ["eq", ["column", "record_tag"], ["integer", 30]],
-        ["notNull", ["column", "submission_id"]],
+        ['eq', ['column', 'record_tag'], ['integer', 30]],
+        ['notNull', ['column', 'submission_id']],
       ],
     ],
   },
   effect_agent_records_worker_funding: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "source_submission_id", "sequence", "message_id"],
-    predicate: ["eq", ["column", "record_tag"], ["integer", 34]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'source_submission_id', 'sequence', 'message_id'],
+    predicate: ['eq', ['column', 'record_tag'], ['integer', 34]],
   },
   effect_agent_records_worker_completed: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "message_id", "sequence"],
-    predicate: ["eq", ["column", "record_tag"], ["integer", 32]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'message_id', 'sequence'],
+    predicate: ['eq', ['column', 'record_tag'], ['integer', 32]],
   },
   effect_agent_records_worker_stop: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "worker_thread_id", "sequence"],
-    predicate: ["eq", ["column", "record_tag"], ["integer", 38]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'worker_thread_id', 'sequence'],
+    predicate: ['eq', ['column', 'record_tag'], ['integer', 38]],
   },
   effect_agent_message_deliveries_identity: {
-    table: "effect_agent_message_deliveries",
-    columns: ["owner_thread_id", null],
-    expressions: ["messageId"],
+    table: 'effect_agent_message_deliveries',
+    columns: ['owner_thread_id', null],
+    expressions: ['messageId'],
   },
   effect_agent_message_deliveries_peer_retained: {
-    table: "effect_agent_message_deliveries",
-    columns: ["owner_thread_id", "peer_retained_until_millis", "message_id"],
-    predicate: ["notNull", ["column", "peer_retained_until_millis"]],
+    table: 'effect_agent_message_deliveries',
+    columns: ['owner_thread_id', 'peer_retained_until_millis', 'message_id'],
+    predicate: ['notNull', ['column', 'peer_retained_until_millis']],
   },
   effect_agent_message_deliveries_peer: {
-    table: "effect_agent_message_deliveries",
-    columns: ["owner_thread_id", "message_id"],
+    table: 'effect_agent_message_deliveries',
+    columns: ['owner_thread_id', 'message_id'],
     predicate: [
-      "and",
+      'and',
       [
-        ["notIn", ["column", "state"], ["processed", "refused"]],
-        ["eq", ["json", "peer"], ["text", "true"]],
+        ['notIn', ['column', 'state'], ['processed', 'refused']],
+        ['eq', ['json', 'peer'], ['text', 'true']],
       ],
     ],
   },
   effect_agent_records_tag: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "record_tag", "sequence"],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'record_tag', 'sequence'],
   },
   effect_agent_records_handoff: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "sequence"],
-    predicate: ["eq", ["column", "handoff"], ["integer", 1]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'sequence'],
+    predicate: ['eq', ['column', 'handoff'], ['integer', 1]],
   },
   effect_agent_message_deliveries_due: {
-    table: "effect_agent_message_deliveries",
-    columns: ["deadline_at_millis", "owner_thread_id", "message_id"],
-    predicate: ["notNull", ["column", "deadline_at_millis"]],
+    table: 'effect_agent_message_deliveries',
+    columns: ['deadline_at_millis', 'owner_thread_id', 'message_id'],
+    predicate: ['notNull', ['column', 'deadline_at_millis']],
   },
   effect_agent_message_deliveries_capacity: {
-    table: "effect_agent_message_deliveries",
-    columns: ["owner_thread_id", null, "message_id"],
-    expressions: ["workerUpdate"],
-    predicate: ["in", ["column", "state"], ["pending", "accepted", "parked"]],
+    table: 'effect_agent_message_deliveries',
+    columns: ['owner_thread_id', null, 'message_id'],
+    expressions: ['workerUpdate'],
+    predicate: ['in', ['column', 'state'], ['pending', 'accepted', 'parked']],
   },
   effect_agent_message_deliveries_pending: {
-    table: "effect_agent_message_deliveries",
-    columns: ["owner_thread_id", "message_id"],
-    predicate: ["notIn", ["column", "state"], ["processed", "refused"]],
+    table: 'effect_agent_message_deliveries',
+    columns: ['owner_thread_id', 'message_id'],
+    predicate: ['notIn', ['column', 'state'], ['processed', 'refused']],
   },
   effect_agent_records_call: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "record_tag", "run_id", "tool_call_id"],
-    predicate: ["notNull", ["column", "tool_call_id"]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'record_tag', 'run_id', 'tool_call_id'],
+    predicate: ['notNull', ['column', 'tool_call_id']],
   },
   effect_agent_records_run_input: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "run_id"],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'run_id'],
     predicate: [
-      "and",
+      'and',
       [
-        ["eq", ["column", "record_tag"], ["integer", 30]],
-        ["eq", ["column", "input_kind"], ["text", "user"]],
+        ['eq', ['column', 'record_tag'], ['integer', 30]],
+        ['eq', ['column', 'input_kind'], ['text', 'user']],
       ],
     ],
   },
   effect_agent_records_subtree: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "source_submission_id", "sequence"],
-    predicate: ["eq", ["column", "record_tag"], ["integer", 22]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'source_submission_id', 'sequence'],
+    predicate: ['eq', ['column', 'record_tag'], ['integer', 22]],
   },
   effect_agent_records_worker_input: {
-    table: "effect_agent_canonical_records",
-    columns: ["thread_id", "message_id"],
-    predicate: ["eq", ["column", "record_tag"], ["integer", 34]],
+    table: 'effect_agent_canonical_records',
+    columns: ['thread_id', 'message_id'],
+    predicate: ['eq', ['column', 'record_tag'], ['integer', 34]],
   },
   effect_agent_schedules_deadline: {
-    table: "effect_agent_schedules",
-    columns: ["deadline_at_millis", "tenant_id", "owner_id", "schedule_id"],
-    predicate: ["notNull", ["column", "deadline_at_millis"]],
+    table: 'effect_agent_schedules',
+    columns: ['deadline_at_millis', 'tenant_id', 'owner_id', 'schedule_id'],
+    predicate: ['notNull', ['column', 'deadline_at_millis']],
   },
   effect_agent_schedules_owner_deadline: {
-    table: "effect_agent_schedules",
-    columns: ["tenant_id", "owner_id", "deadline_at_millis", "schedule_id"],
-    predicate: ["notNull", ["column", "deadline_at_millis"]],
+    table: 'effect_agent_schedules',
+    columns: ['tenant_id', 'owner_id', 'deadline_at_millis', 'schedule_id'],
+    predicate: ['notNull', ['column', 'deadline_at_millis']],
   },
   effect_agent_submissions_group: {
-    table: "effect_agent_submissions",
-    columns: ["thread_id", "admission_group"],
+    table: 'effect_agent_submissions',
+    columns: ['thread_id', 'admission_group'],
     predicate: [
-      "and",
+      'and',
       [
-        ["notNull", ["column", "admission_group"]],
-        ["ne", ["column", "state"], ["text", "settled"]],
+        ['notNull', ['column', 'admission_group']],
+        ['ne', ['column', 'state'], ['text', 'settled']],
       ],
     ],
   },
   effect_agent_submissions_joined_host: {
-    table: "effect_agent_submissions",
-    columns: ["joined_host_submission_id"],
-    predicate: ["notNull", ["column", "joined_host_submission_id"]],
+    table: 'effect_agent_submissions',
+    columns: ['joined_host_submission_id'],
+    predicate: ['notNull', ['column', 'joined_host_submission_id']],
   },
   effect_agent_submissions_nonterminal: {
-    table: "effect_agent_submissions",
-    columns: ["thread_id", "queue_sequence"],
-    predicate: ["ne", ["column", "state"], ["text", "settled"]],
+    table: 'effect_agent_submissions',
+    columns: ['thread_id', 'queue_sequence'],
+    predicate: ['ne', ['column', 'state'], ['text', 'settled']],
   },
   effect_agent_submissions_parent: {
-    table: "effect_agent_submissions",
-    columns: ["parent_submission_id"],
-    predicate: ["notNull", ["column", "parent_submission_id"]],
+    table: 'effect_agent_submissions',
+    columns: ['parent_submission_id'],
+    predicate: ['notNull', ['column', 'parent_submission_id']],
   },
   effect_agent_subscription_deliveries_pending: {
-    table: "effect_agent_subscription_deliveries",
-    columns: ["tenant_id", "source_address", "state", "next_attempt_at_millis", "delivery_key"],
+    table: 'effect_agent_subscription_deliveries',
+    columns: ['tenant_id', 'source_address', 'state', 'next_attempt_at_millis', 'delivery_key'],
   },
   effect_agent_subscription_deliveries_capacity: {
-    table: "effect_agent_subscription_deliveries",
-    columns: ["tenant_id", "source_address", "owner_id"],
-    predicate: ["in", ["column", "state"], ["selected", "prepared"]],
+    table: 'effect_agent_subscription_deliveries',
+    columns: ['tenant_id', 'source_address', 'owner_id'],
+    predicate: ['in', ['column', 'state'], ['selected', 'prepared']],
   },
   effect_agent_subscription_deliveries_observing: {
-    table: "effect_agent_subscription_deliveries",
-    columns: ["tenant_id", "source_address", "owner_id"],
+    table: 'effect_agent_subscription_deliveries',
+    columns: ['tenant_id', 'source_address', 'owner_id'],
     predicate: [
-      "and",
+      'and',
       [
-        ["eq", ["column", "state"], ["text", "delivered"]],
-        ["column", "observe_settlement"],
+        ['eq', ['column', 'state'], ['text', 'delivered']],
+        ['column', 'observe_settlement'],
       ],
     ],
   },
   effect_agent_subscription_deliveries_registration: {
-    table: "effect_agent_subscription_deliveries",
-    columns: ["tenant_id", "source_address", "owner_id", "subscription_id", "delivery_key"],
+    table: 'effect_agent_subscription_deliveries',
+    columns: ['tenant_id', 'source_address', 'owner_id', 'subscription_id', 'delivery_key'],
   },
   effect_agent_subscription_events_pending: {
-    table: "effect_agent_subscription_events",
+    table: 'effect_agent_subscription_events',
     columns: [
-      "tenant_id",
-      "source_address",
-      "routing_complete",
-      "next_attempt_at_millis",
-      "event_id",
+      'tenant_id',
+      'source_address',
+      'routing_complete',
+      'next_attempt_at_millis',
+      'event_id',
     ],
   },
   effect_agent_subscriptions_candidates: {
-    table: "effect_agent_subscriptions",
+    table: 'effect_agent_subscriptions',
     columns: [
-      "tenant_id",
-      "source_address",
-      "source_name",
-      "source_version",
-      "matching_key",
-      "ordinal",
+      'tenant_id',
+      'source_address',
+      'source_name',
+      'source_version',
+      'matching_key',
+      'ordinal',
     ],
   },
   effect_agent_subscriptions_owner: {
-    table: "effect_agent_subscriptions",
-    columns: ["tenant_id", "source_address", "owner_id", "ordinal"],
+    table: 'effect_agent_subscriptions',
+    columns: ['tenant_id', 'source_address', 'owner_id', 'ordinal'],
   },
   effect_agent_subscriptions_capacity: {
-    table: "effect_agent_subscriptions",
-    columns: ["tenant_id", "source_address", "expires_at_millis"],
-    predicate: ["in", ["column", "state"], ["active", "paused"]],
+    table: 'effect_agent_subscriptions',
+    columns: ['tenant_id', 'source_address', 'expires_at_millis'],
+    predicate: ['in', ['column', 'state'], ['active', 'paused']],
   },
   effect_agent_subscriptions_owner_capacity: {
-    table: "effect_agent_subscriptions",
-    columns: ["tenant_id", "source_address", "owner_id", "expires_at_millis"],
-    predicate: ["in", ["column", "state"], ["active", "paused"]],
+    table: 'effect_agent_subscriptions',
+    columns: ['tenant_id', 'source_address', 'owner_id', 'expires_at_millis'],
+    predicate: ['in', ['column', 'state'], ['active', 'paused']],
   },
   effect_agent_subscriptions_recovery: {
-    table: "effect_agent_subscriptions",
-    columns: ["tenant_id", "source_address", "recovery_at_millis", "ordinal"],
-    predicate: ["notNull", ["column", "recovery_at_millis"]],
+    table: 'effect_agent_subscriptions',
+    columns: ['tenant_id', 'source_address', 'recovery_at_millis', 'ordinal'],
+    predicate: ['notNull', ['column', 'recovery_at_millis']],
   },
   effect_agent_worker_pending: {
-    table: "effect_agent_message_deliveries",
-    columns: ["owner_thread_id", null, "message_id"],
-    expressions: ["threadId"],
+    table: 'effect_agent_message_deliveries',
+    columns: ['owner_thread_id', null, 'message_id'],
+    expressions: ['threadId'],
     predicate: [
-      "and",
+      'and',
       [
-        ["in", ["column", "state"], ["pending", "parked"]],
-        ["eq", ["json", "hasReceipt"], ["text", "false"]],
+        ['in', ['column', 'state'], ['pending', 'parked']],
+        ['eq', ['json', 'hasReceipt'], ['text', 'false']],
       ],
     ],
   },
   effect_agent_worker_starts: {
-    table: "effect_agent_message_deliveries",
-    columns: ["owner_thread_id", null, null, "message_id"],
-    expressions: ["delegationId", "targetAgentId"],
-    predicate: ["eq", ["json", "workerStart"], ["text", "true"]],
+    table: 'effect_agent_message_deliveries',
+    columns: ['owner_thread_id', null, null, 'message_id'],
+    expressions: ['delegationId', 'targetAgentId'],
+    predicate: ['eq', ['json', 'workerStart'], ['text', 'true']],
   },
-};
+}
 
 const headerStatement =
-  "CREATE TABLE __NAMESPACE__.effect_agent_schema (singleton BIGINT PRIMARY KEY NOT NULL CHECK (singleton = 1), layout_version BIGINT NOT NULL CHECK (layout_version > 0), record_format TEXT NOT NULL CHECK (length(record_format) > 0))";
+  'CREATE TABLE __NAMESPACE__.effect_agent_schema (singleton BIGINT PRIMARY KEY NOT NULL CHECK (singleton = 1), layout_version BIGINT NOT NULL CHECK (layout_version > 0), record_format TEXT NOT NULL CHECK (length(record_format) > 0))'
 
-const quote = (namespace: string) => `"${namespace.replaceAll('"', '""')}"`;
+const quote = (namespace: string) => `"${namespace.replaceAll('"', '""')}"`
 
-const qualify = (statement: string, namespace: string) =>
-  statement.replaceAll("__NAMESPACE__", quote(namespace));
+const qualify = (statement: string, namespace: string) => statement.replaceAll('__NAMESPACE__', quote(namespace))
 
-const NameRows = Schema.Array(Schema.Struct({ name: Schema.String, kind: Schema.String }));
+const NameRows = Schema.Array(Schema.Struct({ name: Schema.String, kind: Schema.String }))
 
 const ColumnRows = Schema.Array(
   Schema.Struct({
@@ -993,7 +993,7 @@ const ColumnRows = Schema.Array(
     not_null: Schema.Boolean,
     collation: Schema.NullOr(Schema.String),
   }),
-);
+)
 
 const ConstraintRows = Schema.Array(
   Schema.Struct({
@@ -1007,7 +1007,7 @@ const ConstraintRows = Schema.Array(
     expression: Schema.NullOr(Schema.String),
     enforcement_ok: Schema.Boolean,
   }),
-);
+)
 
 const IndexRows = Schema.Array(
   Schema.Struct({
@@ -1020,9 +1020,9 @@ const IndexRows = Schema.Array(
     predicate: Schema.NullOr(Schema.String),
     structure_ok: Schema.Boolean,
   }),
-);
+)
 
-const sameIndexColumns = Schema.toEquivalence(Schema.Array(Schema.NullOr(Schema.String)));
+const sameIndexColumns = Schema.toEquivalence(Schema.Array(Schema.NullOr(Schema.String)))
 
 const matchesIndex = (actual: (typeof IndexRows.Type)[number] | undefined, expected: LayoutIndex) =>
   actual !== undefined &&
@@ -1033,14 +1033,14 @@ const matchesIndex = (actual: (typeof IndexRows.Type)[number] | undefined, expec
   sameIndexColumns(actual.columns, expected.columns) &&
   matchesLayoutExpressions(
     actual.expressions,
-    (expected.expressions ?? []).map((key) => (typeof key === "string" ? ["json", key] : key)),
+    (expected.expressions ?? []).map((key) => (typeof key === 'string' ? ['json', key] : key)),
   ) &&
   matchesLayoutExpressions(
     actual.predicate,
     expected.predicate === undefined ? [] : [expected.predicate],
-  );
+  )
 
-const sameStrings = Schema.toEquivalence(Schema.Array(Schema.String));
+const sameStrings = Schema.toEquivalence(Schema.Array(Schema.String))
 
 const Header = Schema.Tuple([
   Schema.Struct({
@@ -1048,40 +1048,40 @@ const Header = Schema.Tuple([
     layout_version: SqlInteger,
     record_format: Schema.NonEmptyString,
   }),
-]);
+])
 
-const Legacy = Schema.Tuple([Schema.Struct({ id: Schema.Literal(true), version: SqlInteger })]);
+const Legacy = Schema.Tuple([Schema.Struct({ id: Schema.Literal(true), version: SqlInteger })])
 
 const incompatible = (actualVersion: number, message: string) =>
   PostgresStorageCompatibilityError.make({
     actualVersion,
     supportedVersion: CurrentPostgresStorageVersion,
     message: `${message} Keep the original database; the store was not changed.`,
-  });
+  })
 
 const decode = <A, I>(schema: Schema.Codec<A, I>, value: unknown, table: string) =>
-  Schema.decodeUnknownEffect(schema)(value, { onExcessProperty: "error" }).pipe(
+  Schema.decodeUnknownEffect(schema)(value, { onExcessProperty: 'error' }).pipe(
     Effect.mapError(() =>
       PostgresStorageCorruptionError.make({
         table,
-        rowKey: "schema",
-        message: "Malformed storage layout or version header.",
-      }),
+        rowKey: 'schema',
+        message: 'Malformed storage layout or version header.',
+      })
     ),
-  );
+  )
 
 export interface PostgresStorageHeader {
-  readonly layoutVersion: number;
-  readonly recordFormat: string;
+  readonly layoutVersion: number
+  readonly recordFormat: string
 }
 
 /** No DDL or transaction acquisition. The caller owns the snapshot/writer lock across subsequent work. */
-export const inspectPostgresStorage = Effect.fnUntraced(function* (
+export const inspectPostgresStorage = Effect.fnUntraced(function*(
   namespace: string,
   allowReleasedUpgrade = false,
 ) {
-  const sql = yield* SqlClient.SqlClient;
-  const { table, execute } = yield* makeSqlQuery(namespace);
+  const sql = yield* SqlClient.SqlClient
+  const { table, execute } = yield* makeSqlQuery(namespace)
 
   const names = yield* decode(
     NameRows,
@@ -1089,33 +1089,33 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
     SELECT c.relname AS name, c.relkind::text AS kind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname=${namespace} AND starts_with(c.relname, 'effect_agent_')
   `),
-    "pg_class",
-  );
+    'pg_class',
+  )
 
-  const versionTable = names.find((row) => row.name === "effect_agent_storage_version");
-  const schemaTable = names.find((row) => row.name === "effect_agent_schema");
+  const versionTable = names.find((row) => row.name === 'effect_agent_storage_version')
+  const schemaTable = names.find((row) => row.name === 'effect_agent_schema')
 
   if (versionTable === undefined) {
     const independent = new Set([
-      "effect_agent_activity_metadata",
-      "effect_agent_activity_metadata_pkey",
-      "effect_agent_activity_processor_state_v2",
-      "effect_agent_activity_processor_state_v2_pkey",
-    ]);
+      'effect_agent_activity_metadata',
+      'effect_agent_activity_metadata_pkey',
+      'effect_agent_activity_processor_state_v2',
+      'effect_agent_activity_processor_state_v2_pkey',
+    ])
 
-    if (names.every((row) => independent.has(row.name))) return undefined;
+    if (names.every((row) => independent.has(row.name))) return undefined
 
-    return yield* incompatible(0, "Unversioned or incomplete Effect Agent storage.");
+    return yield* incompatible(0, 'Unversioned or incomplete Effect Agent storage.')
   }
-  if (versionTable.kind !== "r") return yield* incompatible(0, "Malformed version table.");
+  if (versionTable.kind !== 'r') return yield* incompatible(0, 'Malformed version table.')
 
   const [legacy] = yield* decode(
     Legacy,
     yield* execute(
-      sql<Record<string, unknown>>`SELECT * FROM ${table("effect_agent_storage_version")}`,
+      sql<Record<string, unknown>>`SELECT * FROM ${table('effect_agent_storage_version')}`,
     ),
-    "effect_agent_storage_version",
-  );
+    'effect_agent_storage_version',
+  )
 
   if (
     legacy.version !== CurrentPostgresStorageVersion &&
@@ -1126,34 +1126,40 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
         legacy.version === 27 ||
         legacy.version === 28 ||
         legacy.version === 29 ||
-        legacy.version === 30)
+        legacy.version === 30 ||
+        legacy.version === 31)
     )
-  )
-    return yield* incompatible(legacy.version, `Unsupported storage version ${legacy.version}.`);
-  if (schemaTable?.kind !== "r")
-    return yield* incompatible(legacy.version, "Missing or malformed singleton schema table.");
+  ) {
+    return yield* incompatible(legacy.version, `Unsupported storage version ${legacy.version}.`)
+  }
+  if (schemaTable?.kind !== 'r') {
+    return yield* incompatible(legacy.version, 'Missing or malformed singleton schema table.')
+  }
 
   const [row] = yield* decode(
     Header,
-    yield* execute(sql<Record<string, unknown>>`SELECT * FROM ${table("effect_agent_schema")}`),
-    "effect_agent_schema",
-  );
+    yield* execute(sql<Record<string, unknown>>`SELECT * FROM ${table('effect_agent_schema')}`),
+    'effect_agent_schema',
+  )
 
-  if (row.singleton !== 1 || row.layout_version !== legacy.version)
-    return yield* incompatible(row.layout_version, "Unsupported or conflicting layout headers.");
-  const header = { layoutVersion: row.layout_version, recordFormat: row.record_format };
+  if (row.singleton !== 1 || row.layout_version !== legacy.version) {
+    return yield* incompatible(row.layout_version, 'Unsupported or conflicting layout headers.')
+  }
+  const header = { layoutVersion: row.layout_version, recordFormat: row.record_format }
 
-  if (header.recordFormat !== CURRENT_RECORD_FORMAT)
+  if (header.recordFormat !== CURRENT_RECORD_FORMAT) {
     return yield* incompatible(
       header.layoutVersion,
       `Unsupported record format ${header.recordFormat}.`,
-    );
+    )
+  }
 
   if (
     legacy.version === 25 &&
     names.some((row) => Object.hasOwn(layout26IndexStatements, row.name))
-  )
-    return yield* incompatible(25, "Layout 25 contains layout 26 indexes.");
+  ) {
+    return yield* incompatible(25, 'Layout 25 contains layout 26 indexes.')
+  }
 
   const columns = yield* decode(
     ColumnRows,
@@ -1171,8 +1177,8 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
     WHERE n.nspname=${namespace} AND starts_with(c.relname, 'effect_agent_') AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped
     ORDER BY c.relname,a.attnum
   `),
-    "pg_attribute",
-  );
+    'pg_attribute',
+  )
 
   // Shipped expressions use only pinned built-ins. Any function/operator dependency
   // denotes an extension or user-defined overload, even if its deparsed spelling matches.
@@ -1202,8 +1208,8 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
       LEFT JOIN pg_class ic ON ic.oid=k.conindid
       WHERE n.nspname=${namespace} AND k.contype IN ('p','u','f','c','x')
     `),
-    "pg_constraint",
-  );
+    'pg_constraint',
+  )
 
   // Frozen keys use btree ASC NULLS LAST (indoption=0), default built-in opclasses,
   // and the column collation, database default for JSON text, or none for integer expressions.
@@ -1236,53 +1242,55 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
       JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_am am ON am.oid=ic.relam
       WHERE n.nspname=${namespace}
     `),
-    "pg_index",
-  );
+    'pg_index',
+  )
 
   const expectedShape: typeof layoutShape = {
     ...layoutShape,
     effect_agent_schema: {
-      columns: ["singleton:bigint:true", "layout_version:bigint:true", "record_format:text:true"],
+      columns: ['singleton:bigint:true', 'layout_version:bigint:true', 'record_format:text:true'],
       constraints: {
-        effect_agent_schema_pkey: ["p", ["singleton"]],
+        effect_agent_schema_pkey: ['p', ['singleton']],
         effect_agent_schema_singleton_check: [
-          "c",
-          ["singleton"],
-          ["eq", ["column", "singleton"], ["integer", 1]],
+          'c',
+          ['singleton'],
+          ['eq', ['column', 'singleton'], ['integer', 1]],
         ],
         effect_agent_schema_layout_version_check: [
-          "c",
-          ["layout_version"],
-          ["gt", ["column", "layout_version"], ["integer", 0]],
+          'c',
+          ['layout_version'],
+          ['gt', ['column', 'layout_version'], ['integer', 0]],
         ],
         effect_agent_schema_record_format_check: [
-          "c",
-          ["record_format"],
-          ["gt", ["length", "record_format"], ["integer", 0]],
+          'c',
+          ['record_format'],
+          ['gt', ['length', 'record_format'], ['integer', 0]],
         ],
       },
     },
-  };
+  }
 
   for (const [name, expected] of Object.entries(expectedShape)) {
-    if (name === "effect_agent_checkpoints" && legacy.version >= 29) {
-      if (names.some((row) => row.name === name))
+    if (name === 'effect_agent_checkpoints' && legacy.version >= 29) {
+      if (names.some((row) => row.name === name)) {
         return yield* incompatible(
           legacy.version,
-          "Current layout contains retired generic checkpoints.",
-        );
-      continue;
+          'Current layout contains retired generic checkpoints.',
+        )
+      }
+      continue
     }
-    const tableColumns = columns.filter((row) => row.name === name);
-    const actualConstraints = constraints.filter((row) => row.table_name === name);
+    const tableColumns = columns.filter((row) => row.name === name)
+    const actualConstraints = constraints.filter((row) => row.table_name === name)
 
-    const expectedColumns =
-      legacy.version === 25 && name === "effect_agent_message_deliveries"
-        ? expected.columns.filter((column) => column !== "peer_retained_until_millis:bigint:false")
-        : expected.columns;
+    const expectedColumns = legacy.version === 25 && name === 'effect_agent_message_deliveries'
+      ? expected.columns.filter((column) => column !== 'peer_retained_until_millis:bigint:false')
+      : legacy.version < CurrentPostgresStorageVersion && name === 'effect_agent_submissions'
+      ? expected.columns.filter((column) => column !== 'run_settings_json:text:false')
+      : expected.columns
 
     if (
-      names.find((row) => row.name === name)?.kind !== "r" ||
+      names.find((row) => row.name === name)?.kind !== 'r' ||
       !sameStrings(
         // ADD COLUMN appends physically; named-column queries do not depend on that order.
         tableColumns.map((row) => `${row.column_name}:${row.type}:${row.not_null}`).sort(),
@@ -1291,70 +1299,75 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
       tableColumns.some(
         (row) =>
           row.collation !==
-          (row.type === "text"
-            ? name === "effect_agent_schema"
-              ? "pg_catalog.default"
-              : "pg_catalog.C"
-            : null),
+            (row.type === 'text'
+              ? name === 'effect_agent_schema'
+                ? 'pg_catalog.default'
+                : 'pg_catalog.C'
+              : null),
       ) ||
       actualConstraints.length !== Object.keys(expected.constraints).length
-    )
-      return yield* incompatible(legacy.version, `Missing or incompatible layout table ${name}.`);
+    ) {
+      return yield* incompatible(legacy.version, `Missing or incompatible layout table ${name}.`)
+    }
 
     for (const [constraintName, constraint] of Object.entries(expected.constraints)) {
-      const actual = actualConstraints.find((row) => row.name === constraintName);
-      const [kind, keyColumns] = constraint;
+      const actual = actualConstraints.find((row) => row.name === constraintName)
+      const [kind, keyColumns] = constraint
 
       if (
         actual === undefined ||
         !actual.enforcement_ok ||
         actual.kind !== kind ||
         !sameStrings(actual.columns, keyColumns) ||
-        actual.target_table !== (constraint[0] === "f" ? constraint[2] : null) ||
-        actual.target_schema !== (kind === "f" ? namespace : null) ||
-        !sameStrings(actual.target_columns, constraint[0] === "f" ? constraint[3] : []) ||
-        !matchesLayoutExpressions(actual.expression, constraint[0] === "c" ? [constraint[2]] : [])
-      )
+        actual.target_table !== (constraint[0] === 'f' ? constraint[2] : null) ||
+        actual.target_schema !== (kind === 'f' ? namespace : null) ||
+        !sameStrings(actual.target_columns, constraint[0] === 'f' ? constraint[3] : []) ||
+        !matchesLayoutExpressions(actual.expression, constraint[0] === 'c' ? [constraint[2]] : [])
+      ) {
         return yield* incompatible(
           legacy.version,
           `Missing or incompatible layout constraint ${constraintName}.`,
-        );
+        )
+      }
 
       if (
-        (kind === "p" || kind === "u") &&
+        (kind === 'p' || kind === 'u') &&
         !matchesIndex(
           indexes.find((row) => row.name === constraintName),
           {
             table: name,
             columns: keyColumns,
             unique: true,
-            primary: kind === "p",
+            primary: kind === 'p',
           },
         )
-      )
+      ) {
         return yield* incompatible(
           legacy.version,
           `Missing or incompatible layout index ${constraintName}.`,
-        );
+        )
+      }
     }
   }
   for (const [name, expected] of Object.entries(layoutIndexes)) {
-    if (legacy.version === 25 && Object.hasOwn(layout26IndexStatements, name)) continue;
-    if (name === "effect_agent_canonical_batches_last" && legacy.version >= 28) {
-      if (indexes.some((row) => row.name === name))
+    if (legacy.version === 25 && Object.hasOwn(layout26IndexStatements, name)) continue
+    if (name === 'effect_agent_canonical_batches_last' && legacy.version >= 28) {
+      if (indexes.some((row) => row.name === name)) {
         return yield* incompatible(
           legacy.version,
           `Layout ${legacy.version} contains the retired batch-end index.`,
-        );
-      continue;
+        )
+      }
+      continue
     }
     if (
       !matchesIndex(
         indexes.find((row) => row.name === name),
         expected,
       )
-    )
-      return yield* incompatible(legacy.version, `Missing or incompatible layout index ${name}.`);
+    ) {
+      return yield* incompatible(legacy.version, `Missing or incompatible layout index ${name}.`)
+    }
   }
 
   const functions = yield* decode(
@@ -1369,18 +1382,19 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
       AND p.pronargs=0 AND NOT p.prosecdef AND p.proconfig IS NULL AND p.prokind='f') AS safe
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang
     WHERE n.nspname=${namespace} AND p.proname='effect_agent_live_child_mutation'`),
-    "pg_proc",
-  );
+    'pg_proc',
+  )
 
   if (
     functions.length !== 1 ||
     !functions[0]?.safe ||
     functions[0].source !== qualify(liveChildFunctionBody, namespace)
-  )
+  ) {
     return yield* incompatible(
       legacy.version,
-      "Missing or incompatible live child trigger function.",
-    );
+      'Missing or incompatible live child trigger function.',
+    )
+  }
 
   const triggers = yield* decode(
     Schema.Array(
@@ -1409,160 +1423,180 @@ export const inspectPostgresStorage = Effect.fnUntraced(function* (
         AND c.relname IN ${sql.in(Object.keys(expectedShape))}
       )
     )`),
-    "pg_trigger",
-  );
+    'pg_trigger',
+  )
 
   for (const expected of liveChildTriggers) {
-    const actual = triggers.find((trigger) => trigger.name === expected.name);
+    const actual = triggers.find((trigger) => trigger.name === expected.name)
 
     if (
       actual === undefined ||
       !actual.safe ||
       actual.table_name !== expected.table ||
-      actual.type !== (expected.event === "INSERT" ? 5 : expected.event === "UPDATE" ? 17 : 9) ||
-      actual.enabled !== "O" ||
-      actual.function_name !== "effect_agent_live_child_mutation" ||
+      actual.type !== (expected.event === 'INSERT' ? 5 : expected.event === 'UPDATE' ? 17 : 9) ||
+      actual.enabled !== 'O' ||
+      actual.function_name !== 'effect_agent_live_child_mutation' ||
       actual.function_schema !== namespace ||
-      actual.arguments !== ""
-    )
+      actual.arguments !== ''
+    ) {
       return yield* incompatible(
         legacy.version,
         `Missing or incompatible live child trigger ${expected.name}.`,
-      );
+      )
+    }
   }
   // Backfill must not execute undeclared triggers that could rewrite retained evidence.
-  if (triggers.length !== liveChildTriggers.length)
-    return yield* incompatible(legacy.version, "Unexpected Thread storage triggers.");
+  if (triggers.length !== liveChildTriggers.length) {
+    return yield* incompatible(legacy.version, 'Unexpected Thread storage triggers.')
+  }
 
-  return header;
-});
+  return header
+})
 
 /** Export opening never creates a schema, runs layout steps, or initializes a journal. */
-export const readPostgresStorageHeader = Effect.fnUntraced(function* (namespace: string) {
-  const header = yield* inspectPostgresStorage(namespace);
+export const readPostgresStorageHeader = Effect.fnUntraced(function*(namespace: string) {
+  const header = yield* inspectPostgresStorage(namespace)
 
-  if (header === undefined)
-    return yield* incompatible(0, "No initialized Thread storage to export.");
+  if (header === undefined) {
+    return yield* incompatible(0, 'No initialized Thread storage to export.')
+  }
 
-  return header;
-});
+  return header
+})
 
 /** The caller owns one writer transaction encompassing inspection, DDL, backfill, and both headers. */
-export const applyPostgresLayout = Effect.fnUntraced(function* (
+export const applyPostgresLayout = Effect.fnUntraced(function*(
   namespace: string,
   header: PostgresStorageHeader | undefined,
 ) {
-  const sql = yield* SqlClient.SqlClient;
-  const { table, execute } = yield* makeSqlQuery(namespace);
+  const sql = yield* SqlClient.SqlClient
+  const { table, execute } = yield* makeSqlQuery(namespace)
 
   if (header !== undefined) {
-    if (header.layoutVersion === CurrentPostgresStorageVersion) return header;
+    if (header.layoutVersion === CurrentPostgresStorageVersion) return header
     if (
       header.layoutVersion !== 25 &&
       header.layoutVersion !== 26 &&
       header.layoutVersion !== 27 &&
       header.layoutVersion !== 28 &&
       header.layoutVersion !== 29 &&
-      header.layoutVersion !== 30
-    )
-      return yield* incompatible(header.layoutVersion, "Unsupported layout upgrade.");
+      header.layoutVersion !== 30 &&
+      header.layoutVersion !== 31
+    ) {
+      return yield* incompatible(header.layoutVersion, 'Unsupported layout upgrade.')
+    }
 
-    if (header.layoutVersion < 30)
+    if (header.layoutVersion < 30) {
       yield* assertLegacyMessagePublicationDrained(namespace).pipe(
         Effect.mapError((cause) =>
-          cause.reason === "conflict"
+          cause.reason === 'conflict'
             ? incompatible(
-                header.layoutVersion,
-                "Recover work discovery and drain peer, report and update publication using the previous library version before upgrading.",
-              )
+              header.layoutVersion,
+              'Recover work discovery and drain peer, report and update publication using the previous library version before upgrading.',
+            )
             : PostgresStorageError.make({
-                operation: cause.operation,
-                message: cause.message,
-                cause,
-              }),
+              operation: cause.operation,
+              message: cause.message,
+              cause,
+            })
         ),
-      );
+      )
+    }
 
-    yield* upgradeSqlThreadWorkIndex(namespace).pipe(
-      Effect.mapError((cause) =>
-        PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause }),
-      ),
-    );
+    yield* execute(
+      sql`ALTER TABLE ${table('effect_agent_submissions')} ADD COLUMN run_settings_json TEXT COLLATE "C"`,
+    )
+
+    if (header.layoutVersion < 31) {
+      yield* upgradeSqlThreadWorkIndex(namespace).pipe(
+        Effect.mapError((cause) =>
+          PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause })
+        ),
+      )
+    }
 
     // READ COMMITTED must observe in-flight writers before reading checkpoints for conversion.
-    if (header.layoutVersion < 27)
+    if (header.layoutVersion < 27) {
       yield* execute(
-        sql`LOCK TABLE ${table("effect_agent_executions")} IN SHARE ROW EXCLUSIVE MODE`,
-      );
+        sql`LOCK TABLE ${table('effect_agent_executions')} IN SHARE ROW EXCLUSIVE MODE`,
+      )
+    }
 
     if (header.layoutVersion === 25) {
       yield* execute(
-        sql`ALTER TABLE ${table("effect_agent_message_deliveries")} ADD COLUMN peer_retained_until_millis BIGINT`,
-      );
+        sql`ALTER TABLE ${table('effect_agent_message_deliveries')} ADD COLUMN peer_retained_until_millis BIGINT`,
+      )
       yield* backfillPeerMessageRetention(namespace).pipe(
-        Effect.catchTag("MessageDeliveryError", (cause) =>
+        Effect.catchTag('MessageDeliveryError', (cause) =>
           PostgresStorageCorruptionError.make({
-            table: "effect_agent_message_deliveries",
-            rowKey: "layout-25-upgrade",
+            table: 'effect_agent_message_deliveries',
+            rowKey: 'layout-25-upgrade',
             message: `Invalid retained delivery during layout upgrade: ${cause.operation}.`,
-          }),
-        ),
-      );
-      for (const statement of Object.values(layout26IndexStatements))
-        yield* sql.unsafe(qualify(statement, namespace)).withoutTransform;
+          })),
+      )
+      for (const statement of Object.values(layout26IndexStatements)) {
+        yield* sql.unsafe(qualify(statement, namespace)).withoutTransform
+      }
     }
-    if (header.layoutVersion < 27)
+    if (header.layoutVersion < 27) {
       yield* upgradeExecutionCheckpoints(namespace).pipe(
-        Effect.catchTag("ThreadStoreError", (cause) =>
+        Effect.catchTag('ThreadStoreError', (cause) =>
           PostgresStorageCorruptionError.make({
-            table: "effect_agent_executions",
-            rowKey: "upgrade",
+            table: 'effect_agent_executions',
+            rowKey: 'upgrade',
             message: `Invalid retained execution; upgrade rolled back: ${cause.message}`,
-          }),
-        ),
-      );
+          })),
+      )
+    }
     if (header.layoutVersion < 30) {
-      if (header.layoutVersion <= 27)
-        yield* execute(sql`DROP INDEX ${table("effect_agent_canonical_batches_last")}`);
+      if (header.layoutVersion <= 27) {
+        yield* execute(sql`DROP INDEX ${table('effect_agent_canonical_batches_last')}`)
+      }
       // Retire only the derived generic snapshot cache. This step preserves the exact
       // canonical and operational bytes; earlier layout conversions remain independent.
-      if (header.layoutVersion < 29)
-        yield* execute(sql`DROP TABLE ${table("effect_agent_checkpoints")}`);
+      if (header.layoutVersion < 29) {
+        yield* execute(sql`DROP TABLE ${table('effect_agent_checkpoints')}`)
+      }
       yield* execute(
-        sql`DROP INDEX IF EXISTS ${table("effect_agent_records_delivery_predecessor")}`,
-      );
-      yield* execute(sql`DROP INDEX IF EXISTS ${table("effect_agent_work_entries_message")}`);
-      yield* execute(sql`DROP INDEX IF EXISTS ${table("effect_agent_work_entries_peer")}`);
+        sql`DROP INDEX IF EXISTS ${table('effect_agent_records_delivery_predecessor')}`,
+      )
+      yield* execute(sql`DROP INDEX IF EXISTS ${table('effect_agent_work_entries_message')}`)
+      yield* execute(sql`DROP INDEX IF EXISTS ${table('effect_agent_work_entries_peer')}`)
       yield* createSqlThreadWorkTables(namespace).pipe(
         Effect.mapError((cause) =>
-          PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause }),
+          PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause })
         ),
-      );
+      )
     }
     yield* execute(
-      sql`UPDATE ${table("effect_agent_storage_version")} SET version=${CurrentPostgresStorageVersion} WHERE id=TRUE`,
-    );
+      sql`UPDATE ${table('effect_agent_storage_version')} SET version=${CurrentPostgresStorageVersion} WHERE id=TRUE`,
+    )
     yield* execute(
-      sql`UPDATE ${table("effect_agent_schema")} SET layout_version=${CurrentPostgresStorageVersion} WHERE singleton=1`,
-    );
+      sql`UPDATE ${table('effect_agent_schema')} SET layout_version=${CurrentPostgresStorageVersion} WHERE singleton=1`,
+    )
 
     // The enclosing transaction also rolls back DDL and backfill if final validation fails.
-    return yield* readPostgresStorageHeader(namespace);
+    return yield* readPostgresStorageHeader(namespace)
   }
-  for (const statement of layoutStatements)
-    yield* sql.unsafe(qualify(statement, namespace)).withoutTransform;
+  for (const statement of layoutStatements) {
+    yield* sql.unsafe(qualify(statement, namespace)).withoutTransform
+  }
   yield* createSqlThreadWorkTables(namespace).pipe(
     Effect.mapError((cause) =>
-      PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause }),
+      PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause })
     ),
-  );
-  yield* sql.unsafe(qualify(headerStatement, namespace)).withoutTransform;
+  )
+  yield* sql.unsafe(qualify(headerStatement, namespace)).withoutTransform
   yield* execute(
-    sql`INSERT INTO ${table("effect_agent_storage_version")} (id, version) VALUES (TRUE, ${CurrentPostgresStorageVersion})`,
-  );
+    sql`INSERT INTO ${
+      table('effect_agent_storage_version')
+    } (id, version) VALUES (TRUE, ${CurrentPostgresStorageVersion})`,
+  )
   yield* execute(
-    sql`INSERT INTO ${table("effect_agent_schema")} (singleton, layout_version, record_format) VALUES (1, ${CurrentPostgresStorageVersion}, ${CURRENT_RECORD_FORMAT})`,
-  );
+    sql`INSERT INTO ${
+      table('effect_agent_schema')
+    } (singleton, layout_version, record_format) VALUES (1, ${CurrentPostgresStorageVersion}, ${CURRENT_RECORD_FORMAT})`,
+  )
 
-  return yield* readPostgresStorageHeader(namespace);
-});
+  return yield* readPostgresStorageHeader(namespace)
+})

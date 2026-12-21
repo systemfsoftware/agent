@@ -1,9 +1,10 @@
 {
-  "name": "@yielded/agent-example-cold-start",
+  "name": "@systemfsoftware/agent-example-cold-start",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "effect-tsgo tsrs --noEmit -p tsconfig.json"
+    "typecheck": "effect-tsgo tsc -b"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
@@ -11,10 +12,10 @@
     "@effect/platform-browser": "catalog:",
     "@effect/platform-node": "catalog:",
     "@types/node": "catalog:",
-    "@yielded/agent": "workspace:*",
-    "@yielded/agent-platform-cloudflare": "workspace:*",
+    "@systemfsoftware/agent": "workspace:*",
+    "@systemfsoftware/agent-platform-cloudflare": "workspace:*",
     "effect": "catalog:",
-    "effect-cf": "catalog:",
+    "@systemfsoftware/effect-cf": "catalog:",
     "esbuild": "catalog:",
     "typescript": "catalog:"
   }

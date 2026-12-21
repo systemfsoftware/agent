@@ -54,14 +54,14 @@ across eviction; alarms bring the Object back to advance it.
 
 ## Create the thread object
 
-Install `@yielded/agent-platform-cloudflare@beta`, `effect`, `effect-cf`, and your
-provider. Reuse the [example agent and provider setup](https://github.com/yielded-dev/agent/blob/main/docs/snippets/travel-planner/node-agent.ts):
+Install `@systemfsoftware/agent-platform-cloudflare@beta`, `effect`, `effect-cf`, and your
+provider. Reuse the [example agent and provider setup](https://github.com/systemfsoftware/agent/blob/main/docs/snippets/travel-planner/node-agent.ts):
 
 ```ts twoslash
 // @types: @cloudflare/workers-types
-import { definitions, ModelLive, OpenAiLive, planner } from "./node-agent.ts";
+import { definitions, ModelLive, OpenAiLive, planner } from "./node-agent";
 // ---cut---
-import { ThreadObject } from "@yielded/agent-platform-cloudflare";
+import { ThreadObject } from "@systemfsoftware/agent-platform-cloudflare";
 import { Layer } from "effect";
 
 const RuntimeLive = ThreadObject.layer([{ agent: planner, model: ModelLive, definitions }]).pipe(
@@ -77,7 +77,7 @@ export class TravelThread extends ThreadObject.make(RuntimeLive, {
 
 Bind the exported class as a SQLite Durable Object under `THREADS`, enable
 `nodejs_compat`, and supply the provider secret. The
-[runnable travel planner](https://github.com/yielded-dev/agent/tree/main/examples/travel-planner)
+[runnable travel planner](https://github.com/systemfsoftware/agent/tree/main/examples/travel-planner)
 includes deployment and application wiring. No separate storage Layer is needed.
 
 ## Connect from your Worker
@@ -102,7 +102,7 @@ including after reconnects. Drafts disappear on eviction.
 Intermediary Workers can forward `watchTextBytes(threadId)` without decoding or
 re-encoding NDJSON. Blank keepalive lines every 15 seconds help idle HTTP
 connections detect disconnected readers. At the final consumer, use
-`decodeLiveText(threadId, bytes)` from `@yielded/agent-platform-cloudflare/live-text`
+`decodeLiveText(threadId, bytes)` from `@systemfsoftware/agent-platform-cloudflare/live-text`
 to discard keepalives and validate frames and their lifecycle in a browser or
 Worker. Both streaming client methods cancel the remote subscription when their
 stream scope closes.
@@ -149,19 +149,31 @@ Keep RPC private and configure `operationAuthorizer`; its default trusts service
 
 Acquire `CloudflareTracer.layer` in `eventLayer` for invocation-specific tracing.
 
-## Share an application Object
+## Add methods and services to an Object
 
-Use `ThreadObject.layerInHost` to place logical Threads in an existing Object.
-Share its SQL client and mutation gate; keep placement stable. Register
-`ThreadObject.alarms` with the host's `DurableObjectAlarm.mergeAll` and call
-`ThreadMaintenance.ensureAlarm` during local initialization. Follow the
-[shared-owner example](https://github.com/yielded-dev/agent/blob/main/packages/platform-cloudflare/examples/shared-owner.ts).
+`ThreadObject.make` and `ThreadObject.mount` accept `extend: { layer, rpc }`. The layer's
+services join the Object's runtime, and the RPC methods run on it with the library's
+SQL client, mutation gate and init gate. Placement and identity stay stable because
+everything runs on one physical instance; a method whose name collides with a library
+method is refused at construction.
+
+## Host an Object on a gating host
+
+A host that already holds `blockConcurrencyWhile` and dispatches the Object's methods
+— an Alchemy stack, for example — uses the `mount` form instead of `make`. Each domain
+offers one: `ThreadObject.mount`, `CloudflareScheduling.mountScheduleOwnerObjectClass`,
+`CloudflareSubscriptions.mountSubscriptionPartitionObjectClass` and
+`CloudflareMemory.MemoryObject.mount`. A mount takes the native state and env the host
+already resolved, the alarm-slot choice and the same `extend`, and yields a record of
+`Effect`-returning methods the host dispatches. Choose `Exclusive` when the library is the
+only writer of the alarm slot, or `Delegated` when the host schedules it too and hands the
+library its due wakes through `runAlarms`. A mount imports no host module.
 
 ## Shared memory
 
 `MemoryObject.make` and `CloudflareMemoryClient` provide separately owned documents
 shared across Threads. You choose namespaces and authorize access. See the
-[memory example](https://github.com/yielded-dev/agent/blob/main/packages/platform-cloudflare/examples/memory.ts)
+[memory example](https://github.com/systemfsoftware/agent/blob/main/packages/platform-cloudflare/examples/memory.ts)
 and [context guide](/guide/context-management/).
 
 ## AI Gateway

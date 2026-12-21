@@ -10,21 +10,21 @@ it does not by itself make execution durable or authorize access.
 ## Reuse a conversation
 
 ```ts twoslash
-import { AgentRuntime, InMemory } from "@yielded/agent";
-import { Effect } from "effect";
+import { AgentRuntime, InMemory } from '@systemfsoftware/agent'
+import { Effect } from 'effect'
 
-import { planner, ModelLive, OpenAiLive } from "./node-agent.ts";
+import { ModelLive, OpenAiLive, planner } from './node-agent'
 // ---cut---
-const conversation = Effect.gen(function* () {
-  const first = yield* AgentRuntime.run(planner, "Plan a weekend in Lisbon.");
-  return yield* AgentRuntime.run(planner, "Make it cheaper.", {
+const conversation = Effect.gen(function*() {
+  const first = yield* AgentRuntime.run(planner, 'Plan a weekend in Lisbon.')
+  return yield* AgentRuntime.run(planner, 'Make it cheaper.', {
     threadId: first.threadId,
-  });
-}).pipe(Effect.provide(ModelLive), Effect.provide(OpenAiLive), Effect.provide(InMemory.layer));
+  })
+}).pipe(Effect.provide(ModelLive), Effect.provide(OpenAiLive), Effect.provide(InMemory.layer))
 ```
 
 One Layer surrounds both Runs. In a server, keep the application Layer in one
-`ManagedRuntime`. The [runnable Node snippets](https://github.com/yielded-dev/agent/tree/main/docs/snippets/travel-planner)
+`ManagedRuntime`. The [runnable Node snippets](https://github.com/systemfsoftware/agent/tree/main/docs/snippets/travel-planner)
 show the imported definition and services.
 
 ## Choose the lifetime
@@ -66,3 +66,20 @@ per-Thread quota. Payloads, individual Runs, live work and host storage have [li
 `Thread.Store.snapshot` inspects an in-memory conversation; `Thread.toPrompt` turns it into
 an Effect AI Prompt. Durable `ThreadStore` and `ThreadReader` expose journal reads instead.
 Authorize tenant and Thread access at the host boundary for both.
+
+## Host updates on a durable Thread
+
+`DurableAgentRuntime.appendHostUpdate({ threadId, updateId, update, relatedRunId? })` commits a
+`ThreadHostUpdateAppended` record: progress your host wants on the Thread stream, such as a
+gate's state or questions waiting for the user. It belongs to the Thread rather than to a Run, so
+you can append one while a Run is active or while the Thread is idle. It never starts or wakes a
+Run, and the model never sees it.
+
+- `update` is bounded JSON that your host decodes with its own Schema.
+- `updateId` makes the call idempotent: repeating it with the same update returns the first
+  commit's `sequence` with `deduplicated: true`, and reusing it with a different update fails
+  with `HostUpdateError` reason `conflict`.
+- The record's Thread `sequence` and commit time come from its envelope. Readers of the Thread's
+  canonical records, including live observers, receive it in sequence order.
+- Authorize the caller for the Thread before calling. Appending to a Thread that does not exist
+  yet fails with `ThreadNotMaterialized`.

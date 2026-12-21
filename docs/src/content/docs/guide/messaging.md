@@ -12,19 +12,19 @@ when the sender also owns the recipient's creation and lifetime.
 ## Send messages through fixed peer routes
 
 ```ts twoslash
-import { Agent, Messaging } from "@yielded/agent";
-import { Schema } from "effect";
-import { Toolkit } from "effect/ai";
+import { Agent, Messaging } from '@systemfsoftware/agent'
+import { Schema } from 'effect'
+import { Toolkit } from 'effect/ai'
 
-const advisor = Agent.make("advisor", {
+const advisor = Agent.make('advisor', {
   input: Schema.String,
   output: Schema.String,
-  instructions: "Suggest one next action for the request.",
+  instructions: 'Suggest one next action for the request.',
   toolkit: Toolkit.empty,
-});
+})
 
-const Advisor = Messaging.peer("advisor", { target: advisor });
-const send = Messaging.sendTool(Advisor);
+const Advisor = Messaging.peer('advisor', { target: advisor })
+const send = Messaging.sendTool(Advisor)
 ```
 
 Give the sending Agent `send.toolkit` and provide `send.layer`. Register the destination, then
@@ -68,5 +68,5 @@ Node's scoped delivery pump and Cloudflare maintenance recover retained deliveri
 They need a functioning host and available capacity. Child completion, report delivery, and the
 parent's response remain separate outcomes.
 
-See the [Cloudflare application](https://github.com/yielded-dev/agent/tree/main/examples/travel-planner)
+See the [Cloudflare application](https://github.com/systemfsoftware/agent/tree/main/examples/travel-planner)
 for a runnable host, and [operations](/guide/operations/) for observing and controlling accepted work.

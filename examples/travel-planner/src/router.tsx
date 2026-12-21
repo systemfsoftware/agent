@@ -1,12 +1,11 @@
-import { createRouter } from "@tanstack/react-router";
+import { createRouter } from '@tanstack/react-router'
 
-import { routeTree } from "./routeTree.gen";
+import { routeTree } from './routeTree.gen'
 
-export const getRouter = () =>
-  createRouter({ routeTree, trailingSlash: "preserve", scrollRestoration: true });
+export const getRouter = () => createRouter({ routeTree, trailingSlash: 'preserve', scrollRestoration: true })
 
-declare module "@tanstack/react-router" {
+declare module '@tanstack/react-router' {
   interface Register {
-    router: ReturnType<typeof getRouter>;
+    router: ReturnType<typeof getRouter>
   }
 }

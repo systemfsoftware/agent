@@ -1,97 +1,86 @@
 import {
-  ThreadObjectNamespace,
   ThreadObjectIdentity,
+  ThreadObjectNamespace,
   ThreadObjectPlacement,
   type ThreadObjectRpc,
-} from "@yielded/agent-platform-cloudflare/cloudflare-bindings";
-import {
-  MemoryObject,
-  CloudflareMemoryClient,
-} from "@yielded/agent-platform-cloudflare/cloudflare-memory";
+} from '@systemfsoftware/agent-platform-cloudflare/cloudflare-bindings'
+import { CloudflareMemoryClient, MemoryObject } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-memory'
 import {
   makeScheduleOwnerObjectClass,
   ScheduleOwnerIdentity,
-} from "@yielded/agent-platform-cloudflare/cloudflare-scheduling";
-import { makeSubscriptionPartitionObjectClass } from "@yielded/agent-platform-cloudflare/cloudflare-subscriptions";
-import * as ThreadObject from "@yielded/agent-platform-cloudflare/thread-object";
-import { PortRequest } from "@yielded/agent-storage-cloudflare/port-protocol";
-import { CurrentBindingSelection } from "@yielded/agent/agent-registration";
-import { DurableAgentRuntime } from "@yielded/agent/durable-agent-runtime";
-import { RecalledMemory } from "@yielded/agent/memory";
-import { MemoryLookup } from "@yielded/agent/memory-reference";
-import { MemoryWrite, MemoryDocument } from "@yielded/agent/memory-store";
-import { ScheduleAuthorizer, ScheduleFailpoint } from "@yielded/agent/schedule";
+} from '@systemfsoftware/agent-platform-cloudflare/cloudflare-scheduling'
+import { makeSubscriptionPartitionObjectClass } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-subscriptions'
+import * as ThreadObject from '@systemfsoftware/agent-platform-cloudflare/thread-object'
+import { PortRequest } from '@systemfsoftware/agent-storage-cloudflare/port-protocol'
+import { CurrentBindingSelection } from '@systemfsoftware/agent/agent-registration'
+import { DurableAgentRuntime } from '@systemfsoftware/agent/durable-agent-runtime'
+import { RecalledMemory } from '@systemfsoftware/agent/memory'
+import { MemoryLookup } from '@systemfsoftware/agent/memory-reference'
+import { MemoryDocument, MemoryWrite } from '@systemfsoftware/agent/memory-store'
+import { ScheduleAuthorizer, ScheduleFailpoint } from '@systemfsoftware/agent/schedule'
 import {
   DurableObject,
   DurableObjectAlarm,
   DurableObjectState,
   RpcTracing,
   WorkerEnvironment,
-} from "effect-cf";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+} from '@systemfsoftware/effect-cf'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
 
-import { ThreadMaintenance } from "../src/Alarm.ts";
-import { layerFromBindings } from "../src/internal/layers.ts";
+import { ThreadMaintenance } from '../src/Alarm'
+import { layerFromBindings } from '../src/internal/layers'
 import {
-  backgroundWorkerBindings,
-  backgroundWorkerAuthority,
   backgroundWakeDropPrefixes,
+  backgroundWorkerAuthority,
+  backgroundWorkerBindings,
   customRuntimeThreads,
   workerLaunchProbe,
-} from "./background-worker-fixture.ts";
+} from './background-worker-fixture'
 import {
-  THREADS_BINDING,
   DEPLOYMENT_ID,
-  PRODUCER_PREFIX,
   fixtureReconcilerLayer,
-  maintenanceRaceFailpoint,
-  maintenanceClocks,
-  unavailableBindingThreads,
-  upgradedBookBindingThreads,
-  upgradedBookBinding,
-  makeContextCompactorLayer,
-  makeContextAuthorizationLayer,
-  testRuntimeLayer,
-  makeTestBindings,
   maintenanceBindings,
-  runtimeEvictionFailpoint,
+  maintenanceClocks,
+  maintenanceRaceFailpoint,
+  makeContextAuthorizationLayer,
+  makeContextCompactorLayer,
+  makeTestBindings,
   notifyScheduleAlarmCompleted,
+  PRODUCER_PREFIX,
+  runtimeEvictionFailpoint,
   scheduleAuthorizer,
   scheduleFailpoint,
   storageEvictionFailpoint,
-} from "./fixtures.ts";
+  testRuntimeLayer,
+  THREADS_BINDING,
+  unavailableBindingThreads,
+  upgradedBookBinding,
+  upgradedBookBindingThreads,
+} from './fixtures'
 import {
+  memoryAccess,
   memoryAuthorizer,
   memoryFailpoints,
-  memoryAccess,
   memoryPrincipal,
-  memoryRecallLimits,
   MemoryProjects,
-} from "./memory-fixtures.ts";
-import {
-  droppedMessageWakes,
-  messageDeliveryFaultLayer,
-  testMessageRecovery,
-} from "./message-delivery-fixture.ts";
-import { observabilityProbeLayer, telemetryProbe } from "./observability-fixture.ts";
-import {
-  hostMaintenanceLayer,
-  hostMutationControls,
-  projectionLayer,
-} from "./projection-fixture.ts";
-import { publicationLayer, lifecyclePublicationTestLayer } from "./publication-fixture.ts";
-import { recoveryTestLayer } from "./recovery-fixture.ts";
-import { makeSubagentTestBindings, transportFaultReason } from "./subagent-fixtures.ts";
+  memoryRecallLimits,
+} from './memory-fixtures'
+import { droppedMessageWakes, messageDeliveryFaultLayer, testMessageRecovery } from './message-delivery-fixture'
+import { observabilityProbeLayer, telemetryProbe } from './observability-fixture'
+import { hostMaintenanceLayer, hostMutationControls, projectionLayer } from './projection-fixture'
+import { lifecyclePublicationTestLayer, publicationLayer } from './publication-fixture'
+import { recoveryTestLayer } from './recovery-fixture'
+import { makeSubagentTestBindings, transportFaultReason } from './subagent-fixtures'
 import {
   subscriptionAlarmExtensionLayer,
   subscriptionAuthorizerLayer,
   subscriptionFailpointLayer,
   subscriptionSourcesLayer,
-} from "./subscription-fixtures.ts";
+} from './subscription-fixtures'
 
 export class TestMemoryObject extends MemoryObject.make(memoryAuthorizer, {
   failpoints: memoryFailpoints,
@@ -121,7 +110,7 @@ const baseOptions: ThreadObject.Options = {
   storageFailpoint: storageEvictionFailpoint,
   runtimeFailpoint: runtimeEvictionFailpoint,
   maintenanceFailpoint: maintenanceRaceFailpoint,
-};
+}
 
 const scheduleHostLayer = Layer.mergeAll(
   Layer.effect(
@@ -137,10 +126,9 @@ const scheduleHostLayer = Layer.mergeAll(
     Effect.map(WorkerEnvironment, (env) =>
       ThreadObjectNamespace.of({
         get: (threadId) => env.THREADS.get(env.THREADS.idFromName(threadId)),
-      }),
-    ),
+      })),
   ),
-);
+)
 
 /** Real Schedule Owner object routed to the test Thread namespace. */
 export class TestScheduleOwnerObject extends makeScheduleOwnerObjectClass(scheduleHostLayer, {
@@ -155,8 +143,8 @@ export class TestScheduleOwnerObject extends makeScheduleOwnerObjectClass(schedu
   recoveryPollMillis: 100,
 }) {
   override async alarm(alarmInfo?: AlarmInvocationInfo): Promise<void> {
-    await super.alarm(alarmInfo);
-    notifyScheduleAlarmCompleted(this.ctx);
+    await super.alarm(alarmInfo)
+    notifyScheduleAlarmCompleted(this.ctx)
   }
 }
 
@@ -170,10 +158,9 @@ const subscriptionHostLayer = Layer.mergeAll(
     Effect.map(WorkerEnvironment, (env) =>
       ThreadObjectNamespace.of({
         get: (threadId) => env.THREADS.get(env.THREADS.idFromName(threadId)),
-      }),
-    ),
+      })),
   ),
-);
+)
 
 /** Real source-addressed Subscription Partition object routed to Thread Objects. */
 export class TestSubscriptionPartitionObject extends makeSubscriptionPartitionObjectClass(
@@ -194,105 +181,106 @@ export class TestSubscriptionPartitionObject extends makeSubscriptionPartitionOb
   },
 ) {}
 
-/** The eviction/alarm/chaos suites' Thread Object. */
-const progressWaiterCounts = new WeakMap<DurableObjectState, number>();
-
-interface ProgressWaiterCountLatch {
-  readonly expected: number;
-  readonly resolve: () => void;
+interface ProgressWaiterState {
+  readonly incarnation: number
+  total: number
 }
 
-const progressWaiterCountLatches = new WeakMap<
-  DurableObjectState,
-  Array<ProgressWaiterCountLatch>
->();
+interface ProgressWaiterLatch {
+  readonly qualifies: (state: ProgressWaiterState) => boolean
+  readonly resolve: () => void
+}
 
-const progressIncarnations = new WeakMap<DurableObjectState, number>();
-let nextProgressIncarnation = 0;
+const progressWaiterLatches = new WeakMap<DurableObjectState, Array<ProgressWaiterLatch>>()
+const progressWaiterStates = new WeakMap<DurableObjectState, ProgressWaiterState>()
+let nextProgressIncarnation = 0
 
-const setProgressWaiterCount = (ctx: DurableObjectState, count: number): void => {
-  progressWaiterCounts.set(ctx, count);
-  const latches = progressWaiterCountLatches.get(ctx);
+const progressWaiterState = (ctx: DurableObjectState): ProgressWaiterState => {
+  const existing = progressWaiterStates.get(ctx)
 
-  if (latches === undefined) return;
-  const pending: Array<ProgressWaiterCountLatch> = [];
+  if (existing !== undefined) return existing
+  const created: ProgressWaiterState = { incarnation: ++nextProgressIncarnation, total: 0 }
+
+  progressWaiterStates.set(ctx, created)
+
+  return created
+}
+
+const settleProgressWaiterLatches = (ctx: DurableObjectState): void => {
+  const latches = progressWaiterLatches.get(ctx)
+
+  if (latches === undefined) return
+  const state = progressWaiterState(ctx)
+  const pending: Array<ProgressWaiterLatch> = []
 
   for (const latch of latches) {
-    if (latch.expected === count) {
-      latch.resolve();
+    if (latch.qualifies(state)) {
+      latch.resolve()
     } else {
-      pending.push(latch);
+      pending.push(latch)
     }
   }
   if (pending.length === 0) {
-    progressWaiterCountLatches.delete(ctx);
+    progressWaiterLatches.delete(ctx)
   } else {
-    progressWaiterCountLatches.set(ctx, pending);
+    progressWaiterLatches.set(ctx, pending)
   }
-};
+}
 
-const awaitProgressWaiterCount = (ctx: DurableObjectState, expected: number): Promise<void> => {
-  if ((progressWaiterCounts.get(ctx) ?? 0) === expected) return Promise.resolve();
+const awaitProgressWaiter = (
+  ctx: DurableObjectState,
+  qualifies: (state: ProgressWaiterState) => boolean,
+): Promise<void> => {
+  if (qualifies(progressWaiterState(ctx))) return Promise.resolve()
 
   return new Promise((resolve) => {
-    const latches = progressWaiterCountLatches.get(ctx) ?? [];
+    const latches = progressWaiterLatches.get(ctx) ?? []
 
-    latches.push({ expected, resolve });
-    progressWaiterCountLatches.set(ctx, latches);
-  });
-};
+    latches.push({ qualifies, resolve })
+    progressWaiterLatches.set(ctx, latches)
+  })
+}
 
-const progressIncarnation = (ctx: DurableObjectState): number => {
-  const existing = progressIncarnations.get(ctx);
-
-  if (existing !== undefined) return existing;
-  const created = ++nextProgressIncarnation;
-
-  progressIncarnations.set(ctx, created);
-
-  return created;
-};
+const progressIncarnation = (ctx: DurableObjectState): number => progressWaiterState(ctx).incarnation
 
 // Initialization arms maintenance alarms before event-only layers are available.
 const maintenanceClockLayer = Layer.effectContext(
-  Effect.gen(function* () {
-    const identity = yield* ThreadObjectIdentity;
-    const clock = maintenanceClocks.get(identity.threadId);
+  Effect.gen(function*() {
+    const identity = yield* ThreadObjectIdentity
+    const clock = maintenanceClocks.get(identity.threadId)
 
     // Tests with a controlled clock drive maintenance explicitly between assertions.
     return clock === undefined
       ? Context.make(Clock.Clock, yield* Clock.Clock)
       : Context.make(Clock.Clock, clock).pipe(
-          Context.add(DurableObjectAlarm.ScheduleConfiguration, { dispatchAfterEvent: false }),
-        );
+        Context.add(DurableObjectAlarm.ScheduleConfiguration, { dispatchAfterEvent: false }),
+      )
   }),
-);
+)
 
 export class PublicationThreadObject extends ThreadObject.make(
   Layer.unwrap(
     Effect.map(makeTestBindings, (bindings) =>
       Layer.fresh(ThreadMaintenance.layer).pipe(
         Layer.provideMerge(DurableAgentRuntime.layerWithBindings(bindings)),
-      ),
-    ),
+      )),
   ).pipe(
     Layer.provideMerge(
       Layer.unwrap(
         Effect.map(ThreadObjectIdentity, ({ threadId }) =>
           ThreadObject.layer([], {
             publication: publicationLayer,
-            ...(threadId.startsWith("lifecycle-publication-")
+            ...(threadId.startsWith('lifecycle-publication-')
               ? { lifecyclePublication: lifecyclePublicationTestLayer }
               : {}),
-          }),
-        ),
+          })),
       ),
     ),
     Layer.provideMerge(maintenanceClockLayer),
   ),
   {
     ...baseOptions,
-    namespaceBinding: "PUBLICATIONS",
+    namespaceBinding: 'PUBLICATIONS',
     eventLayer: maintenanceClockLayer,
     // Twelve acknowledged renewals span the no-progress retry window without replaying
     // thousands of heartbeat operations when the publication tests advance their clock.
@@ -306,8 +294,7 @@ export class ProjectionThreadObject extends ThreadObject.make(
       Layer.fresh(ThreadMaintenance.layer).pipe(
         Layer.provideMerge(DurableAgentRuntime.layerWithBindings(bindings)),
         Layer.provide(hostMaintenanceLayer),
-      ),
-    ),
+      )),
   ).pipe(
     Layer.provideMerge(
       Layer.unwrap(
@@ -315,15 +302,13 @@ export class ProjectionThreadObject extends ThreadObject.make(
           ThreadObject.layer([], {
             projection: projectionLayer,
             publication: publicationLayer,
-            hostLanesForMutation: (mutation) =>
-              hostMutationControls.get(threadId)?.(mutation) ?? [],
-          }),
-        ),
+            hostLanesForMutation: (mutation) => hostMutationControls.get(threadId)?.(mutation) ?? [],
+          })),
       ),
     ),
     Layer.provideMerge(maintenanceClockLayer),
   ),
-  { ...baseOptions, namespaceBinding: "PROJECTIONS", eventLayer: maintenanceClockLayer },
+  { ...baseOptions, namespaceBinding: 'PROJECTIONS', eventLayer: maintenanceClockLayer },
 ) {}
 
 export class TestThreadObject extends ThreadObject.make(
@@ -331,58 +316,56 @@ export class TestThreadObject extends ThreadObject.make(
     Effect.map(Effect.all([makeTestBindings, backgroundWorkerBindings]), ([existing, workers]) =>
       Layer.unwrap(
         Effect.map(ThreadObjectIdentity, ({ threadId }) =>
-          threadId.startsWith("recovery-alarm-") || threadId.startsWith("recovery-retirement-")
+          threadId.startsWith('recovery-alarm-') || threadId.startsWith('recovery-retirement-')
             ? recoveryTestLayer(
-                existing,
-                threadId.startsWith("recovery-retirement-") ? hostMaintenanceLayer : undefined,
-              ).pipe(Layer.provideMerge(layerFromBindings([])))
+              existing,
+              threadId.startsWith('recovery-retirement-') ? hostMaintenanceLayer : undefined,
+            ).pipe(Layer.provideMerge(layerFromBindings([])))
             : maintenanceBindings.has(threadId)
-              ? layerFromBindings(maintenanceBindings.get(threadId)!.bindings).pipe(
-                  Layer.provide(
-                    Layer.succeed(
-                      CurrentBindingSelection,
-                      maintenanceBindings.get(threadId)!.selection,
-                    ),
+            ? layerFromBindings(maintenanceBindings.get(threadId)!.bindings).pipe(
+              Layer.provide(
+                Layer.succeed(
+                  CurrentBindingSelection,
+                  maintenanceBindings.get(threadId)!.selection,
+                ),
+              ),
+            )
+            : unavailableBindingThreads.has(threadId)
+            ? layerFromBindings([])
+            : upgradedBookBindingThreads.has(threadId)
+            ? Layer.unwrap(
+              Effect.map(upgradedBookBinding, (replacement) =>
+                layerFromBindings([
+                  ...existing.filter((binding) =>
+                    binding.agentId !== replacement.agentId
                   ),
-                )
-              : unavailableBindingThreads.has(threadId)
-                ? layerFromBindings([])
-                : upgradedBookBindingThreads.has(threadId)
-                  ? Layer.unwrap(
-                      Effect.map(upgradedBookBinding, (replacement) =>
-                        layerFromBindings([
-                          ...existing.filter((binding) => binding.agentId !== replacement.agentId),
-                          replacement,
-                          ...workers,
-                        ]),
-                      ),
-                    )
-                  : threadId.startsWith("background-cf-custom-") ||
-                      customRuntimeThreads.has(threadId)
-                    ? Layer.fresh(ThreadMaintenance.layer).pipe(
-                        Layer.provideMerge(
-                          DurableAgentRuntime.layerWithBindings([...existing, ...workers]),
-                        ),
-                        Layer.provideMerge(layerFromBindings([])),
-                      )
-                    : threadId.startsWith("messages-")
-                      ? Layer.fresh(ThreadMaintenance.layer).pipe(
-                          Layer.provide(testMessageRecovery),
-                          Layer.provideMerge(layerFromBindings([...existing, ...workers])),
-                        )
-                      : threadId.startsWith("local-lookup-")
-                        ? layerFromBindings([...existing, ...workers]).pipe(
-                            Layer.provide(
-                              Layer.succeed(ThreadObjectPlacement, {
-                                ownsThread: (id) =>
-                                  id === threadId || id === `${threadId}:colocated`,
-                              }),
-                            ),
-                          )
-                        : layerFromBindings([...existing, ...workers]),
-        ),
-      ),
-    ),
+                  replacement,
+                  ...workers,
+                ])),
+            )
+            : threadId.startsWith('background-cf-custom-') ||
+                customRuntimeThreads.has(threadId)
+            ? Layer.fresh(ThreadMaintenance.layer).pipe(
+              Layer.provideMerge(
+                DurableAgentRuntime.layerWithBindings([...existing, ...workers]),
+              ),
+              Layer.provideMerge(layerFromBindings([])),
+            )
+            : threadId.startsWith('messages-')
+            ? Layer.fresh(ThreadMaintenance.layer).pipe(
+              Layer.provide(testMessageRecovery),
+              Layer.provideMerge(layerFromBindings([...existing, ...workers])),
+            )
+            : threadId.startsWith('local-lookup-')
+            ? layerFromBindings([...existing, ...workers]).pipe(
+              Layer.provide(
+                Layer.succeed(ThreadObjectPlacement, {
+                  ownsThread: (id) => id === threadId || id === `${threadId}:colocated`,
+                }),
+              ),
+            )
+            : layerFromBindings([...existing, ...workers])),
+      )),
   ).pipe(
     Layer.provide(backgroundWorkerAuthority),
     Layer.provide(messageDeliveryFaultLayer),
@@ -396,53 +379,52 @@ export class TestThreadObject extends ThreadObject.make(
   },
 ) {
   override async portCall(encoded: unknown, traceContext?: unknown): Promise<unknown> {
-    const probe = workerLaunchProbe.current;
+    const probe = workerLaunchProbe.current
 
-    if (probe === undefined) return super.portCall(encoded, traceContext);
+    if (probe === undefined) return super.portCall(encoded, traceContext)
 
-    const request = Schema.decodeUnknownSync(PortRequest)(encoded);
-    const thread = this.ctx.id.name ?? "";
+    const request = Schema.decodeUnknownSync(PortRequest)(encoded)
+    const thread = this.ctx.id.name ?? ''
 
-    const completionRead =
-      request._tag === "StoreReadPage" &&
-      "selection" in request.request &&
-      request.request.selection._tag === "RecordId" &&
-      request.request.selection.recordId.startsWith("worker-effects-resolved:");
+    const completionRead = request._tag === 'StoreReadPage' &&
+      'selection' in request.request &&
+      request.request.selection._tag === 'RecordId' &&
+      request.request.selection.recordId.startsWith('worker-effects-resolved:')
 
-    probe.calls.push({ thread, request });
+    probe.calls.push({ thread, request })
     if (completionRead) {
-      probe.activeReads++;
-      probe.maxActiveReads = Math.max(probe.maxActiveReads, probe.activeReads);
+      probe.activeReads++
+      probe.maxActiveReads = Math.max(probe.maxActiveReads, probe.activeReads)
     }
     try {
-      if (completionRead) await probe.beforeCompletionRead?.();
+      if (completionRead) await probe.beforeCompletionRead?.()
 
-      return await super.portCall(encoded, traceContext);
+      return await super.portCall(encoded, traceContext)
     } finally {
-      if (completionRead) probe.activeReads--;
+      if (completionRead) probe.activeReads--
     }
   }
 
   override wake(): Promise<void> {
-    const name = this.ctx.id.name ?? "";
+    const name = this.ctx.id.name ?? ''
 
     return droppedMessageWakes.has(name) ||
-      [...backgroundWakeDropPrefixes].some((prefix) => name.startsWith(prefix))
+        [...backgroundWakeDropPrefixes].some((prefix) => name.startsWith(prefix))
       ? Promise.resolve()
-      : super.wake();
+      : super.wake()
   }
 
   memoryChange(project: string, encoded: unknown) {
     return this[DurableObject.RunSymbol](
-      Effect.gen(function* () {
-        const env = yield* WorkerEnvironment;
+      Effect.gen(function*() {
+        const env = yield* WorkerEnvironment
 
         const client = yield* CloudflareMemoryClient.fromBinding(env.MEMORIES, {
           access: memoryAccess(project),
           principal: memoryPrincipal,
-        });
+        })
 
-        const write = yield* Schema.decodeUnknownEffect(MemoryWrite.Wire)(encoded);
+        const write = yield* Schema.decodeUnknownEffect(MemoryWrite.Wire)(encoded)
 
         const document = yield* client.change({
           ...write,
@@ -450,63 +432,58 @@ export class TestThreadObject extends ThreadObject.make(
             ...write.key,
             namespace: yield* MemoryProjects.restore(write.key.namespace.address),
           },
-        });
+        })
 
-        return yield* Schema.encodeEffect(MemoryDocument.Wire)(document);
+        return yield* Schema.encodeEffect(MemoryDocument.Wire)(document)
       }),
-    );
+    )
   }
 
   memoryRecall(project: string, encoded: unknown) {
     return this[DurableObject.RunSymbol](
-      Effect.gen(function* () {
-        const env = yield* WorkerEnvironment;
+      Effect.gen(function*() {
+        const env = yield* WorkerEnvironment
 
         const client = yield* CloudflareMemoryClient.fromBinding(env.MEMORIES, {
           access: memoryAccess(project),
           principal: memoryPrincipal,
-        });
+        })
 
-        const lookup = yield* Schema.decodeUnknownEffect(MemoryLookup)(encoded);
+        const lookup = yield* Schema.decodeUnknownEffect(MemoryLookup)(encoded)
 
         return yield* client
           .recall(lookup, memoryRecallLimits)
-          .pipe(Effect.flatMap(Schema.encodeEffect(RecalledMemory)));
+          .pipe(Effect.flatMap(Schema.encodeEffect(RecalledMemory)))
       }),
-    );
+    )
   }
   override async awaitProgressEncoded(encoded: unknown): Promise<unknown> {
-    progressIncarnation(this.ctx);
-    setProgressWaiterCount(this.ctx, (progressWaiterCounts.get(this.ctx) ?? 0) + 1);
-    try {
-      return await super.awaitProgressEncoded(encoded);
-    } finally {
-      setProgressWaiterCount(this.ctx, Math.max(0, (progressWaiterCounts.get(this.ctx) ?? 1) - 1));
-    }
+    const state = progressWaiterState(this.ctx)
+
+    state.total += 1
+    settleProgressWaiterLatches(this.ctx)
+
+    return await super.awaitProgressEncoded(encoded)
   }
 
-  progressWaiterCount(): number {
-    return progressWaiterCounts.get(this.ctx) ?? 0;
+  awaitProgressSubscribed(expected: number): Promise<void> {
+    return awaitProgressWaiter(this.ctx, (state) => state.total >= expected)
   }
 
-  awaitProgressWaiterCount(expected: number): Promise<void> {
-    return awaitProgressWaiterCount(this.ctx, expected);
-  }
-
-  async awaitProgressWaiterCountAfter(
+  async awaitProgressSubscribedAfter(
     previousIncarnation: number,
     expected: number,
   ): Promise<number | null> {
-    const incarnation = progressIncarnation(this.ctx);
+    const state = progressWaiterState(this.ctx)
 
-    if (incarnation === previousIncarnation) return null;
-    await awaitProgressWaiterCount(this.ctx, expected);
+    if (state.incarnation === previousIncarnation) return null
+    await awaitProgressWaiter(this.ctx, (current) => current.total >= expected)
 
-    return incarnation;
+    return state.incarnation
   }
 
   progressIncarnation(): number {
-    return progressIncarnation(this.ctx);
+    return progressIncarnation(this.ctx)
   }
 }
 
@@ -526,44 +503,44 @@ export class ContextCompactorThreadObject extends ThreadObject.make(
   ),
   {
     ...baseOptions,
-    namespaceBinding: "CONTEXT_COMPACTOR",
+    namespaceBinding: 'CONTEXT_COMPACTOR',
   },
 ) {}
 
 /** Native RPC invocation and parent-span observations. */
 const TelemetryThreadObjectBase = ThreadObject.make(testRuntimeLayer, {
   ...baseOptions,
-  namespaceBinding: "TELEMETRY",
+  namespaceBinding: 'TELEMETRY',
   rpcTracing: true,
   eventLayer: observabilityProbeLayer,
-});
+})
 
 type TelemetryServices = Effect.Services<
   Parameters<InstanceType<typeof TelemetryThreadObjectBase>[typeof DurableObject.RunSymbol]>[0]
->;
+>
 
 export class TelemetryThreadObject extends TelemetryThreadObjectBase {
   override [DurableObject.RunSymbol]<A, E>(
     effect: Effect.Effect<A, E, TelemetryServices>,
     options: DurableObject.RunOptions = {},
   ): Promise<A> {
-    const event = options.event;
+    const event = options.event
 
-    if (event === undefined) return super[DurableObject.RunSymbol](effect, options);
-    const threadId = this.ctx.id.name ?? this.ctx.id.toString();
+    if (event === undefined) return super[DurableObject.RunSymbol](effect, options)
+    const threadId = this.ctx.id.name ?? this.ctx.id.toString()
 
-    const observed = Effect.gen(function* () {
-      telemetryProbe(threadId).invocations.push(options);
+    const observed = Effect.gen(function*() {
+      telemetryProbe(threadId).invocations.push(options)
 
-      return yield* effect;
-    });
+      return yield* effect
+    })
 
     return super[DurableObject.RunSymbol](
       options.rpc === undefined
-        ? Effect.withSpan(observed, `TELEMETRY/${event}`, { kind: "server", root: true })
+        ? Effect.withSpan(observed, `TELEMETRY/${event}`, { kind: 'server', root: true })
         : RpcTracing.withRpcServerSpan(observed, options.rpc),
       options,
-    );
+    )
   }
 }
 
@@ -579,9 +556,9 @@ const SubagentThreadObjectBase = ThreadObject.make(
   Layer.unwrap(Effect.map(makeSubagentTestBindings, layerFromBindings)),
   {
     ...baseOptions,
-    namespaceBinding: "SUBAGENTS",
+    namespaceBinding: 'SUBAGENTS',
   },
-);
+)
 
 const faultableStub = <RpcService extends ThreadObjectRpc>(
   stub: DurableObjectStub<RpcService>,
@@ -589,70 +566,70 @@ const faultableStub = <RpcService extends ThreadObjectRpc>(
 ): DurableObjectStub<RpcService> =>
   new Proxy(stub, {
     get(target, property, receiver) {
-      if (property === "portCall") {
-        return (...args: Parameters<ThreadObjectRpc["portCall"]>): Promise<unknown> => {
-          const reason = transportFaultReason(name);
+      if (property === 'portCall') {
+        return (...args: Parameters<ThreadObjectRpc['portCall']>): Promise<unknown> => {
+          const reason = transportFaultReason(name)
 
-          if (reason !== undefined) throw new Error(reason);
+          if (reason !== undefined) throw new Error(reason)
 
-          return target.portCall(...args);
-        };
+          return target.portCall(...args)
+        }
       }
-      if (property === "wake") {
+      if (property === 'wake') {
         return (): Promise<void> => {
-          const reason = transportFaultReason(name);
+          const reason = transportFaultReason(name)
 
-          if (reason !== undefined) throw new Error(reason);
+          if (reason !== undefined) throw new Error(reason)
 
-          return target.wake();
-        };
+          return target.wake()
+        }
       }
-      const value: unknown = Reflect.get(target, property, receiver);
+      const value: unknown = Reflect.get(target, property, receiver)
 
-      return typeof value === "function" ? value.bind(target) : value;
+      return typeof value === 'function' ? value.bind(target) : value
     },
-  });
+  })
 
 const faultableNamespace = <RpcService extends ThreadObjectRpc>(
   namespace: DurableObjectNamespace<RpcService>,
 ): DurableObjectNamespace<RpcService> =>
   new Proxy(namespace, {
     get(target, property, receiver) {
-      if (property === "get") {
+      if (property === 'get') {
         return (
           id: DurableObjectId,
           options?: DurableObjectNamespaceGetDurableObjectOptions,
-        ): DurableObjectStub<RpcService> => faultableStub(target.get(id, options), id.name);
+        ): DurableObjectStub<RpcService> => faultableStub(target.get(id, options), id.name)
       }
-      if (property === "getByName") {
+      if (property === 'getByName') {
         return (
           name: string,
           options?: DurableObjectNamespaceGetDurableObjectOptions,
-        ): DurableObjectStub<RpcService> => faultableStub(target.getByName(name, options), name);
+        ): DurableObjectStub<RpcService> => faultableStub(target.getByName(name, options), name)
       }
-      const value: unknown = Reflect.get(target, property, receiver);
+      const value: unknown = Reflect.get(target, property, receiver)
 
-      return typeof value === "function" ? value.bind(target) : value;
+      return typeof value === 'function' ? value.bind(target) : value
     },
-  });
+  })
 
 const faultableEnvironment = (env: Cloudflare.Env): Cloudflare.Env =>
   new Proxy(env, {
     get(target, property, receiver) {
-      if (property === "SUBAGENTS") return faultableNamespace(target.SUBAGENTS);
+      if (property === 'SUBAGENTS') return faultableNamespace(target.SUBAGENTS)
 
-      return Reflect.get(target, property, receiver);
+      return Reflect.get(target, property, receiver)
     },
-  });
+  })
 
 export class SubagentThreadObject extends SubagentThreadObjectBase {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
-    super(ctx, faultableEnvironment(env));
+    super(ctx, faultableEnvironment(env))
   }
 }
 
 export default {
   fetch(): Response {
-    return new Response("effect-agent platform-cloudflare test worker");
+    return new Response('effect-agent platform-cloudflare test worker')
   },
-};
+}

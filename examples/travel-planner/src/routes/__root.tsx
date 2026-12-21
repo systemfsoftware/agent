@@ -1,39 +1,39 @@
-import { RegistryProvider } from "@effect/atom-react";
-import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+/// <reference types="vite/client" />
+import { RegistryProvider } from '@effect/atom-react'
+import { createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
 
-import appCss from "../styles.css?url";
+import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
-      { charSet: "utf-8" },
+      { charSet: 'utf-8' },
       {
-        name: "viewport",
-        content:
-          "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+        name: 'viewport',
+        content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content',
       },
-      { name: "description", content: "A little help planning your next great trip." },
-      { title: "Elsewhere · Your travel planner" },
+      { name: 'description', content: 'A little help planning your next great trip.' },
+      { title: 'Elsewhere · Your travel planner' },
     ],
     links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", type: "image/svg+xml", href: "/travel/favicon.svg" },
+      { rel: 'stylesheet', href: appCss },
+      { rel: 'icon', type: 'image/svg+xml', href: '/travel/favicon.svg' },
     ],
   }),
   shellComponent: Document,
   notFoundComponent: () => (
-    <main className="empty">
+    <main className='empty'>
       <h1>This place is off the map.</h1>
-      <a href="/travel/">Back to your trips</a>
+      <a href='/travel/'>Back to your trips</a>
     </main>
   ),
-});
+})
 
 function Document({ children }: { readonly children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang='en'>
       <head>
-        <meta name="referrer" content="no-referrer" />
+        <meta name='referrer' content='no-referrer' />
         <HeadContent />
       </head>
       <body>
@@ -41,5 +41,5 @@ function Document({ children }: { readonly children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
-  );
+  )
 }

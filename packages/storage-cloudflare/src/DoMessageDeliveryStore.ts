@@ -1,21 +1,18 @@
-import * as BrowserCrypto from "@effect/platform-browser/BrowserCrypto";
-import { SqlLifecycleSource } from "@yielded/agent-storage-sql/sql-lifecycle-publication";
+import * as BrowserCrypto from '@effect/platform-browser/BrowserCrypto'
+import { SqlLifecycleSource } from '@systemfsoftware/agent-storage-sql/sql-lifecycle-publication'
 import {
   makeSqlMessageDeliveryStore,
   registerCanonicalMessageWriter,
-} from "@yielded/agent-storage-sql/sql-message-delivery-store";
-import {
-  MessageDeliveryStore,
-  type MessageDeliveryStoreLimits,
-} from "@yielded/agent/message-delivery";
-import { SqlStorageOwner } from "@yielded/agent/sql-storage-owner";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/sql/SqlClient";
+} from '@systemfsoftware/agent-storage-sql/sql-message-delivery-store'
+import { MessageDeliveryStore, type MessageDeliveryStoreLimits } from '@systemfsoftware/agent/message-delivery'
+import { SqlStorageOwner } from '@systemfsoftware/agent/sql-storage-owner'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as SqlClient from 'effect/sql/SqlClient'
 
-import { DoStorageConfig } from "./DoStorageConfig.ts";
-import { DoStorageFailpoint } from "./DoStorageFailpoint.ts";
-import { initializeDoJournal } from "./internal/do-journal.ts";
+import { DoStorageConfig } from './DoStorageConfig'
+import { DoStorageFailpoint } from './DoStorageFailpoint'
+import { initializeDoJournal } from './internal/do-journal'
 
 /**
  * Message obligations paired with the Thread Object's physical storage owner. Canonical
@@ -25,12 +22,12 @@ import { initializeDoJournal } from "./internal/do-journal.ts";
 export const doMessageDeliveryStoreLayer = (limits?: MessageDeliveryStoreLimits) =>
   Layer.effect(
     MessageDeliveryStore,
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const config = yield* DoStorageConfig;
-      const failpoint = yield* DoStorageFailpoint;
+    Effect.gen(function*() {
+      const sql = yield* SqlClient.SqlClient
+      const config = yield* DoStorageConfig
+      const failpoint = yield* DoStorageFailpoint
 
-      const journal = yield* initializeDoJournal(sql, failpoint.hit, config.maxStoredValueBytes);
+      const journal = yield* initializeDoJournal(sql, failpoint.hit, config.maxStoredValueBytes)
 
       const store = yield* makeSqlMessageDeliveryStore(journal.state.owner, limits, {
         maxStoredValueBytes: config.maxStoredValueBytes,
@@ -40,10 +37,10 @@ export const doMessageDeliveryStoreLayer = (limits?: MessageDeliveryStoreLimits)
           beforeRetain: (threadId) => journal.flushCanonical(threadId),
           beforePending: journal.flushPublications(),
         }),
-      );
+      )
 
-      yield* registerCanonicalMessageWriter(journal.state.owner, store);
+      yield* registerCanonicalMessageWriter(journal.state.owner, store)
 
-      return store;
+      return store
     }),
-  ).pipe(Layer.provide(BrowserCrypto.layer));
+  ).pipe(Layer.provide(BrowserCrypto.layer))

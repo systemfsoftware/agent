@@ -1,15 +1,15 @@
-import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Console, Effect, Schema } from "effect";
-import { Argument, Command } from "effect/cli";
+import { NodeRuntime, NodeServices } from '@effect/platform-node'
+import { Console, Effect, Schema } from 'effect'
+import { Argument, Command } from 'effect/cli'
 
-import { NodeSample } from "./heap-contracts.ts";
-import { measureNode } from "./heap-node.ts";
+import { NodeSample } from './heap-contracts'
+import { measureNode } from './heap-node'
 
 const command = Command.make(
-  "heap-node",
+  'heap-node',
   {
-    bundle: Argument.String("bundle").pipe(
-      Argument.withDescription("Exact Wrangler JavaScript bundle to evaluate."),
+    bundle: Argument.String('bundle').pipe(
+      Argument.withDescription('Exact Wrangler JavaScript bundle to evaluate.'),
     ),
   },
   ({ bundle }) =>
@@ -17,8 +17,8 @@ const command = Command.make(
       Effect.flatMap(Schema.encodeEffect(Schema.fromJsonString(NodeSample))),
       Effect.flatMap(Console.log),
     ),
-);
+)
 
 NodeRuntime.runMain(
-  Command.run(command, { version: "0.0.0" }).pipe(Effect.provide(NodeServices.layer)),
-);
+  Command.run(command, { version: '0.0.0' }).pipe(Effect.provide(NodeServices.layer)),
+)

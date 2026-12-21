@@ -11,12 +11,13 @@ for navigation and input. Your application owns destination access, credentials,
 
 ## Choose an adapter
 
-| Need                                             | Capability                                | Host setup                                                    |
-| ------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------- |
-| Render content, links, or selector groups        | PageCapture with Quick Actions            | Cloudflare browser binding                                    |
-| Capture a page from Node or a Worker             | PageCapture with REST                     | Account ID, redacted token, Effect HttpClient                 |
-| Take an ephemeral PNG screenshot                 | PageScreenshot with Quick Actions         | Cloudflare browser binding                                    |
-| Let an agent navigate and interact with websites | BrowserUse + Code Mode + Browser Sessions | Worker Loader, browser binding, private lifecycle credentials |
+| Need                                             | Capability                                | Host setup                                                     |
+| ------------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------- |
+| Render content, links, or selector groups        | PageCapture with Quick Actions            | Cloudflare browser binding                                     |
+| Capture a page from Node or a Worker             | PageCapture with REST                     | Account ID, redacted token, Effect HttpClient                  |
+| Take an ephemeral PNG or JPEG screenshot         | PageScreenshot with Quick Actions         | Cloudflare browser binding                                     |
+| Inspect a page's errors, script and screenshots  | PageInspection with Browser Sessions      | Cloudflare browser binding, optional lifecycle credentials     |
+| Let an agent navigate and interact with websites | BrowserUse + Code Mode + Browser Sessions | Worker Loader, browser binding, optional lifecycle credentials |
 
 ## Capture a page
 
@@ -28,29 +29,29 @@ import {
   PageCaptureRequest,
   PageResourcePolicy,
   PageUrlTarget,
-} from "@yielded/agent/page-capture";
-import { Effect } from "effect";
+} from '@systemfsoftware/agent/page-capture'
+import { Effect } from 'effect'
 
-const readPage = Effect.gen(function* () {
-  const capture = yield* PageCapture;
+const readPage = Effect.gen(function*() {
+  const capture = yield* PageCapture
   return yield* capture.capture(
     PageCaptureRequest.make({
-      target: PageUrlTarget.make({ url: "https://example.com/" }),
+      target: PageUrlTarget.make({ url: 'https://example.com/' }),
       action: CapturePageMarkdown.make({}),
-      engine: "chromium",
+      engine: 'chromium',
       limits: PageCaptureLimits.make({ maxOutputBytes: 256 * 1024 }),
       resourcePolicy: PageResourcePolicy.make({
-        allowRequestPatterns: ["^https://example\\.com(?:[/?#]|$)"],
+        allowRequestPatterns: ['^https://example\\.com(?:[/?#]|$)'],
       }),
     }),
-  );
-});
+  )
+})
 ```
 
 Supply `browserQuickActionCaptureLayer` with `BrowserQuickActionBrowserBinding.layer({ browser })`
 in a Worker, or use `browserRestCaptureLayer({ accountId, apiToken })` with an Effect HTTP client.
 Applications compose their own native Effect AI tools over this port; the
-[sandbox example](https://github.com/yielded-dev/agent/blob/main/examples/sandbox/src/web.ts)
+[sandbox example](https://github.com/systemfsoftware/agent/blob/main/examples/sandbox/src/web.ts)
 shows read, scrape, and screenshot tools.
 
 Set the target, action, engine, resource policy, and response byte limit before dispatch.
@@ -70,10 +71,35 @@ For rendered pages, use a finite `waitForSelector` for the content you need. Nav
 alone may return only a loading shell. Treat rendered text as untrusted, and distinguish missing
 content from evidence that something is absent.
 
-`PageScreenshot` returns PNG bytes from a separate ephemeral pass. Its request fixes the engine,
+`PageScreenshot` returns image bytes from a separate ephemeral pass. Its request fixes the engine,
+image format (`PageScreenshotPng`, or `PageScreenshotJpeg` with a `quality` from 0 to 100),
 viewport, resource policy, navigation options, and byte limit. Authorize the URL before capture
 and recheck authority before publishing the result. Interrupting local waiting for a Quick Action
 does not confirm termination of its unresolved remote browser request.
+
+## Inspect a page
+
+`PageInspection` runs one pass in a single browser session and closes it. Use it to check a page you
+serve: it reports the document `status`, a named `responseHeader` and the `landedUrl`; console errors
+and uncaught page errors (`findings`); failed requests and responses with status 400 or above
+(`failedRequests`); the JSON value of one `script`; and one screenshot per named viewport. Listeners
+attach before navigation, so errors during load are included. `browserSessionInspectionLayer` from
+`@systemfsoftware/agent-platform-cloudflare/browser-inspection` implements it over `BrowserSessions`.
+
+- `readiness` waits after the load event for `pageFunction` to become truthy and for the network to
+  stay idle for `networkIdleMillis`. If either does not hold within `timeoutMillis`, the pass
+  continues with `PageReadyTimedOut`, carrying the value of `pendingFunction` when you give one.
+- `ignoreFailedRequests` lists the requests that are expected to fail on your pages. A rule matches by
+  `urlPrefix`, and optionally by `resourceType` and `status`.
+- `viewports` are named; the first applies before navigation and later ones resize the same page.
+  Each has its own `PageScreenshotPng` or `PageScreenshotJpeg` format.
+- Navigation that lands outside `allowedOrigins` (default: the target's origin), checked after load and again after readiness, fails with
+  `PageInspectionOriginRefusedError` before readiness functions or the script run there.
+- A pass that never reaches the page returns `PageInspectionNotRun` with `BrowserUnavailable`,
+  `ConcurrencyLimited`, `OriginUnreachable` or `NavigationTimedOut`, not an error.
+
+`timings` reports `launchMillis` (opening the session), `readyMillis` (navigation start until
+readiness) and `totalMillis`. Everything the pass returns is page-influenced, untrusted content.
 
 ## Interact with a browser
 
@@ -88,15 +114,15 @@ JavaScript, navigate, or send native input. There is no framework classifier dec
 elements are actionable.
 
 ```ts twoslash
-import { BrowserUse } from "@yielded/agent";
-import { Toolkit } from "effect/ai";
+import { BrowserUse } from '@systemfsoftware/agent'
+import { Toolkit } from 'effect/ai'
 
-const browser = BrowserUse.make();
-const tools = Toolkit.make(browser.tool);
+const browser = BrowserUse.make()
+const tools = Toolkit.make(browser.tool)
 ```
 
 Provide `BrowserUse.layer` with the scoped adapter from
-`@yielded/agent-platform-cloudflare/browser-use`, then pass those handlers to
+`@systemfsoftware/agent-platform-cloudflare/browser-use`, then pass those handlers to
 `CloudflareCodeMode.layer(browser, { loader, handlers })`. The adapter borrows an existing
 `BrowserSession`; the executor runs each program in a fresh Worker with no ambient network,
 bindings, or secrets. The browser remains attached across programs.
@@ -120,17 +146,17 @@ inspection errors with a smaller program and continue authorized work.
 For example, the model can inspect a page with:
 
 ```js
-async () => {
+;(async () => {
   const response = await cdp.send({
-    method: "Runtime.evaluate",
+    method: 'Runtime.evaluate',
     params: {
-      expression: "document.body.innerText.slice(0, 6000)",
+      expression: 'document.body.innerText.slice(0, 6000)',
       returnByValue: true,
       awaitPromise: true,
     },
-  });
-  return response;
-};
+  })
+  return response
+})
 ```
 
 The host authorizes every command with current page and target metadata and sets command,
@@ -150,7 +176,9 @@ verify the site's outcome independently. Never replay uncertain input automatica
 `BrowserSessions` keeps a private reference to one exact browser, context, and page while Attempts
 borrow scoped attachments. The owner serializes attachments and retains responsibility for closing
 the browser at completion, cancellation, or expiry. Disconnecting an attachment preserves the remote
-session; a reference cannot recreate an expired page.
+session; a reference cannot recreate an expired page. `session.run` hands its action a
+`BrowserSessionPage`; type helpers that take the page with that name, not with Puppeteer's own
+`Page`, which is a separate declaration.
 
 <a id="browser-session-options"></a>
 
@@ -159,6 +187,12 @@ session; a reference cannot recreate an expired page.
 | `maxElapsedMillis`     | Required positive safe integer | Fixed session expiry                                      |
 | `keepAliveMillis`      | `600_000`                      | Provider idle allowance; maximum `600_000`                |
 | `commandTimeoutMillis` | `30_000`                       | Command limit, also bounded by remaining session lifetime |
+
+`BrowserSessions.layer({ browser, lifecycle: { accountId, apiToken } })` confirms `close` through
+the Browser Run REST API and can mint read-only Live Views. Omit `lifecycle` to run on the binding
+alone: `close` then sends the browser's own close command and returns `"unconfirmed"`, because
+nothing confirms that the provider ended the session before its idle expiry, and
+`getReadOnlyLiveView` fails with reason `live-view-requires-rest-credentials`.
 
 Keep session references and Live View URLs private. Human takeover requires exclusive control;
 read-only viewers can still see page data. Expiry of a viewing URL limits new connections, not
@@ -178,10 +212,10 @@ and form-recipient origins. Authorize filling itself: input handlers may send da
 For private user entry, prepare the form before showing it to the user:
 
 ```ts
-const binding = yield * session.prepareCredential(form);
+const binding = yield * session.prepareCredential(form)
 // Retain only form, binding, expiry, and a one-use request ID.
 // After private submission, atomically consume the request before filling.
-const result = yield * session.fillCredential({ ...form, credential: requestId, binding });
+const result = yield * session.fillCredential({ ...form, credential: requestId, binding })
 ```
 
 Accept values through a separate authenticated endpoint and supply an invocation-scoped
@@ -196,7 +230,7 @@ read filled fields and the website may echo values in later observations or scre
 CDP also has access to browser cookies. Your disclosure policy must cover those outputs. Uncertain fills or
 actions must not be blindly retried; confirmed browser cleanup does not undo website effects.
 
-The [browser-speed example](https://github.com/yielded-dev/agent/tree/main/examples/browser-speed)
+The [browser-speed example](https://github.com/systemfsoftware/agent/tree/main/examples/browser-speed)
 shows a runnable interactive application. Consult the
-[session API](https://github.com/yielded-dev/agent/blob/main/packages/platform-cloudflare/src/BrowserSession.ts)
+[session API](https://github.com/systemfsoftware/agent/blob/main/packages/platform-cloudflare/src/BrowserSession.ts)
 for attachment and cleanup details.

@@ -1,21 +1,24 @@
 {
-  "name": "@yielded/agent-example-durable-bench",
+  "name": "@systemfsoftware/agent-example-durable-bench",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@effect/ai-openai-compat": "catalog:",
     "@effect/platform-browser": "catalog:",
     "@effect/platform-bun": "catalog:",
     "@types/node": "catalog:",
-    "@yielded/agent": "workspace:*",
-    "@yielded/agent-platform-cloudflare": "workspace:*",
-    "@yielded/agent-storage-cloudflare": "workspace:*",
+    "@systemfsoftware/agent": "workspace:*",
+    "@systemfsoftware/agent-platform-cloudflare": "workspace:*",
+    "@systemfsoftware/agent-storage-cloudflare": "workspace:*",
     "alchemy": "catalog:",
     "effect": "catalog:",
-    "effect-cf": "catalog:",
+    "@systemfsoftware/effect-cf": "catalog:",
     "esbuild": "catalog:",
     "miniflare": "catalog:",
     "typescript": "catalog:"
-  }
+  },
+  "scripts": {}
 }

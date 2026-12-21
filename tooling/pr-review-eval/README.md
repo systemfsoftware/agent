@@ -2,15 +2,15 @@
 
 Replay saved PRs through the reviewer and score findings against adjudicated defects.
 
-- Validate offline: `vp run pr-review-eval -- --cases fixtures/smoke-suite.json validate`.
+- Validate offline: `pnpm run pr-review-eval -- --cases fixtures/smoke-suite.json validate`.
 - Validate the source-backed historical corpus:
-  `vp run pr-review-eval -- --cases fixtures/public-effect-agent-v2.json validate`.
+  `pnpm run pr-review-eval -- --cases fixtures/public-effect-agent-v2.json validate`.
 - Live runs require `EFFECT_AGENT_LIVE=1`, `OPENAI_API_KEY`, and `PR_REVIEW_MODEL`.
 - The CLI reads the optional, git-ignored root `.env.local` as a fallback; exported environment
   variables take precedence. Keep credentials there rather than in fixtures or results.
 - The current variant reuses the Action's explicit cache and input-sized trial allowance, with a
   configurable maximum of $2.50 by default.
-- Run `vp run pr-review-eval -- --help` for commands and options.
+- Run `pnpm run pr-review-eval -- --help` for commands and options.
 - Public cases live in `fixtures/`; private cases and results belong in ignored `data/` and `results/`.
 
 ## Review variant
@@ -20,7 +20,7 @@ model, `medium` reasoning by default, explicit prompt caching, and a separate sp
 each trial. Set `PR_REVIEW_MODEL` (for example, `gpt-6-astra`); there is no model fallback.
 Set `PR_REVIEW_EFFORT` to compare reasoning configurations. Effort accepts
 `low`, `medium`, `high`, `xhigh`, or `max`; model IDs must have a supported rate card.
-Set `PR_REVIEW_PRIORITY=fast` for Fast or `ultrafast` for GPT-6 Astra, GPT-6.2 Sol, and GPT-6.1 Sol;
+Set `PR_REVIEW_PRIORITY=fast` for Fast or `ultrafast` for GPT-6 Astra and GPT-6.1 Sol;
 the default is `default`.
 The selected tier is recorded in the observation and used by the provider cost ledger.
 Each observation records the effective settings. Use distinct variant IDs for comparisons.
@@ -82,7 +82,7 @@ changed-path visibility offline before `run` can call a model:
 ```sh
 PR_REVIEW_LOCAL_GIT_REPOSITORY=/absolute/repository \
 PR_REVIEW_IGNORE='**/*.map,**/generated/**' \
-vp run pr-review-eval -- --cases data/cases.json validate
+pnpm run pr-review-eval -- --cases data/cases.json validate
 ```
 
 The Action also uses GitHub GraphQL's `isGenerated` verdict at the trusted merge base to exclude
@@ -166,7 +166,7 @@ still contribute findings, tokens, and cost, but cannot pass a clean control or 
 case. Current runs refuse completion while diff ranges remain unread and retain a model's specific
 missing-evidence reason as `blockedOn`; a bare model-authored incomplete flag is no longer accepted.
 
-Run `vp run pr-review-eval -- --help` from the repository root. Validate the case selection before
+Run `pnpm run pr-review-eval -- --help` from the repository root. Validate the case selection before
 writing output. The runner appends each completed trial to a new exclusive file and keeps finished
 rows after interruption. Reports reject empty files, incomplete grids, malformed trailing lines,
 and mismatched trial or case selections. Keep private cases and raw results in the ignored `data/`

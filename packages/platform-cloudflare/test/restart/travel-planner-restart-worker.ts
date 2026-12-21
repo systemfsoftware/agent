@@ -1,36 +1,36 @@
-import * as BrowserCrypto from "@effect/platform-browser/BrowserCrypto";
+import * as BrowserCrypto from '@effect/platform-browser/BrowserCrypto'
 import {
   ThreadObjectNamespace,
   type ThreadObjectRpc,
-} from "@yielded/agent-platform-cloudflare/cloudflare-bindings";
-import { CloudflareThreadClient } from "@yielded/agent-platform-cloudflare/cloudflare-thread-client";
-import * as ThreadObject from "@yielded/agent-platform-cloudflare/thread-object";
-import { DoStorageFailpointLocation } from "@yielded/agent-storage-cloudflare/do-storage-error";
+} from '@systemfsoftware/agent-platform-cloudflare/cloudflare-bindings'
+import { CloudflareThreadClient } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-thread-client'
+import * as ThreadObject from '@systemfsoftware/agent-platform-cloudflare/thread-object'
+import { DoStorageFailpointLocation } from '@systemfsoftware/agent-storage-cloudflare/do-storage-error'
 import {
-  TravelPlannerPhase4,
   makePhase6TravelPlannerBindings,
   phase1Trip,
   phase4TravelPlannerSubmitOptions,
   phase6TravelPlannerDeploymentId,
   phase6TravelPlannerProducerPrefix,
-} from "@yielded/agent-testing/travel-planner";
-import { Receipt } from "@yielded/agent/durable-agent-runtime";
-import { DurableRuntimeFailpointLocation } from "@yielded/agent/durable-failpoint";
-import { type CanonicalRecordEnvelope } from "@yielded/agent/records";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
+  TravelPlannerPhase4,
+} from '@systemfsoftware/agent-testing/travel-planner'
+import { Receipt } from '@systemfsoftware/agent/durable-agent-runtime'
+import { DurableRuntimeFailpointLocation } from '@systemfsoftware/agent/durable-failpoint'
+import { type CanonicalRecordEnvelope } from '@systemfsoftware/agent/records'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
 
-import { layerFromBindings } from "../../src/internal/layers.ts";
+import { layerFromBindings } from '../../src/internal/layers'
 import {
+  armedEvictionsRemaining,
   armRuntimeEviction,
   armStorageEviction,
-  armedEvictionsRemaining,
-  decodeThreadId,
   decodeIdempotencyKey,
+  decodeThreadId,
   runtimeEvictionFailpoint,
   storageEvictionFailpoint,
-} from "../fixtures.ts";
+} from '../fixtures'
 
 /**
  * The WP5 Miniflare restart-lane Worker (plan §3, §6 restart row): the REAL Travel Planner
@@ -45,13 +45,13 @@ import {
  * client request of any kind drove recovery.
  */
 
-let alarmDeliveries = 0;
-const clientEntries: Array<string> = [];
+let alarmDeliveries = 0
+const clientEntries: Array<string> = []
 
 const baseClass = ThreadObject.make(
   Layer.unwrap(Effect.map(makePhase6TravelPlannerBindings, layerFromBindings)),
   {
-    namespaceBinding: "THREADS",
+    namespaceBinding: 'THREADS',
     deploymentId: phase6TravelPlannerDeploymentId,
     producerPrefix: phase6TravelPlannerProducerPrefix,
     settlementPollInterval: 25,
@@ -63,83 +63,83 @@ const baseClass = ThreadObject.make(
     storageFailpoint: storageEvictionFailpoint,
     runtimeFailpoint: runtimeEvictionFailpoint,
   },
-);
+)
 
 /** The restart lane's Thread Object, with entry-kind instrumentation. */
 export class TravelPlannerRestartObject extends baseClass {
   override async alarm(): Promise<void> {
-    alarmDeliveries += 1;
+    alarmDeliveries += 1
 
-    return super.alarm();
+    return super.alarm()
   }
   override async submitEncoded(encoded: unknown): Promise<unknown> {
-    clientEntries.push("submit");
+    clientEntries.push('submit')
 
-    return super.submitEncoded(encoded);
+    return super.submitEncoded(encoded)
   }
   override async awaitSettlementEncoded(encoded: unknown): Promise<unknown> {
-    clientEntries.push("awaitSettlement");
+    clientEntries.push('awaitSettlement')
 
-    return super.awaitSettlementEncoded(encoded);
+    return super.awaitSettlementEncoded(encoded)
   }
   override async observePage(encoded: unknown): Promise<unknown> {
-    clientEntries.push("observePage");
+    clientEntries.push('observePage')
 
-    return super.observePage(encoded);
+    return super.observePage(encoded)
   }
   override async abortEncoded(encoded: unknown): Promise<unknown> {
-    clientEntries.push("abort");
+    clientEntries.push('abort')
 
-    return super.abortEncoded(encoded);
+    return super.abortEncoded(encoded)
   }
   override async resolveApprovalEncoded(encoded: unknown): Promise<unknown> {
-    clientEntries.push("resolveApproval");
+    clientEntries.push('resolveApproval')
 
-    return super.resolveApprovalEncoded(encoded);
+    return super.resolveApprovalEncoded(encoded)
   }
   override async resolveUnknownEncoded(encoded: unknown): Promise<unknown> {
-    clientEntries.push("resolveUnknown");
+    clientEntries.push('resolveUnknown')
 
-    return super.resolveUnknownEncoded(encoded);
+    return super.resolveUnknownEncoded(encoded)
   }
-  override async portCall(...args: Parameters<ThreadObjectRpc["portCall"]>): Promise<unknown> {
-    clientEntries.push("portCall");
+  override async portCall(...args: Parameters<ThreadObjectRpc['portCall']>): Promise<unknown> {
+    clientEntries.push('portCall')
 
-    return super.portCall(...args);
+    return super.portCall(...args)
   }
   override async wake(): Promise<void> {
-    clientEntries.push("wake");
+    clientEntries.push('wake')
 
-    return super.wake();
+    return super.wake()
   }
 }
 
-const encodeReceipt = Schema.encodeSync(Receipt);
-const decodeReceipt = Schema.decodeUnknownSync(Receipt);
+const encodeReceipt = Schema.encodeSync(Receipt)
+const decodeReceipt = Schema.decodeUnknownSync(Receipt)
 
 const ArmRequest = Schema.Union([
-  Schema.TaggedStruct("runtime", {
+  Schema.TaggedStruct('runtime', {
     thread: Schema.String,
     location: DurableRuntimeFailpointLocation,
     count: Schema.Int.check(Schema.isGreaterThan(0)),
   }),
-  Schema.TaggedStruct("storage", {
+  Schema.TaggedStruct('storage', {
     thread: Schema.String,
     location: DoStorageFailpointLocation,
     count: Schema.Int.check(Schema.isGreaterThan(0)),
   }),
-]);
+])
 
-const decodeArmRequest = Schema.decodeUnknownSync(ArmRequest);
+const decodeArmRequest = Schema.decodeUnknownSync(ArmRequest)
 
-const SubmitRequest = Schema.Struct({ thread: Schema.String, key: Schema.String });
-const decodeSubmitRequest = Schema.decodeUnknownSync(SubmitRequest);
+const SubmitRequest = Schema.Struct({ thread: Schema.String, key: Schema.String })
+const decodeSubmitRequest = Schema.decodeUnknownSync(SubmitRequest)
 
-const AwaitRequest = Schema.Struct({ receipt: Schema.Unknown });
-const decodeAwaitRequest = Schema.decodeUnknownSync(AwaitRequest);
+const AwaitRequest = Schema.Struct({ receipt: Schema.Unknown })
+const decodeAwaitRequest = Schema.decodeUnknownSync(AwaitRequest)
 
-const RecordsRequest = Schema.Struct({ thread: Schema.String });
-const decodeRecordsRequest = Schema.decodeUnknownSync(RecordsRequest);
+const RecordsRequest = Schema.Struct({ thread: Schema.String })
+const decodeRecordsRequest = Schema.decodeUnknownSync(RecordsRequest)
 
 const runClient = <A, E>(
   env: Cloudflare.Env,
@@ -160,46 +160,46 @@ const runClient = <A, E>(
         ),
       ),
     ),
-  );
+  )
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env): Promise<Response> {
-    const url = new URL(request.url);
+    const url = new URL(request.url)
 
     try {
       switch (url.pathname) {
-        case "/arm": {
-          const arm = decodeArmRequest(await request.json());
+        case '/arm': {
+          const arm = decodeArmRequest(await request.json())
 
-          if (arm._tag === "runtime") {
+          if (arm._tag === 'runtime') {
             armRuntimeEviction(
               arm.thread,
               ...Array.from({ length: arm.count }, () => arm.location),
-            );
+            )
           } else {
             armStorageEviction(
               arm.thread,
               ...Array.from({ length: arm.count }, () => arm.location),
-            );
+            )
           }
 
-          return Response.json({ armed: arm.count });
+          return Response.json({ armed: arm.count })
         }
-        case "/armed": {
-          const thread = url.searchParams.get("thread") ?? "";
+        case '/armed': {
+          const thread = url.searchParams.get('thread') ?? ''
 
-          return Response.json({ remaining: armedEvictionsRemaining(thread) });
+          return Response.json({ remaining: armedEvictionsRemaining(thread) })
         }
-        case "/introspect": {
-          return Response.json({ alarmDeliveries, clientEntries });
+        case '/introspect': {
+          return Response.json({ alarmDeliveries, clientEntries })
         }
-        case "/submit": {
-          const submit = decodeSubmitRequest(await request.json());
+        case '/submit': {
+          const submit = decodeSubmitRequest(await request.json())
 
           const receipt = await runClient(
             env,
-            Effect.gen(function* () {
-              const client = yield* CloudflareThreadClient;
+            Effect.gen(function*() {
+              const client = yield* CloudflareThreadClient
 
               return yield* client.submit(
                 { definition: TravelPlannerPhase4 },
@@ -208,51 +208,51 @@ export default {
                   decodeThreadId(submit.thread),
                   decodeIdempotencyKey(submit.key),
                 ),
-              );
+              )
             }),
-          );
+          )
 
-          return Response.json({ receipt: encodeReceipt(receipt) });
+          return Response.json({ receipt: encodeReceipt(receipt) })
         }
-        case "/await": {
-          const body = decodeAwaitRequest(await request.json());
-          const receipt = decodeReceipt(body.receipt);
+        case '/await': {
+          const body = decodeAwaitRequest(await request.json())
+          const receipt = decodeReceipt(body.receipt)
 
           const settlement = await runClient(
             env,
-            Effect.gen(function* () {
-              const client = yield* CloudflareThreadClient;
+            Effect.gen(function*() {
+              const client = yield* CloudflareThreadClient
 
-              return yield* client.awaitSettlement(receipt);
+              return yield* client.awaitSettlement(receipt)
             }),
-          );
+          )
 
-          return Response.json({ outcome: settlement.outcome });
+          return Response.json({ outcome: settlement.outcome })
         }
-        case "/records": {
-          const body = decodeRecordsRequest(await request.json());
+        case '/records': {
+          const body = decodeRecordsRequest(await request.json())
 
           const records: ReadonlyArray<CanonicalRecordEnvelope> = await runClient(
             env,
-            Effect.gen(function* () {
-              const client = yield* CloudflareThreadClient;
+            Effect.gen(function*() {
+              const client = yield* CloudflareThreadClient
 
-              return yield* client.readAll(decodeThreadId(body.thread));
+              return yield* client.readAll(decodeThreadId(body.thread))
             }),
-          );
+          )
 
           return Response.json({
             tags: records.map((envelope) => envelope.record.payload._tag),
-          });
+          })
         }
         default:
-          return new Response("not found", { status: 404 });
+          return new Response('not found', { status: 404 })
       }
     } catch (error) {
       return Response.json(
         { error: error instanceof Error ? error.message : String(error) },
         { status: 500 },
-      );
+      )
     }
   },
-};
+}

@@ -1,100 +1,100 @@
-import { NodeCrypto } from "@effect/platform-node";
-import { SqliteClient } from "@effect/sql-sqlite-node";
+import { NodeCrypto } from '@effect/platform-node'
+import { SqliteClient } from '@effect/sql-sqlite-node'
 import {
   InMemorySemanticIndexCapacity,
   inMemorySemanticIndexLayer,
-} from "@yielded/agent-storage-memory/memory-semantic-index";
-import { activityProcessorStoreLayer } from "@yielded/agent-storage-sqlite/sqlite-activity-store";
+} from '@systemfsoftware/agent-storage-memory/memory-semantic-index'
+import { activityProcessorStoreLayer } from '@systemfsoftware/agent-storage-sqlite/sqlite-activity-store'
 import {
   storageConfigLayer,
   storageFailpointLayer,
   threadStoreLayer,
-} from "@yielded/agent-storage-sqlite/sqlite-thread-store";
-import { ActivityProcessorKey, type PreparedActivity } from "@yielded/agent/activity-store";
-import { ActivityPassLimits, processCommittedActivity } from "@yielded/agent/committed-activity";
-import { ThreadId } from "@yielded/agent/identifiers";
-import * as Memory from "@yielded/agent/memory";
-import { MemoryRecallLimits, type MemoryLookup } from "@yielded/agent/memory-reference";
-import { MemoryAccess } from "@yielded/agent/memory-revalidation";
+} from '@systemfsoftware/agent-storage-sqlite/sqlite-thread-store'
+import { ActivityProcessorKey, type PreparedActivity } from '@systemfsoftware/agent/activity-store'
+import { ActivityPassLimits, processCommittedActivity } from '@systemfsoftware/agent/committed-activity'
+import { ThreadId } from '@systemfsoftware/agent/identifiers'
+import * as Memory from '@systemfsoftware/agent/memory'
+import { type MemoryLookup, MemoryRecallLimits } from '@systemfsoftware/agent/memory-reference'
+import { MemoryAccess } from '@systemfsoftware/agent/memory-revalidation'
 import {
+  type ActiveMemoryDocument,
+  type MemoryDocument,
   MemoryKey,
   MemoryReader,
   MemoryWrite,
   MemoryWriter,
-  type ActiveMemoryDocument,
-  type MemoryDocument,
-} from "@yielded/agent/memory-store";
+} from '@systemfsoftware/agent/memory-store'
 import {
   BatchId,
   CanonicalBatch,
+  type CanonicalRecordEnvelope,
   DeploymentId,
   ProducerId,
   RecordEnvelope,
   RecordId,
   UserInputRecorded,
-  type CanonicalRecordEnvelope,
-} from "@yielded/agent/records";
+} from '@systemfsoftware/agent/records'
 import {
-  SemanticIndexLimits,
-  SemanticQueryLimits,
   indexMemorySource,
   querySemanticMemory,
-} from "@yielded/agent/semantic-memory";
-import { SemanticMemoryProfile } from "@yielded/agent/semantic-memory-index";
-import { memoryStoreLayer } from "@yielded/agent/sql-memory-store";
+  SemanticIndexLimits,
+  SemanticQueryLimits,
+} from '@systemfsoftware/agent/semantic-memory'
+import { SemanticMemoryProfile } from '@systemfsoftware/agent/semantic-memory-index'
+import { memoryStoreLayer } from '@systemfsoftware/agent/sql-memory-store'
 import {
   AppendRequest,
   ThreadMaterialization,
   ThreadStore,
   ThreadTailRequest,
-} from "@yielded/agent/thread-store";
-import { Clock, DateTime, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
-import { AiError, EmbeddingModel } from "effect/ai";
-import * as CryptoDigest from "effect/crypto/Digest";
-import { Hex } from "effect/encoding";
+} from '@systemfsoftware/agent/thread-store'
+import { Clock, DateTime, Effect, FileSystem, Layer, Option, Path, Schema } from 'effect'
+import { AiError, EmbeddingModel } from 'effect/ai'
+import * as CryptoDigest from 'effect/crypto/Digest'
+import { Hex } from 'effect/encoding'
 
 import {
   CORPUS_SHA256,
   CorpusDocument,
+  type CorpusQuery,
   EvaluationCorpus,
   EvaluationError,
   EvaluationReport,
+  type LatencySummary as LatencySummaryType,
   MEMORY_NAMESPACE,
   MEMORY_SCOPE,
   MODEL_ID,
   MODEL_REVISION,
-  type CorpusQuery,
-  type LatencySummary as LatencySummaryType,
   type QueryMeasurement,
-} from "./contracts.ts";
-import { makeNativeEmbeddingLayer } from "./native-embedding.ts";
+} from './contracts'
+import { makeNativeEmbeddingLayer } from './native-embedding'
 
 export interface EvaluationOptions {
-  readonly cachePath: string;
-  readonly offline: boolean;
-  readonly environment: string;
-  readonly gitRevision: string;
+  readonly cachePath: string
+  readonly offline: boolean
+  readonly environment: string
+  readonly gitRevision: string
 }
 
 const PROFILE = SemanticMemoryProfile.make({
   version: 1,
-  provider: "transformers.js@4.2.0/onnxruntime@1.24.3/cpu/fp32/mean/l2",
+  provider: 'transformers.js@4.2.0/onnxruntime@1.24.3/cpu/fp32/mean/l2',
   model: MODEL_ID,
   modelRevision: MODEL_REVISION,
   dimensions: 384,
-  chunker: "utf8-codepoint@1",
+  chunker: 'utf8-codepoint@1',
   maxChunkBytes: 1024,
-  distance: "cosine",
-});
+  distance: 'cosine',
+})
 
-const INDEX_CAPACITY = InMemorySemanticIndexCapacity.make({ maxSources: 20, maxChunks: 160 });
-const ACCESS = MemoryAccess.make({ namespace: MEMORY_NAMESPACE, scope: MEMORY_SCOPE });
+const INDEX_CAPACITY = InMemorySemanticIndexCapacity.make({ maxSources: 20, maxChunks: 160 })
+const ACCESS = MemoryAccess.make({ namespace: MEMORY_NAMESPACE, scope: MEMORY_SCOPE })
 
 const INDEX_LIMITS = SemanticIndexLimits.make({
   maxSourceBytes: 4096,
   maxChunks: 8,
   timeoutMillis: 60_000,
-});
+})
 
 const QUERY_LIMITS = SemanticQueryLimits.make({
   maxQueryBytes: 4096,
@@ -102,7 +102,7 @@ const QUERY_LIMITS = SemanticQueryLimits.make({
   maxScannedChunks: 256,
   minScore: 0.35,
   timeoutMillis: 60_000,
-});
+})
 
 const RECALL_LIMITS = MemoryRecallLimits.make({
   maxSources: 3,
@@ -110,47 +110,46 @@ const RECALL_LIMITS = MemoryRecallLimits.make({
   maxBytes: 4096,
   maxTokens: 4096,
   timeoutMillis: 10_000,
-});
+})
 
 const ACTIVITY_LIMITS = ActivityPassLimits.make({
   maxRecords: 1,
   pageSize: 1,
   timeoutMillis: 5_000,
-});
+})
 
-const THREAD_ID = Schema.decodeSync(ThreadId)("semantic-memory-evaluation-source");
+const THREAD_ID = Schema.decodeSync(ThreadId)('semantic-memory-evaluation-source')
 
 const PROCESSOR_KEY = ActivityProcessorKey.make({
-  processorId: "semantic-memory-evaluation-extractor",
-  processorVersion: "frozen-corpus-v1",
+  processorId: 'semantic-memory-evaluation-extractor',
+  processorVersion: 'frozen-corpus-v1',
   threadId: THREAD_ID,
-});
+})
 
-const ActivityOutput = Schema.Struct({ document: CorpusDocument, recordId: Schema.NonEmptyString });
-const byteLength = (text: string): number => Hex.encode(text).length / 2;
+const ActivityOutput = Schema.Struct({ document: CorpusDocument, recordId: Schema.NonEmptyString })
+const byteLength = (text: string): number => Hex.encode(text).length / 2
 
-const elapsedMillis = (started: bigint, finished: bigint): number =>
-  Number(finished - started) / 1_000_000;
+const elapsedMillis = (started: bigint, finished: bigint): number => Number(finished - started) / 1_000_000
 
-const locator = (id: string): string => `memory://evaluation/${id}`;
-const key = (id: string) => MemoryKey.make({ namespace: MEMORY_NAMESPACE, id });
+const locator = (id: string): string => `memory://evaluation/${id}`
+const key = (id: string) => MemoryKey.make({ namespace: MEMORY_NAMESPACE, id })
 
 const evalError = (operation: string, cause: unknown) =>
   EvaluationError.make({
     operation,
     message: cause instanceof Error ? cause.message : String(cause),
-  });
+  })
 
 export const summarizeLatencies = (
   samples: ReadonlyArray<number>,
   targetMillis: number | null,
 ): LatencySummaryType => {
-  const sorted = [...samples].sort((left, right) => left - right);
+  const sorted = [...samples].sort((left, right) => left - right)
 
   const percentile = (fraction: number) =>
-    sorted.length === 0 ? null : (sorted[Math.ceil(sorted.length * fraction) - 1] ?? null);
+    sorted.length === 0 ? null : (sorted[Math.ceil(sorted.length * fraction) - 1] ?? null)
 
-  const maximum = sorted.at(-1) ?? null;
+  const maximum = sorted.at(-1) ?? null
 
   return {
     n: sorted.length,
@@ -160,46 +159,46 @@ export const summarizeLatencies = (
     maxMillis: maximum,
     targetMillis,
     withinTarget: targetMillis === null || maximum === null ? null : maximum <= targetMillis,
-  };
-};
+  }
+}
 
 const passage = (document: ActiveMemoryDocument) => ({
   version: 1 as const,
   source: document.source,
-  passageId: "document",
+  passageId: 'document',
   content: document.content,
-});
+})
 
-const lookupFromIds = Effect.fn("SemanticMemoryEvaluation.lookupFromIds")(function* (
+const lookupFromIds = Effect.fn('SemanticMemoryEvaluation.lookupFromIds')(function*(
   ids: ReadonlyArray<string>,
 ) {
-  const reader = yield* MemoryReader;
-  const passages = [] as Array<ReturnType<typeof passage>>;
+  const reader = yield* MemoryReader
+  const passages = [] as Array<ReturnType<typeof passage>>
 
   for (const id of ids) {
-    const document = yield* reader.get(key(id));
+    const document = yield* reader.get(key(id))
 
-    if (document?._tag === "ActiveMemoryDocument" && document.scopes.includes(MEMORY_SCOPE)) {
-      passages.push(passage(document));
+    if (document?._tag === 'ActiveMemoryDocument' && document.scopes.includes(MEMORY_SCOPE)) {
+      passages.push(passage(document))
     }
   }
 
   return passages.length === 0
-    ? ({ _tag: "NoMatch" } as const)
-    : ({ _tag: "Found", passages } as const);
-});
+    ? ({ _tag: 'NoMatch' } as const)
+    : ({ _tag: 'Found', passages } as const)
+})
 
 const recall = (id: string, lookup: MemoryLookup) =>
-  Memory.recall([{ id, essential: false, read: Effect.succeed(lookup) }], RECALL_LIMITS);
+  Memory.recall([{ id, essential: false, read: Effect.succeed(lookup) }], RECALL_LIMITS)
 
 const tokenize = (text: string): ReadonlySet<string> =>
-  new Set(text.toLocaleLowerCase("en-US").match(/[\p{L}\p{N}]+/gu) ?? []);
+  new Set(text.toLocaleLowerCase('en-US').match(/[\p{L}\p{N}]+/gu) ?? [])
 
 const lexicalIds = (query: string, documents: ReadonlyArray<CorpusDocument>): Array<string> => {
-  const terms = tokenize(query);
+  const terms = tokenize(query)
 
   return documents
-    .filter((document) => document.state === "active")
+    .filter((document) => document.state === 'active')
     .map((document) => ({
       id: document.id,
       score: [...tokenize(document.text)].filter((term) => terms.has(term)).length,
@@ -207,32 +206,32 @@ const lexicalIds = (query: string, documents: ReadonlyArray<CorpusDocument>): Ar
     .filter(({ score }) => score > 0)
     .sort((left, right) => right.score - left.score || left.id.localeCompare(right.id))
     .slice(0, 3)
-    .map(({ id }) => id);
-};
+    .map(({ id }) => id)
+}
 
-const appendDocument = Effect.fn("SemanticMemoryEvaluation.appendDocument")(function* (
+const appendDocument = Effect.fn('SemanticMemoryEvaluation.appendDocument')(function*(
   document: CorpusDocument,
   ordinal: number,
 ) {
-  const store = yield* ThreadStore;
-  const tail = yield* store.inspectTail(ThreadTailRequest.make({ threadId: THREAD_ID }));
+  const store = yield* ThreadStore
+  const tail = yield* store.inspectTail(ThreadTailRequest.make({ threadId: THREAD_ID }))
 
-  const recordId = yield* Schema.decodeEffect(RecordId)(`eval-record-${ordinal}-${document.id}`);
+  const recordId = yield* Schema.decodeEffect(RecordId)(`eval-record-${ordinal}-${document.id}`)
 
-  const deploymentId = yield* Schema.decodeEffect(DeploymentId)("semantic-memory-evaluation");
+  const deploymentId = yield* Schema.decodeEffect(DeploymentId)('semantic-memory-evaluation')
 
-  const batchId = yield* Schema.decodeEffect(BatchId)(`eval-batch-${ordinal}-${document.id}`);
+  const batchId = yield* Schema.decodeEffect(BatchId)(`eval-batch-${ordinal}-${document.id}`)
 
-  const producerId = yield* Schema.decodeEffect(ProducerId)("semantic-memory-evaluation");
+  const producerId = yield* Schema.decodeEffect(ProducerId)('semantic-memory-evaluation')
 
   const record = RecordEnvelope.make({
     recordId,
-    family: "thread",
+    family: 'thread',
     schemaVersion: 1,
     createdAt: DateTime.makeUnsafe(1_700_000_000_000 + ordinal),
     deploymentId,
-    payload: UserInputRecorded.make({ kind: "user", input: document }),
-  });
+    payload: UserInputRecorded.make({ kind: 'user', input: document }),
+  })
 
   return yield* store.append(
     AppendRequest.make({
@@ -244,19 +243,19 @@ const appendDocument = Effect.fn("SemanticMemoryEvaluation.appendDocument")(func
         records: [record],
       }),
     }),
-  );
-});
+  )
+})
 
-const applyActivity = Effect.fn("SemanticMemoryEvaluation.applyActivity")(function* (
+const applyActivity = Effect.fn('SemanticMemoryEvaluation.applyActivity')(function*(
   work: PreparedActivity,
 ) {
-  const output = yield* Schema.decodeUnknownEffect(ActivityOutput)(work.output);
-  const document = output.document;
-  const writer = yield* MemoryWriter;
+  const output = yield* Schema.decodeUnknownEffect(ActivityOutput)(work.output)
+  const document = output.document
+  const writer = yield* MemoryWriter
 
   yield* writer.change(
     yield* Schema.decodeEffect(MemoryWrite.Wire)({
-      _tag: "Put",
+      _tag: 'Put',
       key: key(document.id),
       operationId: work.workId,
       expectedRevision: null,
@@ -283,110 +282,109 @@ const applyActivity = Effect.fn("SemanticMemoryEvaluation.applyActivity")(functi
       },
       scopes: [MEMORY_SCOPE],
     }),
-  );
-});
+  )
+})
 
 const processOne = (extractionCalls: { value: number }) =>
   processCommittedActivity({
     key: PROCESSOR_KEY,
     limits: ACTIVITY_LIMITS,
     extract: (record: CanonicalRecordEnvelope) => {
-      extractionCalls.value += 1;
+      extractionCalls.value += 1
 
-      return record.record.payload._tag === "UserInputRecorded"
+      return record.record.payload._tag === 'UserInputRecorded'
         ? Schema.decodeUnknownEffect(CorpusDocument)(record.record.payload.input).pipe(
-            Effect.flatMap((document) =>
-              Schema.encodeEffect(ActivityOutput)({
-                document,
-                recordId: record.record.recordId,
-              }),
-            ),
-          )
-        : Effect.succeed(null);
+          Effect.flatMap((document) =>
+            Schema.encodeEffect(ActivityOutput)({
+              document,
+              recordId: record.record.recordId,
+            })
+          ),
+        )
+        : Effect.succeed(null)
     },
     apply: applyActivity,
-  });
+  })
 
-const currentDocuments = Effect.fn("SemanticMemoryEvaluation.currentDocuments")(function* (
+const currentDocuments = Effect.fn('SemanticMemoryEvaluation.currentDocuments')(function*(
   documents: ReadonlyArray<CorpusDocument>,
 ) {
-  const reader = yield* MemoryReader;
-  const result = new Map<string, MemoryDocument | null>();
+  const reader = yield* MemoryReader
+  const result = new Map<string, MemoryDocument | null>()
 
-  for (const document of documents) result.set(document.id, yield* reader.get(key(document.id)));
+  for (const document of documents) result.set(document.id, yield* reader.get(key(document.id)))
 
-  return result;
-});
+  return result
+})
 
-const measureQuery = Effect.fn("SemanticMemoryEvaluation.measureQuery")(function* (
+const measureQuery = Effect.fn('SemanticMemoryEvaluation.measureQuery')(function*(
   query: CorpusQuery,
-  method: QueryMeasurement["method"],
+  method: QueryMeasurement['method'],
   corpusDocuments: ReadonlyArray<CorpusDocument>,
 ) {
-  const started = yield* Clock.monotonicTimeNanos;
-  let lookup: MemoryLookup;
-  let staleExcluded = 0;
-  let nativeInputTokens: number | null = null;
+  const started = yield* Clock.monotonicTimeNanos
+  let lookup: MemoryLookup
+  let staleExcluded = 0
+  let nativeInputTokens: number | null = null
 
-  if (method === "direct-locator") {
-    const exact = corpusDocuments.find((document) => locator(document.id) === query.text);
+  if (method === 'direct-locator') {
+    const exact = corpusDocuments.find((document) => locator(document.id) === query.text)
 
-    lookup = yield* lookupFromIds(exact === undefined ? [] : [exact.id]);
-  } else if (method === "lexical-overlap") {
-    lookup = yield* lookupFromIds(lexicalIds(query.text, corpusDocuments));
+    lookup = yield* lookupFromIds(exact === undefined ? [] : [exact.id])
+  } else if (method === 'lexical-overlap') {
+    lookup = yield* lookupFromIds(lexicalIds(query.text, corpusDocuments))
   } else {
-    const semantic = yield* querySemanticMemory(query.text, ACCESS, QUERY_LIMITS);
+    const semantic = yield* querySemanticMemory(query.text, ACCESS, QUERY_LIMITS)
 
-    lookup = semantic.lookup;
-    staleExcluded = semantic.staleExcluded;
-    nativeInputTokens = semantic.inputTokens;
+    lookup = semantic.lookup
+    staleExcluded = semantic.staleExcluded
+    nativeInputTokens = semantic.inputTokens
   }
-  const recalled = yield* recall(`${method}:${query.id}`, lookup);
-  const finished = yield* Clock.monotonicTimeNanos;
-  const selectedIds = [...new Set(recalled.passages.map((item) => item.source.id))];
-  const usefulMisses = query.usefulIds.filter((id) => !selectedIds.includes(id));
+  const recalled = yield* recall(`${method}:${query.id}`, lookup)
+  const finished = yield* Clock.monotonicTimeNanos
+  const selectedIds = [...new Set(recalled.passages.map((item) => item.source.id))]
+  const usefulMisses = query.usefulIds.filter((id) => !selectedIds.includes(id))
 
   const forbiddenActiveContextMatches = query.forbiddenIds.filter(
     (id) =>
       selectedIds.includes(id) &&
-      corpusDocuments.find((document) => document.id === id)?.state === "active",
-  );
+      corpusDocuments.find((document) => document.id === id)?.state === 'active',
+  )
 
   const withdrawnStaleMatches = selectedIds.filter(
-    (id) => corpusDocuments.find((document) => document.id === id)?.state === "withdrawn",
-  );
+    (id) => corpusDocuments.find((document) => document.id === id)?.state === 'withdrawn',
+  )
 
   const activeIrrelevantMatches = selectedIds.filter(
     (id) =>
       !query.usefulIds.includes(id) &&
       !query.forbiddenIds.includes(id) &&
-      corpusDocuments.find((document) => document.id === id)?.state === "active",
-  );
+      corpusDocuments.find((document) => document.id === id)?.state === 'active',
+  )
 
   const usefulOrigins = new Set(
     query.usefulIds.flatMap((id) => {
-      const found = corpusDocuments.find((document) => document.id === id);
+      const found = corpusDocuments.find((document) => document.id === id)
 
-      return found === undefined ? [] : [found.originId];
+      return found === undefined ? [] : [found.originId]
     }),
-  );
+  )
 
   const usefulOriginHits = new Set(
     selectedIds.flatMap((id) => {
-      if (!query.usefulIds.includes(id)) return [];
-      const found = corpusDocuments.find((document) => document.id === id);
+      if (!query.usefulIds.includes(id)) return []
+      const found = corpusDocuments.find((document) => document.id === id)
 
-      return found === undefined ? [] : [found.originId];
+      return found === undefined ? [] : [found.originId]
     }),
-  ).size;
+  ).size
 
-  const current = yield* currentDocuments(corpusDocuments);
+  const current = yield* currentDocuments(corpusDocuments)
 
   const attributionCorrect = recalled.passages.every((item) => {
-    const fixture = corpusDocuments.find((document) => document.id === item.source.id);
+    const fixture = corpusDocuments.find((document) => document.id === item.source.id)
 
-    const expectedActivityAt =
-      fixture === undefined ? null : 1_700_000_000_000 - fixture.activityDaysAgo * 86_400_000;
+    const expectedActivityAt = fixture === undefined ? null : 1_700_000_000_000 - fixture.activityDaysAgo * 86_400_000
 
     return (
       fixture !== undefined &&
@@ -400,18 +398,17 @@ const measureQuery = Effect.fn("SemanticMemoryEvaluation.measureQuery")(function
       item.content.attributions[0].observers.every(
         (observer, index) => observer === fixture.observers[index],
       )
-    );
-  });
+    )
+  })
 
   const currentRevisionCorrect = recalled.passages.every(
     (item) => current.get(item.source.id)?.source.revision === item.source.revision,
-  );
+  )
 
   return {
     queryId: query.id,
     category: query.category,
-    cohort:
-      query.category === "direct-locator" ? "direct-locator-queries" : "natural-language-queries",
+    cohort: query.category === 'direct-locator' ? 'direct-locator-queries' : 'natural-language-queries',
     method,
     selectedIds,
     usefulMisses,
@@ -428,16 +425,16 @@ const measureQuery = Effect.fn("SemanticMemoryEvaluation.measureQuery")(function
     queryBytes: byteLength(query.text),
     nativeInputTokens,
     elapsedMillis: elapsedMillis(started, finished),
-  } satisfies QueryMeasurement;
-});
+  } satisfies QueryMeasurement
+})
 
 export const summarizeMethods = (measurements: ReadonlyArray<QueryMeasurement>) =>
-  (["direct-locator", "lexical-overlap", "semantic"] as const).flatMap((method) =>
-    (["direct-locator-queries", "natural-language-queries"] as const).map((cohort) => {
-      const rows = measurements.filter((row) => row.method === method && row.cohort === cohort);
-      const usefulOriginHits = rows.reduce((total, row) => total + row.usefulOriginHits, 0);
-      const usefulOrigins = rows.reduce((total, row) => total + row.usefulOrigins, 0);
-      const negative = rows.filter((row) => row.usefulOrigins === 0);
+  (['direct-locator', 'lexical-overlap', 'semantic'] as const).flatMap((method) =>
+    (['direct-locator-queries', 'natural-language-queries'] as const).map((cohort) => {
+      const rows = measurements.filter((row) => row.method === method && row.cohort === cohort)
+      const usefulOriginHits = rows.reduce((total, row) => total + row.usefulOriginHits, 0)
+      const usefulOrigins = rows.reduce((total, row) => total + row.usefulOrigins, 0)
+      const negative = rows.filter((row) => row.usefulOrigins === 0)
 
       return {
         method,
@@ -465,134 +462,132 @@ export const summarizeMethods = (measurements: ReadonlyArray<QueryMeasurement>) 
         negativeFalsePositives: negative.filter((row) => row.selectedIds.length > 0).length,
         latency: summarizeLatencies(
           rows.map((row) => row.elapsedMillis),
-          method === "semantic" ? 250 : null,
+          method === 'semantic' ? 250 : null,
         ),
-      };
-    }),
-  );
+      }
+    })
+  )
 
 const injectedAiError = (message: string) =>
   AiError.make({
-    module: "SemanticMemoryEvaluation",
-    method: "embedMany",
+    module: 'SemanticMemoryEvaluation',
+    method: 'embedMany',
     reason: AiError.UnknownError.make({ description: message }),
-  });
+  })
 
-const providerCohort = Effect.fn("SemanticMemoryEvaluation.providerCohort")(function* (
+const providerCohort = Effect.fn('SemanticMemoryEvaluation.providerCohort')(function*(
   name: string,
   base: EmbeddingModel.EmbeddingModel,
   provider: { readonly delayMillis?: number; readonly fail?: boolean },
   timeoutMillis: number | null,
 ) {
-  let nativeCallStarted = false;
+  let nativeCallStarted = false
 
   const wrapper = yield* EmbeddingModel.make({
-    embedMany: Effect.fnUntraced(function* ({ inputs }) {
-      if ((provider.delayMillis ?? 0) > 0) yield* Effect.sleep(provider.delayMillis!);
-      if (provider.fail === true) return yield* injectedAiError("injected failure");
-      nativeCallStarted = true;
-      const response = yield* base.embedMany(inputs);
+    embedMany: Effect.fnUntraced(function*({ inputs }) {
+      if ((provider.delayMillis ?? 0) > 0) yield* Effect.sleep(provider.delayMillis!)
+      if (provider.fail === true) return yield* injectedAiError('injected failure')
+      nativeCallStarted = true
+      const response = yield* base.embedMany(inputs)
 
       return {
         results: response.embeddings.map(({ vector }) => [...vector]),
         usage: { inputTokens: response.usage.inputTokens },
-      };
+      }
     }),
-  });
+  })
 
-  const started = yield* Clock.monotonicTimeNanos;
+  const started = yield* Clock.monotonicTimeNanos
 
   const probe = querySemanticMemory(
-    "When does Aurora reach production?",
+    'When does Aurora reach production?',
     ACCESS,
     QUERY_LIMITS,
   ).pipe(
     Effect.flatMap((result) => recall(`provider-cohort:${name}`, result.lookup)),
     Effect.provideService(EmbeddingModel.EmbeddingModel, wrapper),
-  );
+  )
 
   const observed = yield* timeoutMillis === null
-    ? probe.pipe(Effect.match({ onFailure: String, onSuccess: () => "success" }))
+    ? probe.pipe(Effect.match({ onFailure: String, onSuccess: () => 'success' }))
     : probe.pipe(
-        Effect.timeoutOption(timeoutMillis),
-        Effect.match({
-          onFailure: String,
-          onSuccess: (value) =>
-            Option.isNone(value) ? "cooperative-timeout-before-native-call" : "success",
-        }),
-      );
+      Effect.timeoutOption(timeoutMillis),
+      Effect.match({
+        onFailure: String,
+        onSuccess: (value) => Option.isNone(value) ? 'cooperative-timeout-before-native-call' : 'success',
+      }),
+    )
 
-  const elapsed = elapsedMillis(started, yield* Clock.monotonicTimeNanos);
+  const elapsed = elapsedMillis(started, yield* Clock.monotonicTimeNanos)
 
   return {
     report: {
       name,
-      expected:
-        provider.fail === true
-          ? "typed AiError"
-          : timeoutMillis === null
-            ? "success after injected delay"
-            : "cooperative timeout",
+      expected: provider.fail === true
+        ? 'typed AiError'
+        : timeoutMillis === null
+        ? 'success after injected delay'
+        : 'cooperative timeout',
       observed,
       elapsedMillis: elapsed,
       nativeCallStarted,
     },
-  };
-});
+  }
+})
 
-const coldSample = Effect.fn("SemanticMemoryEvaluation.coldSample")(function* (
+const coldSample = Effect.fn('SemanticMemoryEvaluation.coldSample')(function*(
   options: EvaluationOptions,
 ) {
-  const native = yield* makeNativeEmbeddingLayer({ cachePath: options.cachePath, offline: true });
-  const started = yield* Clock.monotonicTimeNanos;
+  const native = yield* makeNativeEmbeddingLayer({ cachePath: options.cachePath, offline: true })
+  const started = yield* Clock.monotonicTimeNanos
 
   const elapsed = yield* Effect.scoped(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const result = yield* querySemanticMemory(
-        "When does Aurora reach production?",
+        'When does Aurora reach production?',
         ACCESS,
         QUERY_LIMITS,
-      );
+      )
 
-      yield* recall("cold-semantic", result.lookup);
+      yield* recall('cold-semantic', result.lookup)
 
-      return elapsedMillis(started, yield* Clock.monotonicTimeNanos);
+      return elapsedMillis(started, yield* Clock.monotonicTimeNanos)
     }).pipe(Effect.provide(native.layer)),
-  );
+  )
 
-  const snapshot = yield* native.snapshot;
+  const snapshot = yield* native.snapshot
 
-  return { elapsed, calls: snapshot.calls, textBytes: snapshot.textBytes };
-});
+  return { elapsed, calls: snapshot.calls, textBytes: snapshot.textBytes }
+})
 
-const loadCorpus = Effect.fn("SemanticMemoryEvaluation.loadCorpus")(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const modulePath = yield* path.fromFileUrl(new URL(import.meta.url));
-  const fixture = path.resolve(path.dirname(modulePath), "../fixtures/semantic-memory-corpus.json");
-  const raw = yield* fs.readFileString(fixture);
-  const crypto = yield* CryptoDigest.Digest;
+const loadCorpus = Effect.fn('SemanticMemoryEvaluation.loadCorpus')(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const modulePath = yield* path.fromFileUrl(new URL(import.meta.url))
+  const fixture = path.resolve(path.dirname(modulePath), '../fixtures/semantic-memory-corpus.json')
+  const raw = yield* fs.readFileString(fixture)
+  const crypto = yield* CryptoDigest.Digest
 
   const digest = yield* crypto
     .digest(CryptoDigest.sha256, new TextEncoder().encode(raw))
-    .pipe(Effect.map(Hex.encode));
+    .pipe(Effect.map(Hex.encode))
 
-  if (digest !== CORPUS_SHA256) return yield* evalError("verify corpus", `SHA-256 ${digest}`);
+  if (digest !== CORPUS_SHA256) return yield* evalError('verify corpus', `SHA-256 ${digest}`)
 
   return yield* Schema.decodeEffect(Schema.fromJsonString(EvaluationCorpus))(raw).pipe(
-    Effect.mapError((cause) => evalError("decode corpus", cause)),
-  );
-});
+    Effect.mapError((cause) => evalError('decode corpus', cause)),
+  )
+})
 
 /** Run the fixed, label-frozen semantic memory evaluation against local native inference. */
-export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* (
+export const runEvaluation = Effect.fn('runSemanticMemoryEvaluation')(function*(
   options: EvaluationOptions,
 ) {
-  const corpus = yield* loadCorpus();
-  const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "effect-agent-semantic-eval-" });
-  const database = `${directory}/evaluation.sqlite`;
-  const sqliteOptions = { filename: database, busyTimeout: 5_000 };
+  const corpus = yield* loadCorpus()
+  const fs = yield* FileSystem.FileSystem
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: 'effect-agent-semantic-eval-' })
+  const database = `${directory}/evaluation.sqlite`
+  const sqliteOptions = { filename: database, busyTimeout: 5_000 }
 
   const canonical = threadStoreLayer.pipe(
     Layer.provideMerge(
@@ -603,104 +598,104 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
         NodeCrypto.layer,
       ),
     ),
-  );
+  )
 
   const storage = Layer.mergeAll(activityProcessorStoreLayer, memoryStoreLayer).pipe(
     Layer.provideMerge(canonical),
-  );
+  )
 
   const native = yield* makeNativeEmbeddingLayer({
     cachePath: options.cachePath,
     offline: options.offline,
-  });
+  })
 
-  const semanticIndex = inMemorySemanticIndexLayer(PROFILE, INDEX_CAPACITY);
-  const baseServices = Layer.merge(storage, semanticIndex);
-  const extractionCalls = { value: 0 };
+  const semanticIndex = inMemorySemanticIndexLayer(PROFILE, INDEX_CAPACITY)
+  const baseServices = Layer.merge(storage, semanticIndex)
+  const extractionCalls = { value: 0 }
 
   const directRecallSamples: Array<{
-    sourceId: string;
-    outcome: "recalled" | "miss";
-    elapsedMillis: number;
-  }> = [];
+    sourceId: string
+    outcome: 'recalled' | 'miss'
+    elapsedMillis: number
+  }> = []
 
   const semanticRecallSamples: Array<{
-    sourceId: string;
-    outcome: "recalled" | "miss";
-    elapsedMillis: number;
-  }> = [];
+    sourceId: string
+    outcome: 'recalled' | 'miss'
+    elapsedMillis: number
+  }> = []
 
-  let sourceEmbeddingCalls = 0;
-  let initialEmbeddedBytes = 0;
-  let semanticLagQueryCalls = 0;
-  let extractionMillis = 0;
-  let indexingMillis = 0;
+  let sourceEmbeddingCalls = 0
+  let initialEmbeddedBytes = 0
+  let semanticLagQueryCalls = 0
+  let extractionMillis = 0
+  let indexingMillis = 0
 
-  const main = Effect.gen(function* () {
-    const threads = yield* ThreadStore;
+  const main = Effect.gen(function*() {
+    const threads = yield* ThreadStore
 
     yield* threads.materialize(
       ThreadMaterialization.make({
         threadId: THREAD_ID,
       }),
-    );
+    )
     // Download/model initialization is complete before commit-lag measurements begin.
-    yield* Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) => model.embedMany(["warmup"]));
+    yield* Effect.flatMap(EmbeddingModel.EmbeddingModel, (model) => model.embedMany(['warmup']))
     for (let ordinal = 0; ordinal < corpus.documents.length; ordinal++) {
-      const document = corpus.documents[ordinal];
+      const document = corpus.documents[ordinal]
 
-      if (document === undefined) continue;
-      yield* appendDocument(document, ordinal);
-      const committedAt = yield* Clock.monotonicTimeNanos;
-      const extractionStarted = yield* Clock.monotonicTimeNanos;
+      if (document === undefined) continue
+      yield* appendDocument(document, ordinal)
+      const committedAt = yield* Clock.monotonicTimeNanos
+      const extractionStarted = yield* Clock.monotonicTimeNanos
 
-      yield* processOne(extractionCalls);
-      extractionMillis += elapsedMillis(extractionStarted, yield* Clock.monotonicTimeNanos);
-      const directLookup = yield* lookupFromIds([document.id]);
-      const direct = yield* recall(`commit-direct:${document.id}`, directLookup);
+      yield* processOne(extractionCalls)
+      extractionMillis += elapsedMillis(extractionStarted, yield* Clock.monotonicTimeNanos)
+      const directLookup = yield* lookupFromIds([document.id])
+      const direct = yield* recall(`commit-direct:${document.id}`, directLookup)
 
       directRecallSamples.push({
         sourceId: document.id,
         outcome: direct.passages.some((item) => item.source.id === document.id)
-          ? "recalled"
-          : "miss",
+          ? 'recalled'
+          : 'miss',
         elapsedMillis: elapsedMillis(committedAt, yield* Clock.monotonicTimeNanos),
-      });
-      const indexStarted = yield* Clock.monotonicTimeNanos;
-      const indexed = yield* indexMemorySource(key(document.id), INDEX_LIMITS);
+      })
+      const indexStarted = yield* Clock.monotonicTimeNanos
+      const indexed = yield* indexMemorySource(key(document.id), INDEX_LIMITS)
 
-      indexingMillis += elapsedMillis(indexStarted, yield* Clock.monotonicTimeNanos);
-      if (indexed.embeddedChunks > 0) sourceEmbeddingCalls += 1;
-      initialEmbeddedBytes += indexed.embeddedBytes;
+      indexingMillis += elapsedMillis(indexStarted, yield* Clock.monotonicTimeNanos)
+      if (indexed.embeddedChunks > 0) sourceEmbeddingCalls += 1
+      initialEmbeddedBytes += indexed.embeddedBytes
 
       const semantic = yield* querySemanticMemory(
         document.previousText ?? document.text,
         ACCESS,
         QUERY_LIMITS,
-      );
+      )
 
-      semanticLagQueryCalls += 1;
-      const recalled = yield* recall(`commit-semantic:${document.id}`, semantic.lookup);
+      semanticLagQueryCalls += 1
+      const recalled = yield* recall(`commit-semantic:${document.id}`, semantic.lookup)
 
       semanticRecallSamples.push({
         sourceId: document.id,
         outcome: recalled.passages.some((item) => item.source.id === document.id)
-          ? "recalled"
-          : "miss",
+          ? 'recalled'
+          : 'miss',
         elapsedMillis: elapsedMillis(committedAt, yield* Clock.monotonicTimeNanos),
-      });
+      })
     }
 
-    const writer = yield* MemoryWriter;
+    const writer = yield* MemoryWriter
 
     for (const document of corpus.documents) {
       if (document.previousText !== undefined) {
         yield* writer.change(
           yield* Schema.decodeEffect(MemoryWrite.Wire)({
-            _tag: "Put",
+            _tag: 'Put',
             key: key(document.id),
             operationId: `fixture-correction-${document.id}`,
-            expectedRevision: "1",
+            expectedRevision: '1',
             locator: locator(document.id),
             content: {
               text: document.text,
@@ -714,65 +709,65 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
                   interpretation: document.interpretation,
                 },
               ],
-              metadata: { lifecycle: "correction" },
+              metadata: { lifecycle: 'correction' },
               recordedAt: 1_700_000_000_000,
               extractedAt: 1_700_000_001_000,
             },
             scopes: [MEMORY_SCOPE],
           }),
-        );
-      } else if (document.state === "withdrawn") {
+        )
+      } else if (document.state === 'withdrawn') {
         yield* writer.change(
           yield* Schema.decodeEffect(MemoryWrite.Wire)({
-            _tag: "Withdraw",
+            _tag: 'Withdraw',
             key: key(document.id),
             operationId: `fixture-withdrawal-${document.id}`,
-            expectedRevision: "1",
-            reason: "withdrawn by frozen evaluation fixture",
+            expectedRevision: '1',
+            reason: 'withdrawn by frozen evaluation fixture',
           }),
-        );
+        )
       }
     }
 
-    let staleExcluded = 0;
-    let staleSelected = 0;
+    let staleExcluded = 0
+    let staleSelected = 0
 
     const changed = corpus.documents.filter(
-      (document) => document.previousText !== undefined || document.state === "withdrawn",
-    );
+      (document) => document.previousText !== undefined || document.state === 'withdrawn',
+    )
 
     for (const document of changed) {
       const probe = yield* querySemanticMemory(
         document.previousText ?? document.text,
         ACCESS,
         QUERY_LIMITS,
-      );
+      )
 
-      staleExcluded += probe.staleExcluded;
-      const recalled = yield* recall(`stale-probe:${document.id}`, probe.lookup);
+      staleExcluded += probe.staleExcluded
+      const recalled = yield* recall(`stale-probe:${document.id}`, probe.lookup)
 
-      staleSelected += recalled.passages.filter((item) => item.source.id === document.id).length;
+      staleSelected += recalled.passages.filter((item) => item.source.id === document.id).length
     }
 
-    const refreshStarted = yield* Clock.monotonicTimeNanos;
-    let refreshEmbeddedBytes = 0;
+    const refreshStarted = yield* Clock.monotonicTimeNanos
+    let refreshEmbeddedBytes = 0
 
     for (const document of corpus.documents) {
-      const indexed = yield* indexMemorySource(key(document.id), INDEX_LIMITS);
+      const indexed = yield* indexMemorySource(key(document.id), INDEX_LIMITS)
 
-      if (indexed.embeddedChunks > 0) sourceEmbeddingCalls += 1;
-      refreshEmbeddedBytes += indexed.embeddedBytes;
+      if (indexed.embeddedChunks > 0) sourceEmbeddingCalls += 1
+      refreshEmbeddedBytes += indexed.embeddedBytes
     }
-    const refreshMillis = elapsedMillis(refreshStarted, yield* Clock.monotonicTimeNanos);
+    const refreshMillis = elapsedMillis(refreshStarted, yield* Clock.monotonicTimeNanos)
 
-    indexingMillis += refreshMillis;
+    indexingMillis += refreshMillis
 
-    const measurements: Array<QueryMeasurement> = [];
+    const measurements: Array<QueryMeasurement> = []
 
     for (const query of corpus.queries) {
-      measurements.push(yield* measureQuery(query, "direct-locator", corpus.documents));
-      measurements.push(yield* measureQuery(query, "lexical-overlap", corpus.documents));
-      measurements.push(yield* measureQuery(query, "semantic", corpus.documents));
+      measurements.push(yield* measureQuery(query, 'direct-locator', corpus.documents))
+      measurements.push(yield* measureQuery(query, 'lexical-overlap', corpus.documents))
+      measurements.push(yield* measureQuery(query, 'semantic', corpus.documents))
     }
 
     return {
@@ -780,45 +775,45 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
       staleSelected,
       refreshEmbeddedBytes,
       measurements,
-    };
-  });
+    }
+  })
 
-  const phases = yield* Effect.gen(function* () {
-    const result = yield* Effect.scoped(main.pipe(Effect.provide(native.layer)));
-    const mainTelemetry = yield* native.snapshot;
-    const coldSamples: Array<number> = [];
-    let coldCalls = 0;
-    let coldTextBytes = 0;
+  const phases = yield* Effect.gen(function*() {
+    const result = yield* Effect.scoped(main.pipe(Effect.provide(native.layer)))
+    const mainTelemetry = yield* native.snapshot
+    const coldSamples: Array<number> = []
+    let coldCalls = 0
+    let coldTextBytes = 0
 
     for (let index = 0; index < 3; index++) {
-      const sample = yield* coldSample(options);
+      const sample = yield* coldSample(options)
 
-      coldSamples.push(sample.elapsed);
-      coldCalls += sample.calls;
-      coldTextBytes += sample.textBytes;
+      coldSamples.push(sample.elapsed)
+      coldCalls += sample.calls
+      coldTextBytes += sample.textBytes
     }
 
     const cohortNative = yield* makeNativeEmbeddingLayer({
       cachePath: options.cachePath,
       offline: true,
-    });
+    })
 
     const providerCohorts = yield* Effect.scoped(
-      Effect.gen(function* () {
-        const base = yield* EmbeddingModel.EmbeddingModel;
+      Effect.gen(function*() {
+        const base = yield* EmbeddingModel.EmbeddingModel
 
-        yield* base.embedMany(["warm provider cohort"]);
+        yield* base.embedMany(['warm provider cohort'])
 
         return [
-          (yield* providerCohort("injected-slow-200ms", base, { delayMillis: 200 }, null)).report,
-          (yield* providerCohort("typed-failure", base, { fail: true }, null)).report,
-          (yield* providerCohort("cooperative-timeout-20ms", base, { delayMillis: 100 }, 20))
+          (yield* providerCohort('injected-slow-200ms', base, { delayMillis: 200 }, null)).report,
+          (yield* providerCohort('typed-failure', base, { fail: true }, null)).report,
+          (yield* providerCohort('cooperative-timeout-20ms', base, { delayMillis: 100 }, 20))
             .report,
-        ];
+        ]
       }).pipe(Effect.provide(cohortNative.layer)),
-    );
+    )
 
-    const cohortTelemetry = yield* cohortNative.snapshot;
+    const cohortTelemetry = yield* cohortNative.snapshot
 
     return {
       result,
@@ -829,8 +824,8 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
       providerCohorts,
       cohortCalls: cohortTelemetry.calls,
       cohortTextBytes: cohortTelemetry.textBytes,
-    };
-  }).pipe(Effect.provide(baseServices));
+    }
+  }).pipe(Effect.provide(baseServices))
 
   const {
     result,
@@ -841,10 +836,10 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
     providerCohorts,
     cohortCalls,
     cohortTextBytes,
-  } = phases;
+  } = phases
 
-  const semanticRows = result.measurements.filter((row) => row.method === "semantic");
-  const generatedAt = DateTime.makeUnsafe(yield* Clock.currentTimeMillis);
+  const semanticRows = result.measurements.filter((row) => row.method === 'semantic')
+  const generatedAt = DateTime.makeUnsafe(yield* Clock.currentTimeMillis)
 
   return yield* Schema.decodeEffect(Schema.toType(EvaluationReport))({
     version: 1,
@@ -858,22 +853,22 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
       offline: options.offline,
     },
     provider: {
-      library: "@huggingface/transformers@4.2.0",
-      runtime: "onnxruntime-node@1.24.3",
+      library: '@huggingface/transformers@4.2.0',
+      runtime: 'onnxruntime-node@1.24.3',
       model: MODEL_ID,
       revision: MODEL_REVISION,
-      dtype: "fp32",
-      pooling: "mean",
-      normalization: "l2",
+      dtype: 'fp32',
+      pooling: 'mean',
+      normalization: 'l2',
       dimensions: 384,
-      executionProvider: "cpu",
+      executionProvider: 'cpu',
       intraOpThreads: 1,
       interOpThreads: 1,
-      executionMode: "sequential",
+      executionMode: 'sequential',
       cashChargeUsd: 0,
       cpuEconomicCost: null,
       nativeInputTokens: null,
-      nativeCancellation: "unsupported; cooperative deadlines can overshoot an active inference",
+      nativeCancellation: 'unsupported; cooperative deadlines can overshoot an active inference',
     },
     fixedConfiguration: {
       semanticTopK: 3,
@@ -881,7 +876,7 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
       maxItems: 3,
       maxBytes: 4096,
       maxTokens: 4096,
-      tokenEstimate: "one token per UTF-8 byte",
+      tokenEstimate: 'one token per UTF-8 byte',
     },
     ingestion: {
       canonicalRecords: corpus.documents.length,
@@ -906,7 +901,7 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
     staleIndexProbe: {
       correctedSources: corpus.documents.filter((document) => document.previousText !== undefined)
         .length,
-      withdrawnSources: corpus.documents.filter((document) => document.state === "withdrawn")
+      withdrawnSources: corpus.documents.filter((document) => document.state === 'withdrawn')
         .length,
       staleExcluded: result.staleExcluded,
       staleSelected: result.staleSelected,
@@ -928,10 +923,9 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
       coldPhaseInputTextBytes: coldTextBytes,
       providerCohortInputTextBytes: cohortTextBytes,
       sourceEmbeddingCalls,
-      queryEmbeddingCalls:
-        semanticLagQueryCalls +
+      queryEmbeddingCalls: semanticLagQueryCalls +
         corpus.documents.filter(
-          (document) => document.previousText !== undefined || document.state === "withdrawn",
+          (document) => document.previousText !== undefined || document.state === 'withdrawn',
         ).length +
         corpus.queries.length,
     },
@@ -945,13 +939,13 @@ export const runEvaluation = Effect.fn("runSemanticMemoryEvaluation")(function* 
     cachedModelColdLatency: summarizeLatencies(coldSamples, 3_000),
     providerCohorts,
     limitations: [
-      "The explicit-locator method loads only an exact document locator and returns NoMatch for natural-language queries.",
-      "Labels and fixed rankings were frozen before embeddings; this run does not use an LLM answerer or judge.",
-      "Native provider input token counts are unavailable. Context tokens use the conservative one-UTF-8-byte estimate.",
-      "Local inference has zero API cash charge; CPU time and economic cost were not measured.",
-      "Cached-model cold samples exclude the first model download and CLI module-import time.",
-      "Injected delay and failure cohorts test control flow and are not production-latency estimates.",
-      "Same-origin references count once as useful evidence, including assistant repetition.",
+      'The explicit-locator method loads only an exact document locator and returns NoMatch for natural-language queries.',
+      'Labels and fixed rankings were frozen before embeddings; this run does not use an LLM answerer or judge.',
+      'Native provider input token counts are unavailable. Context tokens use the conservative one-UTF-8-byte estimate.',
+      'Local inference has zero API cash charge; CPU time and economic cost were not measured.',
+      'Cached-model cold samples exclude the first model download and CLI module-import time.',
+      'Injected delay and failure cohorts test control flow and are not production-latency estimates.',
+      'Same-origin references count once as useful evidence, including assistant repetition.',
     ],
-  }).pipe(Effect.mapError((cause) => evalError("validate report", cause)));
-});
+  }).pipe(Effect.mapError((cause) => evalError('validate report', cause)))
+})

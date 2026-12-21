@@ -1,7 +1,7 @@
-import { DEFAULT_MAX_STORED_VALUE_BYTES } from "@yielded/agent-storage-cloudflare/do-storage-config";
-import { DeploymentId } from "@yielded/agent/records";
-import * as Context from "effect/Context";
-import * as Schema from "effect/Schema";
+import { DEFAULT_MAX_STORED_VALUE_BYTES } from '@systemfsoftware/agent-storage-cloudflare/do-storage-config'
+import { DeploymentId } from '@systemfsoftware/agent/records'
+import * as Context from 'effect/Context'
+import * as Schema from 'effect/Schema'
 
 /**
  * Schema-validated configuration for the Cloudflare durable runtime (deployment spec §4:
@@ -9,18 +9,18 @@ import * as Schema from "effect/Schema";
  * cadence is in milliseconds; every bound is finite and checked before any resource opens.
  */
 
-const PositiveMillis = Schema.Int.check(Schema.isGreaterThan(0));
+const PositiveMillis = Schema.Int.check(Schema.isGreaterThan(0))
 
 /** Maximum supported auxiliary wave equals the native message policy's five-minute ceiling. */
-export const AuxiliaryDispatchMillis = PositiveMillis.check(Schema.isLessThanOrEqualTo(300_000));
-const NonNegativeMillis = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+export const AuxiliaryDispatchMillis = PositiveMillis.check(Schema.isLessThanOrEqualTo(300_000))
+const NonNegativeMillis = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 /** Recovery coverage retained after activity; independent of work-start and retry deadlines. */
-export const DEFAULT_RECOVERY_WINDOW_MILLIS = 60_000;
+export const DEFAULT_RECOVERY_WINDOW_MILLIS = 60_000
 
 /** The supplied Cloudflare durable runtime configuration failed validation (DEPLOY-003). */
 export class CloudflarePlatformConfigError extends Schema.TaggedError<CloudflarePlatformConfigError>()(
-  "CloudflarePlatformConfigError",
+  'CloudflarePlatformConfigError',
   {
     message: Schema.String,
     cause: Schema.optionalKey(Schema.Defect()),
@@ -36,9 +36,9 @@ export class CloudflarePlatformConfigError extends Schema.TaggedError<Cloudflare
  * nothing was admitted or written.
  */
 export class AdmissionLimitExceeded extends Schema.TaggedError<AdmissionLimitExceeded>()(
-  "AdmissionLimitExceeded",
+  'AdmissionLimitExceeded',
   {
-    limit: Schema.Literals(["queue-depth", "input-bytes", "database-bytes"]),
+    limit: Schema.Literals(['queue-depth', 'input-bytes', 'database-bytes']),
     actual: Schema.Int,
     maximum: Schema.Int,
   },
@@ -47,23 +47,23 @@ export class AdmissionLimitExceeded extends Schema.TaggedError<AdmissionLimitExc
     return (
       `Admission refused before any ledger row existed: ${this.limit} ${this.actual} exceeds ` +
       `the configured maximum ${this.maximum}. Accepted work is unaffected; retry after the ` +
-      "lane drains or raise the limit (DEPLOY-007)."
-    );
+      'lane drains or raise the limit (DEPLOY-007).'
+    )
   }
 }
 
 /** The platform's hard per-Object database cap (10 GB, developers.cloudflare.com limits). */
-export const CLOUDFLARE_DATABASE_CAP_BYTES = 10_000_000_000;
+export const CLOUDFLARE_DATABASE_CAP_BYTES = 10_000_000_000
 
 /** Default database-size admission ceiling: a 1 GB safety margin under the platform cap. */
-export const DEFAULT_MAX_DATABASE_BYTES = 9_000_000_000;
+export const DEFAULT_MAX_DATABASE_BYTES = 9_000_000_000
 
 /**
  * Explicit bounded admission quotas checked by the Thread Object BEFORE admission
  * (exit gate "resource limits are checked before admission").
  */
 export class CloudflareAdmissionLimitsValue extends Schema.Class<CloudflareAdmissionLimitsValue>(
-  "@effect-agent/platform-cloudflare/CloudflareAdmissionLimitsValue",
+  '@effect-agent/platform-cloudflare/CloudflareAdmissionLimitsValue',
 )({
   /** Maximum nonterminal Submissions per Thread lane before new admissions refuse. */
   maxQueueDepthPerLane: Schema.Int.check(
@@ -86,7 +86,7 @@ export class CloudflareAdmissionLimitsValue extends Schema.Class<CloudflareAdmis
  * scoped local generations reject callbacks from an earlier Run owner.
  */
 export class CloudflareDurableRuntimeConfigValue extends Schema.Class<CloudflareDurableRuntimeConfigValue>(
-  "@effect-agent/platform-cloudflare/CloudflareDurableRuntimeConfigValue",
+  '@effect-agent/platform-cloudflare/CloudflareDurableRuntimeConfigValue',
 )({
   deploymentId: DeploymentId,
   /** Head of the minted producer identity `{producerPrefix}:{threadId}`. */
@@ -123,7 +123,7 @@ export class CloudflareDurableRuntimeConfigValue extends Schema.Class<Cloudflare
 export class CloudflareDurableRuntimeConfig extends Context.Service<
   CloudflareDurableRuntimeConfig,
   CloudflareDurableRuntimeConfigValue
->()("@effect-agent/platform-cloudflare/CloudflareDurableRuntimeConfig") {}
+>()('@effect-agent/platform-cloudflare/CloudflareDurableRuntimeConfig') {}
 
 /** Documented production defaults applied by `ThreadObject.layer`. */
 export const CLOUDFLARE_RUNTIME_DEFAULTS = {
@@ -139,4 +139,4 @@ export const CLOUDFLARE_RUNTIME_DEFAULTS = {
   maxQueueDepthPerLane: 256,
   maxInputBytes: DEFAULT_MAX_STORED_VALUE_BYTES,
   maxDatabaseBytes: DEFAULT_MAX_DATABASE_BYTES,
-} as const;
+} as const

@@ -49,7 +49,7 @@ Compaction reduces the prompt; it does not erase history or resolve unfinished w
 ## Choose limits
 
 ```ts twoslash
-import { AgentPolicy, CompactionPolicy } from "@yielded/agent/agent-policy";
+import { AgentPolicy, CompactionPolicy } from "@systemfsoftware/agent/agent-policy";
 
 const policy = AgentPolicy.resolve({
   contextTokenLimit: 40_000,
@@ -129,14 +129,14 @@ and sharing policy.
 
 For follow-up reads, merge `ToolResults.toolkit` into the Agent's toolkit and provide
 `ToolResults.layer`. Install a host store with `Layer.succeed(ToolResultStorage, store)` from
-`@yielded/agent/tool-result-storage` on the runtime Layer. The engine saves oversized outputs
+`@systemfsoftware/agent/tool-result-storage` on the runtime Layer. The engine saves oversized outputs
 before returning a preview with `fullResultId`; `read_tool_result` retrieves up to 4,000 UTF-16
 characters per call and returns `nextOffset` for continuation. Lower `maxChars` when using a
 smaller result budget.
 
 Cloudflare hosts can use `R2ToolResultStorage.layer(bucket, threadId)` from
-`@yielded/agent-platform-cloudflare/r2-tool-result-storage`. Bind it to the authorized Thread;
-the model cannot choose another Thread. The [sandbox example](https://github.com/yielded-dev/agent/tree/main/examples/sandbox)
+`@systemfsoftware/agent-platform-cloudflare/r2-tool-result-storage`. Bind it to the authorized Thread;
+the model cannot choose another Thread. The [sandbox example](https://github.com/systemfsoftware/agent/tree/main/examples/sandbox)
 shows the runtime wiring. Other hosts implement the same Effect storage contract.
 
 Saving has an 8 MiB ceiling and a five-second deadline. An expected save failure keeps the
@@ -146,5 +146,5 @@ cleanup. Saved objects are separate from Thread exports and must remain availabl
 as their references are needed. An expired or missing object returns a typed read failure.
 
 See [budgets](/concepts/budgets/) for defaults and the
-[context-continuity example](https://github.com/yielded-dev/agent/tree/main/tooling/context-continuity-eval)
+[context-continuity example](https://github.com/systemfsoftware/agent/tree/main/tooling/context-continuity-eval)
 for runnable rollover and recovery scenarios.

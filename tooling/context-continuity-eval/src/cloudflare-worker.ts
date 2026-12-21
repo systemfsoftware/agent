@@ -1,31 +1,26 @@
-import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
-import { BrowserCrypto } from "@effect/platform-browser";
+import { OpenAiClient, OpenAiLanguageModel } from '@effect/ai-openai'
+import { BrowserCrypto } from '@effect/platform-browser'
 import {
   DurableObjectContext,
   ThreadObjectIdentity,
   ThreadObjectNamespace,
-} from "@yielded/agent-platform-cloudflare/cloudflare-bindings";
-import { CloudflareThreadClient } from "@yielded/agent-platform-cloudflare/cloudflare-thread-client";
-import * as ThreadObject from "@yielded/agent-platform-cloudflare/thread-object";
-import { ContextHistory, ContextHistoryError } from "@yielded/agent/context-history";
-import * as ContextTools from "@yielded/agent/context-tools";
-import { digestDefinitions } from "@yielded/agent/digest";
-import { ThreadId } from "@yielded/agent/identifiers";
-import * as MemoryNotes from "@yielded/agent/memory-notes";
-import {
-  MemoryKey,
-  MemoryReader,
-  MemoryStorageError,
-  MemoryWriter,
-} from "@yielded/agent/memory-store";
-import { memoryStoreLayer } from "@yielded/agent/sql-memory-store";
-import { IdempotencyKey, Principal } from "@yielded/agent/submission-ledger";
-import * as ThreadContextHistory from "@yielded/agent/thread-context-history";
-import { ExecutionCheckpoint } from "@yielded/agent/thread-store";
-import { Context, Effect, Layer, Redacted, Ref, Schema } from "effect";
-import { DurableObject, WorkerEnvironment } from "effect-cf";
-import { IdGenerator } from "effect/ai";
-import { FetchHttpClient } from "effect/http";
+} from '@systemfsoftware/agent-platform-cloudflare/cloudflare-bindings'
+import { CloudflareThreadClient } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-thread-client'
+import * as ThreadObject from '@systemfsoftware/agent-platform-cloudflare/thread-object'
+import { ContextHistory, ContextHistoryError } from '@systemfsoftware/agent/context-history'
+import * as ContextTools from '@systemfsoftware/agent/context-tools'
+import { digestDefinitions } from '@systemfsoftware/agent/digest'
+import { ThreadId } from '@systemfsoftware/agent/identifiers'
+import * as MemoryNotes from '@systemfsoftware/agent/memory-notes'
+import { MemoryKey, MemoryReader, MemoryStorageError, MemoryWriter } from '@systemfsoftware/agent/memory-store'
+import { memoryStoreLayer } from '@systemfsoftware/agent/sql-memory-store'
+import { IdempotencyKey, Principal } from '@systemfsoftware/agent/submission-ledger'
+import * as ThreadContextHistory from '@systemfsoftware/agent/thread-context-history'
+import { ExecutionCheckpoint } from '@systemfsoftware/agent/thread-store'
+import { DurableObject, WorkerEnvironment } from '@systemfsoftware/effect-cf'
+import { Context, Effect, Layer, Redacted, Ref, Schema } from 'effect'
+import { IdGenerator } from 'effect/ai'
+import { FetchHttpClient } from 'effect/http'
 
 import {
   cloudflareDefinition,
@@ -33,30 +28,24 @@ import {
   CloudflareIdentity,
   cloudflareModelSettings,
   CloudflareSnapshot,
-} from "./cloudflare-contracts.ts";
-import { CompactionEvidence, EvaluationError, ModelUsage, RestartEvidence } from "./contracts.ts";
-import {
-  notesNamespace,
-  readLog,
-  readNotes,
-  continuationEvidence,
-  originalExecutionFacts,
-} from "./host-evidence.ts";
-import { makeLiveClient } from "./live-model.ts";
-import { manifestLayer, observedCompactor } from "./pressure.ts";
-import { RequestAudit, RequestAuditSink } from "./request-audit.ts";
-import { RESTARTS } from "./scenario.ts";
+} from './cloudflare-contracts'
+import { CompactionEvidence, EvaluationError, ModelUsage, RestartEvidence } from './contracts'
+import { continuationEvidence, notesNamespace, originalExecutionFacts, readLog, readNotes } from './host-evidence'
+import { makeLiveClient } from './live-model'
+import { manifestLayer, observedCompactor } from './pressure'
+import { RequestAudit, RequestAuditSink } from './request-audit'
+import { RESTARTS } from './scenario'
 
 // Embedded by the build from this checkout, not a mutable deployment variable.
-declare const CONTEXT_EVAL_SOURCE_COMMIT: string;
-declare const CONTEXT_EVAL_DIRTY: boolean;
+declare const CONTEXT_EVAL_SOURCE_COMMIT: string
+declare const CONTEXT_EVAL_DIRTY: boolean
 declare global {
   namespace Cloudflare {
     interface Env {
-      THREADS: DurableObjectNamespace<ContinuityThread>;
-      CONTEXT_EVAL_TOKEN: string;
-      OPENAI_API_KEY: string;
-      CONTEXT_EVAL_MODEL: string;
+      THREADS: DurableObjectNamespace<ContinuityThread>
+      CONTEXT_EVAL_TOKEN: string
+      OPENAI_API_KEY: string
+      CONTEXT_EVAL_MODEL: string
     }
   }
 }
@@ -65,12 +54,12 @@ const identityFor = (env: Cloudflare.Env) =>
   Schema.decodeUnknownEffect(CloudflareIdentity)({
     sourceCommit: CONTEXT_EVAL_SOURCE_COMMIT,
     dirtyWorkingTree: CONTEXT_EVAL_DIRTY,
-    profile: "pressure-cloudflare-v1",
+    profile: 'pressure-cloudflare-v1',
     model: env.CONTEXT_EVAL_MODEL,
     seed: 17,
     contextTokenLimit: 16_000,
     maxCostMicrousd: 10_000_000,
-  });
+  })
 
 const emptyUsage: ModelUsage = {
   calls: 0,
@@ -81,7 +70,7 @@ const emptyUsage: ModelUsage = {
   estimatedCostMicrousd: 0,
   reservedCostMicrousd: 0,
   returnedModels: [],
-};
+}
 
 const State = Schema.Struct({
   identity: CloudflareIdentity,
@@ -102,72 +91,72 @@ const State = Schema.Struct({
       incarnation: Schema.Natural,
     }),
   ),
-});
+})
 
 class EvalState extends Context.Service<
   EvalState,
   {
-    readonly prepare: (phase: number) => Effect.Effect<void, EvaluationError>;
-    readonly snapshot: Effect.Effect<typeof CloudflareSnapshot.Type, EvaluationError>;
-    readonly hit: (location: string) => Effect.Effect<void>;
+    readonly prepare: (phase: number) => Effect.Effect<void, EvaluationError>
+    readonly snapshot: Effect.Effect<typeof CloudflareSnapshot.Type, EvaluationError>
+    readonly hit: (location: string) => Effect.Effect<void>
   }
->()("example/ContextContinuityCloudflare") {}
+>()('example/ContextContinuityCloudflare') {}
 
 // Only this example's durable key/value evidence uses native SQLite. Framework
 // notes/history still go through public adapters and the host's one SQL client.
 const application = Layer.unwrap(
-  Effect.gen(function* () {
-    const { ctx } = yield* DurableObjectContext;
-    const { threadId } = yield* ThreadObjectIdentity;
-    const env = yield* WorkerEnvironment;
-    const identity = yield* identityFor(env);
+  Effect.gen(function*() {
+    const { ctx } = yield* DurableObjectContext
+    const { threadId } = yield* ThreadObjectIdentity
+    const env = yield* WorkerEnvironment
+    const identity = yield* identityFor(env)
 
     const key = MemoryKey.make({
       namespace: notesNamespace.make({ threadId }),
-      id: "working-notes",
-    });
+      id: 'working-notes',
+    })
 
     ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS context_eval_artifacts (path TEXT PRIMARY KEY, value TEXT NOT NULL)",
-    );
+      'CREATE TABLE IF NOT EXISTS context_eval_artifacts (path TEXT PRIMARY KEY, value TEXT NOT NULL)',
+    )
 
     const put = (path: string, value: string) =>
       ctx.storage.sql.exec(
-        "INSERT OR REPLACE INTO context_eval_artifacts(path,value) VALUES (?,?)",
+        'INSERT OR REPLACE INTO context_eval_artifacts(path,value) VALUES (?,?)',
         path,
         value,
-      );
+      )
 
     const stored = ctx.storage.sql
       .exec<{ value: string }>("SELECT value FROM context_eval_artifacts WHERE path='state'")
-      .toArray()[0]?.value;
+      .toArray()[0]?.value
 
-    let state: typeof State.Type =
-      stored === undefined
-        ? {
-            identity,
-            phase: 0,
-            incarnation: 0,
-            usage: emptyUsage,
-            compactions: [],
-            restarts: [],
-            activeBeforeSettlement: null,
-            pendingRestart: null,
-          }
-        : yield* Schema.decodeEffect(Schema.fromJsonString(State))(stored);
+    let state: typeof State.Type = stored === undefined
+      ? {
+        identity,
+        phase: 0,
+        incarnation: 0,
+        usage: emptyUsage,
+        compactions: [],
+        restarts: [],
+        activeBeforeSettlement: null,
+        pendingRestart: null,
+      }
+      : yield* Schema.decodeEffect(Schema.fromJsonString(State))(stored)
 
-    if (JSON.stringify(state.identity) !== JSON.stringify(identity))
+    if (JSON.stringify(state.identity) !== JSON.stringify(identity)) {
       return yield* EvaluationError.make({
-        stage: "source",
-        message: "Persisted Cloudflare candidate identity changed",
-      });
-    const resumedExecution = state.pendingRestart?.execution;
+        stage: 'source',
+        message: 'Persisted Cloudflare candidate identity changed',
+      })
+    }
+    const resumedExecution = state.pendingRestart?.execution
 
-    state = { ...state, incarnation: state.incarnation + 1 };
-    const phase = yield* Ref.make(state.phase);
-    const persist = () => put("state", Schema.encodeSync(Schema.fromJsonString(State))(state));
+    state = { ...state, incarnation: state.incarnation + 1 }
+    const phase = yield* Ref.make(state.phase)
+    const persist = () => put('state', Schema.encodeSync(Schema.fromJsonString(State))(state))
 
-    persist();
+    persist()
     // A reservation surviving eviction is ambiguous; never dispatch it again.
 
     // Registration captures these forwarding ports. Construction installs their
@@ -175,33 +164,33 @@ const application = Layer.unwrap(
     let reader = MemoryReader.fromAdapter({
       get: () =>
         Effect.fail(
-          MemoryStorageError.make({ operation: "uninitialized eval notes", reason: "unavailable" }),
+          MemoryStorageError.make({ operation: 'uninitialized eval notes', reason: 'unavailable' }),
         ),
-    });
+    })
 
     let writer = MemoryWriter.fromAdapter({
       change: () =>
         Effect.fail(
-          MemoryStorageError.make({ operation: "uninitialized eval notes", reason: "unavailable" }),
+          MemoryStorageError.make({ operation: 'uninitialized eval notes', reason: 'unavailable' }),
         ),
-    });
+    })
 
     let history = ContextHistory.of({
       search: () =>
         Effect.fail(
           ContextHistoryError.make({
-            reason: "unavailable",
-            message: "Eval history not initialized",
+            reason: 'unavailable',
+            message: 'Eval history not initialized',
           }),
         ),
       read: () =>
         Effect.fail(
           ContextHistoryError.make({
-            reason: "unavailable",
-            message: "Eval history not initialized",
+            reason: 'unavailable',
+            message: 'Eval history not initialized',
           }),
         ),
-    });
+    })
 
     const ports = Layer.mergeAll(
       Layer.succeed(MemoryReader, MemoryReader.fromAdapter({ get: (k) => reader.get(k) })),
@@ -210,36 +199,36 @@ const application = Layer.unwrap(
         ContextHistory,
         ContextHistory.of({ search: (r) => history.search(r), read: (r) => history.read(r) }),
       ),
-    );
+    )
 
-    const currentNotes = readNotes(key).pipe(Effect.provide(ports));
-    let snapshotUsage: Effect.Effect<ModelUsage> = Effect.succeed(state.usage);
+    const currentNotes = readNotes(key).pipe(Effect.provide(ports))
+    let snapshotUsage: Effect.Effect<ModelUsage> = Effect.succeed(state.usage)
 
     const auditSink = RequestAuditSink.of({
       write: Effect.fnUntraced(
-        function* (event) {
+        function*(event) {
           put(
-            `audit-${event.request.toString().padStart(4, "0")}-${event.kind}`,
+            `audit-${event.request.toString().padStart(4, '0')}-${event.kind}`,
             yield* Schema.encodeEffect(Schema.fromJsonString(RequestAudit))(event),
-          );
-          state = { ...state, usage: yield* snapshotUsage };
-          persist();
+          )
+          state = { ...state, usage: yield* snapshotUsage }
+          persist()
         },
         (effect) =>
           effect.pipe(
             Effect.mapError(() =>
               EvaluationError.make({
-                stage: "evidence",
-                message: "Cannot persist Cloudflare request accounting",
-              }),
+                stage: 'evidence',
+                message: 'Cannot persist Cloudflare request accounting',
+              })
             ),
           ),
       ),
-    });
+    })
 
     const live = yield* makeLiveClient({
       model: identity.model,
-      serviceTier: "default",
+      serviceTier: 'default',
       maxCostMicrousd: identity.maxCostMicrousd,
       initialUsage: state.usage,
       phase,
@@ -252,14 +241,14 @@ const application = Layer.unwrap(
           ),
         ),
       ),
-    );
+    )
 
-    snapshotUsage = live.snapshot;
+    snapshotUsage = live.snapshot
 
     const compactor = observedCompactor((evidence) => {
-      state = { ...state, compactions: [...state.compactions, evidence] };
-      persist();
-    });
+      state = { ...state, compactions: [...state.compactions, evidence] }
+      persist()
+    })
 
     const handlers = MemoryNotes.layer({
       key,
@@ -267,18 +256,18 @@ const application = Layer.unwrap(
       scopes: [],
       attributions: [
         {
-          originId: "context-eval-agent",
-          speaker: "Agent",
+          originId: 'context-eval-agent',
+          speaker: 'Agent',
           observers: [],
           locator: `memory://context-eval/${threadId}`,
           activityAt: null,
-          interpretation: "private working notes",
+          interpretation: 'private working notes',
         },
       ],
     }).pipe(
       Layer.provide(ports),
       Layer.provide(Layer.succeed(IdGenerator.IdGenerator, IdGenerator.defaultIdGenerator)),
-    );
+    )
 
     const host = ThreadObject.layer([
       {
@@ -297,36 +286,37 @@ const application = Layer.unwrap(
           Layer.succeed(OpenAiClient.OpenAiClient, live.client),
         ),
       ),
-    );
+    )
 
     return Layer.effectContext(
-      Effect.gen(function* () {
-        const services = yield* Effect.context<ThreadObject.Services>();
+      Effect.gen(function*() {
+        const services = yield* Effect.context<ThreadObject.Services>()
 
         const adapters = yield* Layer.build(
           Layer.mergeAll(memoryStoreLayer, ThreadContextHistory.layer({ maxRecords: 16_384 })).pipe(
             Layer.provide(Layer.succeedContext(services)),
           ),
-        );
+        )
 
-        reader = Context.get(adapters, MemoryReader);
-        writer = Context.get(adapters, MemoryWriter);
-        history = Context.get(adapters, ContextHistory);
+        reader = Context.get(adapters, MemoryReader)
+        writer = Context.get(adapters, MemoryWriter)
+        history = Context.get(adapters, ContextHistory)
         if (state.pendingRestart !== null) {
-          const before = state.pendingRestart;
-          const notes = yield* currentNotes;
-          const recovered = yield* continuationEvidence(threadId, before.execution.progress.runId);
-          const encode = Schema.encodeEffect(Schema.fromJsonString(ExecutionCheckpoint));
+          const before = state.pendingRestart
+          const notes = yield* currentNotes
+          const recovered = yield* continuationEvidence(threadId, before.execution.progress.runId)
+          const encode = Schema.encodeEffect(Schema.fromJsonString(ExecutionCheckpoint))
 
           if (
-            recovered.status !== "present" ||
+            recovered.status !== 'present' ||
             (yield* encode(recovered.checkpoint).pipe(Effect.orDie)) !==
               (yield* encode(before.execution).pipe(Effect.orDie))
-          )
+          ) {
             return yield* EvaluationError.make({
-              stage: "restart",
-              message: "Active Run context, original clock or accounting changed across eviction",
-            });
+              stage: 'restart',
+              message: 'Active Run context, original clock or accounting changed across eviction',
+            })
+          }
 
           state = {
             ...state,
@@ -340,34 +330,35 @@ const application = Layer.unwrap(
                 notesRevisionBefore: before.revision,
                 notesRevisionAfter: notes.revision,
                 notesTextUnchanged: before.text === notes.text,
-                mechanism: "durable-object-eviction",
+                mechanism: 'durable-object-eviction',
                 processBefore: null,
                 processAfter: null,
                 killConfirmed: before.incarnation < state.incarnation,
               },
             ],
-          };
-          persist();
+          }
+          persist()
         }
 
         const evalState = EvalState.of({
-          prepare: Effect.fnUntraced(function* (index) {
-            if (index > 12 || index < state.phase || index > state.phase + 1)
+          prepare: Effect.fnUntraced(function*(index) {
+            if (index > 12 || index < state.phase || index > state.phase + 1) {
               return yield* EvaluationError.make({
-                stage: "phase",
-                message: "Out-of-order Cloudflare phase",
-              });
-            state = { ...state, phase: index, activeBeforeSettlement: null };
-            yield* Ref.set(phase, index);
-            persist();
+                stage: 'phase',
+                message: 'Out-of-order Cloudflare phase',
+              })
+            }
+            state = { ...state, phase: index, activeBeforeSettlement: null }
+            yield* Ref.set(phase, index)
+            persist()
           }),
-          snapshot: Effect.gen(function* () {
-            const records = yield* readLog(threadId);
-            const notes = yield* currentNotes;
+          snapshot: Effect.gen(function*() {
+            const records = yield* readLog(threadId)
+            const notes = yield* currentNotes
 
             const input = records.findLast(
-              ({ record }) => record.payload._tag === "UserInputRecorded",
-            )?.record.payload;
+              ({ record }) => record.payload._tag === 'UserInputRecorded',
+            )?.record.payload
 
             const audits = yield* Effect.forEach(
               ctx.storage.sql
@@ -376,7 +367,7 @@ const application = Layer.unwrap(
                 )
                 .toArray(),
               (row) => Schema.decodeEffect(Schema.fromJsonString(RequestAudit))(row.value),
-            );
+            )
 
             return {
               identity,
@@ -389,60 +380,63 @@ const application = Layer.unwrap(
               restarts: state.restarts,
               runContinuation: yield* continuationEvidence(
                 threadId,
-                input?._tag === "UserInputRecorded" ? input.runId : undefined,
+                input?._tag === 'UserInputRecorded' ? input.runId : undefined,
               ),
               activeBeforeSettlement: state.activeBeforeSettlement,
-            };
+            }
           }).pipe(
             Effect.provide(services),
             Effect.mapError(() =>
               EvaluationError.make({
-                stage: "evidence",
-                message: "Cloudflare evidence unavailable",
-              }),
+                stage: 'evidence',
+                message: 'Cloudflare evidence unavailable',
+              })
             ),
           ),
           hit: Effect.fnUntraced(
-            function* (location) {
+            function*(location) {
               const boundary = RESTARTS.find(
                 (r) => r.phase === state.phase && r.location === location,
-              );
+              )
 
               if (
-                location !== "terminalize:before-publication" &&
+                location !== 'terminalize:before-publication' &&
                 (boundary === undefined || state.restarts.some((r) => r.phase === boundary.phase))
-              )
-                return;
-              const records = yield* readLog(threadId);
+              ) {
+                return
+              }
+              const records = yield* readLog(threadId)
 
               const input = records.findLast(
-                ({ record }) => record.payload._tag === "UserInputRecorded",
-              )?.record.payload;
+                ({ record }) => record.payload._tag === 'UserInputRecorded',
+              )?.record.payload
 
               const execution = yield* continuationEvidence(
                 threadId,
-                input?._tag === "UserInputRecorded" ? input.runId : undefined,
-              );
+                input?._tag === 'UserInputRecorded' ? input.runId : undefined,
+              )
 
-              if (execution.status !== "present")
-                return yield* Effect.die("No active execution at the evaluation boundary");
-              if (location === "terminalize:before-publication") {
+              if (execution.status !== 'present') {
+                return yield* Effect.die('No active execution at the evaluation boundary')
+              }
+              if (location === 'terminalize:before-publication') {
                 if (
                   resumedExecution !== undefined &&
                   resumedExecution.progress.runId === execution.checkpoint.progress.runId &&
                   JSON.stringify(originalExecutionFacts(execution.checkpoint)) !==
                     JSON.stringify(originalExecutionFacts(resumedExecution))
-                )
+                ) {
                   return yield* Effect.die(
-                    "Recovered Run changed its original clock or saved context",
-                  );
-                state = { ...state, activeBeforeSettlement: execution.checkpoint };
-                persist();
+                    'Recovered Run changed its original clock or saved context',
+                  )
+                }
+                state = { ...state, activeBeforeSettlement: execution.checkpoint }
+                persist()
 
-                return;
+                return
               }
-              if (boundary === undefined) return yield* Effect.die("Missing eviction boundary");
-              const notes = yield* currentNotes;
+              if (boundary === undefined) return yield* Effect.die('Missing eviction boundary')
+              const notes = yield* currentNotes
 
               state = {
                 ...state,
@@ -455,111 +449,114 @@ const application = Layer.unwrap(
                   text: notes.text,
                   incarnation: state.incarnation,
                 },
-              };
-              persist();
+              }
+              persist()
               // Confirm the evidence before aborting; abort discards unconfirmed SQLite writes.
               yield* Effect.tryPromise({
                 try: () => ctx.storage.sync(),
                 catch: () =>
                   EvaluationError.make({
-                    stage: "evidence",
-                    message: "Eviction checkpoint did not persist",
+                    stage: 'evidence',
+                    message: 'Eviction checkpoint did not persist',
                   }),
-              });
-              ctx.abort("context continuity: planned native eviction");
+              })
+              ctx.abort('context continuity: planned native eviction')
             },
             (effect) => effect.pipe(Effect.provide(services), Effect.orDie),
           ),
-        });
+        })
 
-        hitByContext.set(ctx, evalState.hit);
+        hitByContext.set(ctx, evalState.hit)
 
-        return Context.add(Context.merge(services, adapters), EvalState, evalState);
+        return Context.add(Context.merge(services, adapters), EvalState, evalState)
       }),
-    ).pipe(Layer.provide(host));
+    ).pipe(Layer.provide(host))
   }),
-);
+)
 
-const hitByContext = new WeakMap<DurableObjectState, (location: string) => Effect.Effect<void>>();
+const hitByContext = new WeakMap<DurableObjectState, (location: string) => Effect.Effect<void>>()
 
 export class ContinuityThread extends ThreadObject.make(application, {
-  namespaceBinding: "THREADS",
-  deploymentId: "context-continuity-cloudflare-v1",
-  producerPrefix: "context-eval",
+  namespaceBinding: 'THREADS',
+  deploymentId: 'context-continuity-cloudflare-v1',
+  producerPrefix: 'context-eval',
   alarmBackoffBase: 100,
   alarmBackoffCap: 1_000,
   runtimeFailpoint: (ctx) => (location) =>
     Effect.suspend(
-      () => hitByContext.get(ctx)?.(location) ?? Effect.die("Eval failpoint not initialized"),
+      () => hitByContext.get(ctx)?.(location) ?? Effect.die('Eval failpoint not initialized'),
     ),
 }) {
   prepare(phase: number) {
-    return this[DurableObject.RunSymbol](Effect.flatMap(EvalState, (s) => s.prepare(phase)));
+    return this[DurableObject.RunSymbol](Effect.flatMap(EvalState, (s) => s.prepare(phase)))
   }
   snapshot() {
     return this[DurableObject.RunSymbol](
       Effect.flatMap(EvalState, (s) => s.snapshot).pipe(
         Effect.flatMap(Schema.encodeEffect(CloudflareSnapshot)),
       ),
-    );
+    )
   }
 }
 
 export default {
   fetch(request: Request, env: Cloudflare.Env): Promise<Response> {
     return Effect.runPromise(
-      Effect.gen(function* () {
+      Effect.gen(function*() {
         if (
           !env.CONTEXT_EVAL_TOKEN ||
-          request.headers.get("authorization") !== `Bearer ${env.CONTEXT_EVAL_TOKEN}`
-        )
-          return new Response("Unauthorized", { status: 401 });
-        const identity = yield* identityFor(env);
-        const url = new URL(request.url);
+          request.headers.get('authorization') !== `Bearer ${env.CONTEXT_EVAL_TOKEN}`
+        ) {
+          return new Response('Unauthorized', { status: 401 })
+        }
+        const identity = yield* identityFor(env)
+        const url = new URL(request.url)
 
-        if (url.pathname === "/identity") return Response.json(identity);
+        if (url.pathname === '/identity') return Response.json(identity)
 
         const name = yield* Schema.decodeUnknownEffect(
           Schema.String.check(Schema.isPattern(/^context-eval-[a-zA-Z0-9-]{1,100}$/)),
-        )(url.searchParams.get("thread"));
+        )(url.searchParams.get('thread'))
 
-        const stub = env.THREADS.getByName(name);
+        const stub = env.THREADS.getByName(name)
 
-        if (url.pathname === "/snapshot")
+        if (url.pathname === '/snapshot') {
           return Response.json(
             yield* Effect.tryPromise({
               try: () => stub.snapshot(),
-              catch: () => EvaluationError.make({ stage: "host", message: "Snapshot RPC failed" }),
+              catch: () => EvaluationError.make({ stage: 'host', message: 'Snapshot RPC failed' }),
             }),
-          );
-        if (url.pathname !== "/submit" || request.method !== "POST")
-          return new Response("Not found", { status: 404 });
+          )
+        }
+        if (url.pathname !== '/submit' || request.method !== 'POST') {
+          return new Response('Not found', { status: 404 })
+        }
 
         const input = yield* Schema.decodeUnknownEffect(
           Schema.Struct({ phase: Schema.Natural, message: Schema.String }),
         )(
           yield* Effect.tryPromise({
             try: () => request.json(),
-            catch: () => EvaluationError.make({ stage: "request", message: "Invalid request" }),
+            catch: () => EvaluationError.make({ stage: 'request', message: 'Invalid request' }),
           }),
-        );
+        )
 
         yield* Effect.tryPromise({
           try: () => stub.prepare(input.phase),
-          catch: () => EvaluationError.make({ stage: "host", message: "Prepare RPC failed" }),
-        });
-        const definitions = yield* digestDefinitions(cloudflareDefinitions(identity));
+          catch: () => EvaluationError.make({ stage: 'host', message: 'Prepare RPC failed' }),
+        })
+        const definitions = yield* digestDefinitions(cloudflareDefinitions(identity))
 
         const receipt = yield* CloudflareThreadClient.use((client) =>
           client.submit({ definition: cloudflareDefinition }, input.message, {
             threadId: ThreadId.make(name),
-            principal: Principal.make("context-eval"),
+            principal: Principal.make('context-eval'),
             idempotencyKey: IdempotencyKey.make(`phase-${input.phase}`),
             definitions,
-          }),
-        );
+          })
+        )
 
-        return Response.json(receipt);
+        return Response.json(receipt)
       }).pipe(
         Effect.provide(
           CloudflareThreadClient.layer.pipe(
@@ -570,8 +567,8 @@ export default {
         ),
         Effect.scoped,
         Effect.tapCause(Effect.logError),
-        Effect.orElseSucceed(() => new Response("Evaluation host failed", { status: 500 })),
+        Effect.orElseSucceed(() => new Response('Evaluation host failed', { status: 500 })),
       ),
-    );
+    )
   },
-};
+}

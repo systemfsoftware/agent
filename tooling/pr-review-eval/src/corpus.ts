@@ -1,28 +1,28 @@
-import { ReviewRequest } from "@yielded/agent-pr-review/review";
-import { Effect, FileSystem, Schema, Stream } from "effect";
-import * as CryptoDigest from "effect/crypto/Digest";
-import { Hex } from "effect/encoding";
+import { ReviewRequest } from '@systemfsoftware/agent-pr-review/review'
+import { Effect, FileSystem, Schema, Stream } from 'effect'
+import * as CryptoDigest from 'effect/crypto/Digest'
+import { Hex } from 'effect/encoding'
 
 import {
   EvalDataError,
   EvalInputDigest,
   EvalObservation,
-  type EvalRepositorySnapshot,
   EvalRepositoryFile,
+  type EvalRepositorySnapshot,
   EvalSuite,
-} from "./contracts.ts";
+} from './contracts'
 
-const MAX_SUITE_BYTES = 64n * 1_024n * 1_024n;
-const decodeSuiteJson = Schema.decodeUnknownEffect(Schema.fromJsonString(EvalSuite));
-const encodeRequestJson = Schema.encodeEffect(Schema.fromJsonString(ReviewRequest));
+const MAX_SUITE_BYTES = 64n * 1_024n * 1_024n
+const decodeSuiteJson = Schema.decodeUnknownEffect(Schema.fromJsonString(EvalSuite))
+const encodeRequestJson = Schema.encodeEffect(Schema.fromJsonString(ReviewRequest))
 
 const encodeRepositoryJson = Schema.encodeEffect(
   Schema.fromJsonString(
     Schema.Struct({ version: Schema.Literal(1), files: Schema.Array(EvalRepositoryFile) }),
   ),
-);
+)
 
-const encodeObservationJson = Schema.encodeEffect(Schema.fromJsonString(EvalObservation));
+const encodeObservationJson = Schema.encodeEffect(Schema.fromJsonString(EvalObservation))
 
 const dataError = (
   operation: string,
@@ -34,182 +34,174 @@ const dataError = (
     message,
     ...(options?.path === undefined ? {} : { path: options.path }),
     ...(options?.cause === undefined ? {} : { cause: options.cause }),
-  });
+  })
 
-export const digestReviewRequest = Effect.fn("PrReviewEval.digestReviewRequest")(function* (
+export const digestReviewRequest = Effect.fn('PrReviewEval.digestReviewRequest')(function*(
   request: ReviewRequest,
 ) {
   const encoded = yield* encodeRequestJson(request).pipe(
     Effect.mapError((cause) =>
-      dataError("encode request", "ReviewRequest failed to encode as canonical JSON", { cause }),
+      dataError('encode request', 'ReviewRequest failed to encode as canonical JSON', { cause })
     ),
-  );
+  )
 
-  return yield* digestText(encoded);
-});
+  return yield* digestText(encoded)
+})
 
-export const digestRepositorySnapshot = Effect.fn("PrReviewEval.digestRepositorySnapshot")(
-  function* (snapshot: EvalRepositorySnapshot) {
+export const digestRepositorySnapshot = Effect.fn('PrReviewEval.digestRepositorySnapshot')(
+  function*(snapshot: EvalRepositorySnapshot) {
     const encoded = yield* encodeRepositoryJson({
       version: snapshot.version,
       files: snapshot.files,
     }).pipe(
       Effect.mapError((cause) =>
-        dataError("encode repository", "Frozen repository snapshot failed canonical encoding", {
+        dataError('encode repository', 'Frozen repository snapshot failed canonical encoding', {
           cause,
-        }),
+        })
       ),
-    );
+    )
 
-    return yield* digestText(encoded);
+    return yield* digestText(encoded)
   },
-);
+)
 
-export const digestText = Effect.fn("PrReviewEval.digestText")(function* (text: string) {
+export const digestText = Effect.fn('PrReviewEval.digestText')(function*(text: string) {
   const bytes = yield* Effect.fromResult(Hex.decode(Hex.encode(text))).pipe(
-    Effect.mapError((cause) => dataError("encode text", "UTF-8 encoding failed", { cause })),
-  );
+    Effect.mapError((cause) => dataError('encode text', 'UTF-8 encoding failed', { cause })),
+  )
 
-  const crypto = yield* CryptoDigest.Digest;
+  const crypto = yield* CryptoDigest.Digest
 
   const digest = yield* crypto
     .digest(CryptoDigest.sha256, bytes)
-    .pipe(Effect.mapError((cause) => dataError("digest text", "SHA-256 failed", { cause })));
+    .pipe(Effect.mapError((cause) => dataError('digest text', 'SHA-256 failed', { cause })))
 
   return yield* Schema.decodeEffect(EvalInputDigest)(Hex.encode(digest)).pipe(
-    Effect.mapError((cause) =>
-      dataError("digest text", "SHA-256 returned an invalid digest", { cause }),
-    ),
-  );
-});
+    Effect.mapError((cause) => dataError('digest text', 'SHA-256 returned an invalid digest', { cause })),
+  )
+})
 
-export const validateEvalSuite = Effect.fn("PrReviewEval.validateEvalSuite")(function* (
+export const validateEvalSuite = Effect.fn('PrReviewEval.validateEvalSuite')(function*(
   suite: EvalSuite,
 ) {
   yield* Effect.forEach(
     suite.cases,
-    Effect.fn("PrReviewEval.validateCaseDigest")(function* (evalCase) {
-      const actual = yield* digestReviewRequest(evalCase.request);
+    Effect.fn('PrReviewEval.validateCaseDigest')(function*(evalCase) {
+      const actual = yield* digestReviewRequest(evalCase.request)
 
       if (actual !== evalCase.inputDigest) {
         return yield* dataError(
-          "validate case digest",
+          'validate case digest',
           `Case ${evalCase.id} has input digest ${evalCase.inputDigest}, expected ${actual}`,
-        );
+        )
       }
       if (evalCase.repository !== undefined) {
-        const repositoryDigest = yield* digestRepositorySnapshot(evalCase.repository);
+        const repositoryDigest = yield* digestRepositorySnapshot(evalCase.repository)
 
         if (repositoryDigest !== evalCase.repository.digest) {
           return yield* dataError(
-            "validate repository digest",
+            'validate repository digest',
             `Case ${evalCase.id} has repository digest ${evalCase.repository.digest}, expected ${repositoryDigest}`,
-          );
+          )
         }
       }
     }),
     { discard: true },
-  );
+  )
 
-  return suite;
-});
+  return suite
+})
 
-export const loadEvalSuite = Effect.fn("PrReviewEval.loadEvalSuite")(function* (path: string) {
-  const fs = yield* FileSystem.FileSystem;
+export const loadEvalSuite = Effect.fn('PrReviewEval.loadEvalSuite')(function*(path: string) {
+  const fs = yield* FileSystem.FileSystem
 
   const info = yield* fs
     .stat(path)
     .pipe(
-      Effect.mapError((cause) =>
-        dataError("read suite", `Could not inspect eval suite at ${path}`, { path, cause }),
-      ),
-    );
+      Effect.mapError((cause) => dataError('read suite', `Could not inspect eval suite at ${path}`, { path, cause })),
+    )
 
-  if (info.type !== "File") {
-    return yield* dataError("read suite", "Eval suite path is not a regular file", { path });
+  if (info.type !== 'File') {
+    return yield* dataError('read suite', 'Eval suite path is not a regular file', { path })
   }
   if (info.size > MAX_SUITE_BYTES) {
     return yield* dataError(
-      "read suite",
+      'read suite',
       `Eval suite exceeds the ${MAX_SUITE_BYTES.toString()} byte limit`,
       { path },
-    );
+    )
   }
 
   const contents = yield* fs
     .readFileString(path)
     .pipe(
-      Effect.mapError((cause) =>
-        dataError("read suite", `Could not read eval suite at ${path}`, { path, cause }),
-      ),
-    );
+      Effect.mapError((cause) => dataError('read suite', `Could not read eval suite at ${path}`, { path, cause })),
+    )
 
   const suite = yield* decodeSuiteJson(contents).pipe(
-    Effect.mapError((cause) =>
-      dataError("decode suite", `Eval suite at ${path} is invalid`, { path, cause }),
-    ),
-  );
+    Effect.mapError((cause) => dataError('decode suite', `Eval suite at ${path} is invalid`, { path, cause })),
+  )
 
-  return yield* validateEvalSuite(suite);
-});
+  return yield* validateEvalSuite(suite)
+})
 
-export const writeObservations = Effect.fn("PrReviewEval.writeObservations")(function* <E, R>(
+export const writeObservations = Effect.fn('PrReviewEval.writeObservations')(function*<E, R>(
   output: string,
   observations: Stream.Stream<EvalObservation, E, R>,
 ) {
-  const fs = yield* FileSystem.FileSystem;
+  const fs = yield* FileSystem.FileSystem
 
-  const file = yield* fs.open(output, { flag: "wx", mode: 0o600 }).pipe(
+  const file = yield* fs.open(output, { flag: 'wx', mode: 0o600 }).pipe(
     Effect.mapError((cause) =>
-      dataError("open observations", `Could not create new eval observations at ${output}`, {
+      dataError('open observations', `Could not create new eval observations at ${output}`, {
         path: output,
         cause,
-      }),
+      })
     ),
-  );
+  )
 
-  const encoder = new TextEncoder();
+  const encoder = new TextEncoder()
 
   return yield* observations.pipe(
     Stream.runFoldEffect(
       () => 0,
-      Effect.fn("PrReviewEval.writeObservation")(function* (
+      Effect.fn('PrReviewEval.writeObservation')(function*(
         count: number,
         observation: EvalObservation,
       ) {
         const line = yield* encodeObservationJson(observation).pipe(
-          Effect.mapError((cause) =>
-            dataError("encode observations", "Eval observation failed to encode", { cause }),
-          ),
-        );
+          Effect.mapError((cause) => dataError('encode observations', 'Eval observation failed to encode', { cause })),
+        )
 
         yield* file.writeAll(encoder.encode(`${line}\n`)).pipe(
           Effect.andThen(file.sync),
           Effect.uninterruptible,
           Effect.mapError((cause) =>
-            dataError("write observations", `Could not persist eval observation to ${output}`, {
+            dataError('write observations', `Could not persist eval observation to ${output}`, {
               path: output,
               cause,
-            }),
+            })
           ),
-        );
+        )
 
-        return count + 1;
+        return count + 1
       }),
     ),
-  );
-}, Effect.scoped);
+  )
+}, Effect.scoped)
 
-export const decodeObservationLines = Effect.fn("PrReviewEval.decodeObservationLines")(function* (
+export const decodeObservationLines = Effect.fn('PrReviewEval.decodeObservationLines')(function*(
   contents: string,
 ) {
-  const lines = contents.split("\n").filter((line) => line.trim().length > 0);
+  const lines = contents.split('\n').filter((line) => line.trim().length > 0)
 
-  return yield* Effect.forEach(lines, (line, index) =>
-    Schema.decodeEffect(Schema.fromJsonString(EvalObservation))(line).pipe(
-      Effect.mapError((cause) =>
-        dataError("decode observations", `Observation line ${index + 1} is invalid`, { cause }),
+  return yield* Effect.forEach(
+    lines,
+    (line, index) =>
+      Schema.decodeEffect(Schema.fromJsonString(EvalObservation))(line).pipe(
+        Effect.mapError((cause) =>
+          dataError('decode observations', `Observation line ${index + 1} is invalid`, { cause })
+        ),
       ),
-    ),
-  );
-});
+  )
+})

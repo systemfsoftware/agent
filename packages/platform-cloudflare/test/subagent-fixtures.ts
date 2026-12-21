@@ -1,27 +1,21 @@
-import * as Agent from "@yielded/agent/agent";
-import { AgentPolicy } from "@yielded/agent/agent-policy";
-import { DurableWorkerBinding, type ResolvedBinding } from "@yielded/agent/agent-registration";
-import { DefinitionDigests, Digest } from "@yielded/agent/records";
-import * as Subagent from "@yielded/agent/subagent";
-import { SubagentPolicy } from "@yielded/agent/subagent";
-import { SubagentReservationsMemoryLive } from "@yielded/agent/subagent-reservations";
-import * as LanguageModel from "effect/ai/LanguageModel";
-import * as Model from "effect/ai/Model";
-import type * as Response from "effect/ai/Response";
-import * as Toolkit from "effect/ai/Toolkit";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+import * as Agent from '@systemfsoftware/agent/agent'
+import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
+import { DurableWorkerBinding, type ResolvedBinding } from '@systemfsoftware/agent/agent-registration'
+import { DefinitionDigests, Digest } from '@systemfsoftware/agent/records'
+import * as Subagent from '@systemfsoftware/agent/subagent'
+import { SubagentPolicy } from '@systemfsoftware/agent/subagent'
+import { SubagentReservationsMemoryLive } from '@systemfsoftware/agent/subagent-reservations'
+import * as LanguageModel from 'effect/ai/LanguageModel'
+import * as Model from 'effect/ai/Model'
+import type * as Response from 'effect/ai/Response'
+import * as Toolkit from 'effect/ai/Toolkit'
+import * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 
-import {
-  TEST_DIGESTS,
-  bookTools,
-  bookToolLayer,
-  recordSupplierCall,
-  supplierCountsFor,
-} from "./fixtures.ts";
+import { bookToolLayer, bookTools, recordSupplierCall, supplierCountsFor, TEST_DIGESTS } from './fixtures'
 
 /**
  * WP4 cross-Object subagent fixtures (plan §4 WP4): the crash-shape coordinator → researcher
@@ -45,7 +39,7 @@ import {
 // Injected cross-Object transport faults (the DO-unreachable lever)
 // ---------------------------------------------------------------------------
 
-const faultedTargetSuffixes = new Set<string>();
+const faultedTargetSuffixes = new Set<string>()
 
 /**
  * Make every cross-Object call ADDRESSED TO a Thread whose name ends with `suffix`
@@ -54,67 +48,66 @@ const faultedTargetSuffixes = new Set<string>();
  * on `resolveAdmission` the WP2 routing layer answers `AdmissionIndeterminate` (SUB-031).
  */
 export const armTransportFault = (suffix: string): void => {
-  faultedTargetSuffixes.add(suffix);
-};
+  faultedTargetSuffixes.add(suffix)
+}
 
 export const healTransportFault = (suffix: string): void => {
-  faultedTargetSuffixes.delete(suffix);
-};
+  faultedTargetSuffixes.delete(suffix)
+}
 
 /** The injected rejection reason for this Object name, when a matching fault is armed. */
 export const transportFaultReason = (name: string | undefined): string | undefined => {
-  if (name === undefined) return undefined;
+  if (name === undefined) return undefined
   for (const suffix of faultedTargetSuffixes) {
     if (name.endsWith(suffix)) {
-      return `injected transport fault: the Durable Object owning ${name} is unreachable`;
+      return `injected transport fault: the Durable Object owning ${name} is unreachable`
     }
   }
 
-  return undefined;
-};
+  return undefined
+}
 
 // ---------------------------------------------------------------------------
 // Child-model gate (deterministic hanging child for the abort/lost-wake rows)
 // ---------------------------------------------------------------------------
 
-const gatedChildRefs = new Set<string>();
+const gatedChildRefs = new Set<string>()
 
 /** Exercise ordinary Tool uncertainty inside the existing attached child fixture. */
-export const uncertainChildRefs = new Set<string>();
+export const uncertainChildRefs = new Set<string>()
 
 /** Make the researcher model for `ref` HANG mid-stream until released. */
 export const gateChildModel = (ref: string): void => {
-  gatedChildRefs.add(ref);
-};
+  gatedChildRefs.add(ref)
+}
 
 export const releaseChildModel = (ref: string): void => {
-  gatedChildRefs.delete(ref);
-};
+  gatedChildRefs.delete(ref)
+}
 
 const awaitChildRelease = (ref: string): Effect.Effect<void> =>
-  Effect.gen(function* () {
+  Effect.gen(function*() {
     while (gatedChildRefs.has(ref)) {
-      yield* Effect.sleep(Duration.millis(10));
+      yield* Effect.sleep(Duration.millis(10))
     }
-  });
+  })
 
 // ---------------------------------------------------------------------------
 // Identities and constants
 // ---------------------------------------------------------------------------
 
-export const CHILD_ANSWER = '{"answer":"child"}';
-export const COORDINATOR_REPORT = '{"report":"done"}';
+export const CHILD_ANSWER = '{"answer":"child"}'
+export const COORDINATOR_REPORT = '{"report":"done"}'
 /** The bounded parent Tool result projected from the child answer `{"answer":"child"}`. */
-export const PROJECTED_SUMMARY = "finding:child";
+export const PROJECTED_SUMMARY = 'finding:child'
 /** Supplier-log operation recorded once per researcher LanguageModel invocation. */
-export const CHILD_MODEL_OP = "child-model";
+export const CHILD_MODEL_OP = 'child-model'
 
 /** The one delegation Tool Call id of a coordinator Run on the `ref` lane. */
-export const delegateCallIdFor = (ref: string): string => `delegate-${ref}`;
+export const delegateCallIdFor = (ref: string): string => `delegate-${ref}`
 
 /** Exact researcher model invocation count for one `ref` (the never-re-executed currency). */
-export const childModelInvocations = (ref: string): number =>
-  supplierCountsFor(ref)[CHILD_MODEL_OP] ?? 0;
+export const childModelInvocations = (ref: string): number => supplierCountsFor(ref)[CHILD_MODEL_OP] ?? 0
 
 /**
  * The child Binding digest strings the delegation declares
@@ -122,55 +115,55 @@ export const childModelInvocations = (ref: string): number =>
  * under — stored and verified byte-for-byte by the coordinator (SUB-023).
  */
 export const SUBAGENT_CHILD_DIGEST_STRINGS = {
-  agent: "b".repeat(64),
-  model: "c".repeat(64),
-  tools: "d".repeat(64),
-} as const;
+  agent: 'b'.repeat(64),
+  model: 'c'.repeat(64),
+  tools: 'd'.repeat(64),
+} as const
 
 export const SUBAGENT_CHILD_DIGESTS = DefinitionDigests.make({
   agent: Schema.decodeSync(Digest)(SUBAGENT_CHILD_DIGEST_STRINGS.agent),
   model: Schema.decodeSync(Digest)(SUBAGENT_CHILD_DIGEST_STRINGS.model),
   tools: Schema.decodeSync(Digest)(SUBAGENT_CHILD_DIGEST_STRINGS.tools),
-});
+})
 
 // ---------------------------------------------------------------------------
 // Prompt-aware scripted models
 // ---------------------------------------------------------------------------
 
-const usage = { inputTokens: {}, outputTokens: {} };
+const usage = { inputTokens: {}, outputTokens: {} }
 
 const finalParts = (text: string): ReadonlyArray<Response.StreamPartEncoded> => [
-  { type: "text-start", id: "answer" },
-  { type: "text-delta", id: "answer", delta: text },
-  { type: "text-end", id: "answer" },
-  { type: "finish", reason: "stop", usage },
-];
+  { type: 'text-start', id: 'answer' },
+  { type: 'text-delta', id: 'answer', delta: text },
+  { type: 'text-end', id: 'answer' },
+  { type: 'finish', reason: 'stop', usage },
+]
 
 const toolCallPart = (
   id: string,
   name: string,
   params: Record<string, string>,
 ): Response.StreamPartEncoded => ({
-  type: "tool-call",
+  type: 'tool-call',
   id,
   name,
   params,
   providerExecuted: false,
-});
+})
 
 /** Extract the Thread-unique `ref` the coordinator instructions embed as `[ref:...]`. */
 const refFromPrompt = (promptJson: string): string => {
-  const match = /\[ref:([^\]]+)\]/.exec(promptJson);
+  const match = /\[ref:([^\]]+)\]/.exec(promptJson)
 
-  return match?.[1] ?? "unknown-ref";
-};
+  return match?.[1] ?? 'unknown-ref'
+}
 
 /** Extract the `ref` from the researcher's prepared input `research:{ref}`. */
 const childRefFromPrompt = (promptJson: string): string => {
-  const match = /research:([A-Za-z0-9-]+)/.exec(promptJson);
+  const match = /research:([A-Za-z0-9-]+)/.exec(promptJson)
 
-  return match?.[1] ?? "unknown-ref";
-};
+  return match?.[1] ?? 'unknown-ref'
+}
 
 /**
  * A PROMPT-AWARE scripted model (the WP3 fixture pattern): `decide` runs once per model
@@ -182,33 +175,32 @@ const promptAwareModel = (
   decide: (promptJson: string) => Stream.Stream<Response.StreamPartEncoded>,
 ) =>
   Model.make(
-    "scripted",
+    'scripted',
     name,
     Layer.effect(
       LanguageModel.LanguageModel,
       LanguageModel.make({
         generateText: () => Effect.succeed([]),
-        streamText: (options) =>
-          Stream.unwrap(Effect.sync(() => decide(JSON.stringify(options.prompt)))),
+        streamText: (options) => Stream.unwrap(Effect.sync(() => decide(JSON.stringify(options.prompt)))),
       }),
     ),
-  );
+  )
 
 /**
  * Coordinator model: a prompt WITHOUT the delegation call declares it; a prompt that already
  * contains the delegation call (the joined batch is canonical) writes the final report. A
  * batch resume never re-invokes the model, so exactly two invocations ever happen per lane.
  */
-const coordinatorModel = promptAwareModel("cf-s2-coordinator", (promptJson) => {
-  const ref = refFromPrompt(promptJson);
+const coordinatorModel = promptAwareModel('cf-s2-coordinator', (promptJson) => {
+  const ref = refFromPrompt(promptJson)
 
   return promptJson.includes(delegateCallIdFor(ref))
     ? Stream.fromIterable(finalParts(COORDINATOR_REPORT))
     : Stream.fromIterable([
-        toolCallPart(delegateCallIdFor(ref), "delegate_research", { topic: ref }),
-        { type: "finish", reason: "tool-calls", usage },
-      ]);
-});
+      toolCallPart(delegateCallIdFor(ref), 'delegate_research', { topic: ref }),
+      { type: 'finish', reason: 'tool-calls', usage },
+    ])
+})
 
 /**
  * Researcher model with supplier-log invocation counting: every `streamText` call appends one
@@ -216,35 +208,35 @@ const coordinatorModel = promptAwareModel("cf-s2-coordinator", (promptJson) => {
  * `ctx.abort()` of the child Object. A gated `ref` hangs mid-stream until released — the
  * deterministic "active child" the abort-propagation and lost-notification rows need.
  */
-const researcherModel = promptAwareModel("cf-s2-researcher", (promptJson) => {
-  const ref = childRefFromPrompt(promptJson);
+const researcherModel = promptAwareModel('cf-s2-researcher', (promptJson) => {
+  const ref = childRefFromPrompt(promptJson)
 
-  recordSupplierCall(CHILD_MODEL_OP, ref, "invoked");
+  recordSupplierCall(CHILD_MODEL_OP, ref, 'invoked')
 
   const response = Stream.fromIterable(
     uncertainChildRefs.has(ref)
       ? [
-          toolCallPart("book-1", "book", { ref }),
-          { type: "finish", reason: "tool-calls", usage } satisfies Response.StreamPartEncoded,
-        ]
+        toolCallPart('book-1', 'book', { ref }),
+        { type: 'finish', reason: 'tool-calls', usage } satisfies Response.StreamPartEncoded,
+      ]
       : finalParts(CHILD_ANSWER),
-  );
+  )
 
   return gatedChildRefs.has(ref)
     ? Stream.fromEffectDrain(awaitChildRelease(ref)).pipe(Stream.concat(response))
-    : response;
-});
+    : response
+})
 
 // ---------------------------------------------------------------------------
 // Agent definitions and the delegation
 // ---------------------------------------------------------------------------
 
-const CoordinatorInput = Schema.Struct({ mission: Schema.String, ref: Schema.String });
-const CoordinatorOutput = Schema.Struct({ report: Schema.String });
-const ResearcherInput = Schema.Struct({ question: Schema.String });
-const ResearcherOutput = Schema.Struct({ answer: Schema.String });
+const CoordinatorInput = Schema.Struct({ mission: Schema.String, ref: Schema.String })
+const CoordinatorOutput = Schema.Struct({ report: Schema.String })
+const ResearcherInput = Schema.Struct({ question: Schema.String })
+const ResearcherOutput = Schema.Struct({ answer: Schema.String })
 
-export const researcherDefinition = Agent.make("cf-s2-researcher", {
+export const researcherDefinition = Agent.make('cf-s2-researcher', {
   input: ResearcherInput,
   output: ResearcherOutput,
   instructions: ({ question }) => `Answer ${question} as JSON.`,
@@ -252,18 +244,18 @@ export const researcherDefinition = Agent.make("cf-s2-researcher", {
   policy: AgentPolicy.make({
     maxTurns: 2,
     maxToolCalls: 1,
-    maxDuration: "30 seconds",
+    maxDuration: '30 seconds',
     toolConcurrency: 1,
   }),
-});
+})
 
 export class CfDelegationFailed extends Schema.TaggedError<CfDelegationFailed>()(
-  "CfDelegationFailed",
+  'CfDelegationFailed',
   { childErrorTag: Schema.String },
 ) {}
 
-const researchDelegation = Subagent.make("delegate_research", {
-  description: "Research one bounded question and return findings.",
+const researchDelegation = Subagent.make('delegate_research', {
+  description: 'Research one bounded question and return findings.',
   target: researcherDefinition,
   parameters: Schema.Struct({ topic: Schema.String }),
   success: Schema.Struct({ summary: Schema.String }),
@@ -275,11 +267,11 @@ const researchDelegation = Subagent.make("delegate_research", {
     maxConcurrency: 1,
     maxTurns: 4,
     maxToolCalls: 4,
-    maxDuration: "30 seconds",
+    maxDuration: '30 seconds',
   }),
-});
+})
 
-export const coordinatorDefinition = Agent.make("cf-s2-coordinator", {
+export const coordinatorDefinition = Agent.make('cf-s2-coordinator', {
   input: CoordinatorInput,
   output: CoordinatorOutput,
   instructions: ({ mission, ref }) => `Delegate the research for ${mission}. [ref:${ref}]`,
@@ -287,19 +279,18 @@ export const coordinatorDefinition = Agent.make("cf-s2-coordinator", {
   policy: AgentPolicy.make({
     maxTurns: 3,
     maxToolCalls: 2,
-    maxDuration: "30 seconds",
+    maxDuration: '30 seconds',
     toolConcurrency: 1,
   }),
-});
+})
 
 // ---------------------------------------------------------------------------
 // Registered worker Bindings (SUB-023: exact digest registration)
 // ---------------------------------------------------------------------------
 
-const delegationSupport = Layer.mergeAll(SubagentReservationsMemoryLive);
+const delegationSupport = Layer.mergeAll(SubagentReservationsMemoryLive)
 
-const mapChildFailure = (failure: { readonly _tag: string }) =>
-  CfDelegationFailed.make({ childErrorTag: failure._tag });
+const mapChildFailure = (failure: { readonly _tag: string }) => CfDelegationFailed.make({ childErrorTag: failure._tag })
 
 /**
  * The coordinator and researcher Bindings of the WP4 fixture, registered under EXACTLY the
@@ -309,23 +300,23 @@ const mapChildFailure = (failure: { readonly _tag: string }) =>
  * module-level supplier log, never in the Binding values.
  */
 export const makeSubagentTestBindings: Effect.Effect<ReadonlyArray<ResolvedBinding>> = Effect.gen(
-  function* () {
-    const childBinding = Agent.withModel(researcherDefinition, researcherModel);
+  function*() {
+    const childBinding = Agent.withModel(researcherDefinition, researcherModel)
 
     const delegationLayer = Subagent.layer(researchDelegation, childBinding, {
       mapChildFailure,
-    }).pipe(Layer.provide([delegationSupport, bookToolLayer]));
+    }).pipe(Layer.provide([delegationSupport, bookToolLayer]))
 
     const coordinator: ResolvedBinding = yield* DurableWorkerBinding.make(
       Agent.withModel(coordinatorDefinition, coordinatorModel),
       TEST_DIGESTS,
-    ).pipe(Effect.provide(delegationLayer));
+    ).pipe(Effect.provide(delegationLayer))
 
     const researcher: ResolvedBinding = yield* DurableWorkerBinding.make(
       childBinding,
       SUBAGENT_CHILD_DIGESTS,
-    ).pipe(Effect.provide(bookToolLayer));
+    ).pipe(Effect.provide(bookToolLayer))
 
-    return [coordinator, researcher];
+    return [coordinator, researcher]
   },
-);
+)

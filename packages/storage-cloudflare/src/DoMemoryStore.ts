@@ -1,19 +1,19 @@
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
-import { MemoryStorageError, MemoryMutationFailpoint } from "@yielded/agent/memory-store";
+import * as SqliteClient from '@effect/sql-sqlite-do/SqliteClient'
+import { MemoryMutationFailpoint, MemoryStorageError } from '@systemfsoftware/agent/memory-store'
 import {
   memoryStoreLayerWithFailpoints,
   SqlMemoryLimits,
   SqlStorageOwner,
-} from "@yielded/agent/sql-memory-store";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
-import * as SqlClientService from "effect/sql/SqlClient";
+} from '@systemfsoftware/agent/sql-memory-store'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
+import * as SqlClientService from 'effect/sql/SqlClient'
 
-import { ownedState } from "./internal/owned-state.ts";
+import { ownedState } from './internal/owned-state'
 
 export class DoMemoryStorageLimits extends Schema.Class<DoMemoryStorageLimits>(
-  "@effect-agent/storage-cloudflare/DoMemoryStorageLimits",
+  '@effect-agent/storage-cloudflare/DoMemoryStorageLimits',
 )({
   maxRowBytes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_900_000 })),
   maxStorageBytes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 536_870_912 })),
@@ -28,7 +28,7 @@ export const defaultDoMemoryStorageLimits = DoMemoryStorageLimits.make({
   maxStorageBytes: 536_870_912,
   maxDocuments: 10_000,
   maxReceipts: 100_000,
-});
+})
 
 /**
  * Local memory only, without Thread tables. Pass the full storage handle: sql-only
@@ -40,36 +40,32 @@ export const defaultDoMemoryStorageLimits = DoMemoryStorageLimits.make({
  * on reserves; the SQL accounting migration preserves older writers and their receipts.
  */
 export const doMemoryStoreLayerWithFailpoints = (
-  storage: NonNullable<SqliteClient.SqliteClientConfig["storage"]>,
+  storage: NonNullable<SqliteClient.SqliteClientConfig['storage']>,
   limits: DoMemoryStorageLimits = defaultDoMemoryStorageLimits,
 ) =>
   Layer.unwrap(
-    Effect.gen(function* () {
+    Effect.gen(function*() {
       const validated = yield* Schema.decodeEffect(DoMemoryStorageLimits)(limits).pipe(
-        Effect.mapError(() =>
-          MemoryStorageError.make({ operation: "memory storage limits", reason: "invalid-input" }),
-        ),
-      );
+        Effect.mapError(() => MemoryStorageError.make({ operation: 'memory storage limits', reason: 'invalid-input' })),
+      )
 
-      const sql = yield* SqlClientService.SqlClient;
+      const sql = yield* SqlClientService.SqlClient
 
       const owner = yield* ownedState(sql).pipe(
-        Effect.mapError(() =>
-          MemoryStorageError.make({ operation: "open memory owner", reason: "unavailable" }),
-        ),
-      );
+        Effect.mapError(() => MemoryStorageError.make({ operation: 'open memory owner', reason: 'unavailable' })),
+      )
 
       return memoryStoreLayerWithFailpoints.pipe(
         Layer.provide(Layer.succeed(SqlMemoryLimits, validated)),
         Layer.provide(Layer.succeed(SqlStorageOwner, owner)),
-      );
+      )
     }),
-  ).pipe(Layer.provide(SqliteClient.layer({ storage })));
+  ).pipe(Layer.provide(SqliteClient.layer({ storage })))
 
 export const doMemoryStoreLayer = (
-  storage: NonNullable<SqliteClient.SqliteClientConfig["storage"]>,
+  storage: NonNullable<SqliteClient.SqliteClientConfig['storage']>,
   limits: DoMemoryStorageLimits = defaultDoMemoryStorageLimits,
 ) =>
   doMemoryStoreLayerWithFailpoints(storage, limits).pipe(
     Layer.provide(MemoryMutationFailpoint.layer),
-  );
+  )

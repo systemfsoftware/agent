@@ -1,4 +1,4 @@
-# @yielded/agent-ai-decision
+# @systemfsoftware/agent-ai-decision
 
 Choose a native Effect language model once per thread with `AutoModel`. The host explicitly
 resolves a model before binding its agent; follow-up runs retain that choice. Resolve each child
@@ -6,39 +6,39 @@ explicitly when it needs its own choice. The upstream `DecisionModel` service ev
 application-approved catalog.
 
 ```ts
-import { OpenAiLanguageModel } from "@effect/ai-openai";
-import { AutoModel } from "@yielded/agent-ai-decision";
+import { OpenAiLanguageModel } from '@effect/ai-openai'
+import { AutoModel } from '@systemfsoftware/agent-ai-decision'
 
 const ThreadModels = AutoModel.make({
-  version: "profiles-v1",
+  version: 'profiles-v1',
   models: {
     routine: {
-      description: "Low cost; routine tasks",
-      model: OpenAiLanguageModel.model("gpt-6-luna"),
+      description: 'Low cost; routine tasks',
+      model: OpenAiLanguageModel.model('gpt-6-luna'),
     },
     complex: {
-      description: "Difficult reasoning and ambiguous requirements",
-      model: OpenAiLanguageModel.model("gpt-6-astra"),
+      description: 'Difficult reasoning and ambiguous requirements',
+      model: OpenAiLanguageModel.model('gpt-6-astra'),
     },
   },
-});
+})
 ```
 
 At your host's admission boundary, authorize Thread access, validate input, and choose the state
 the decision provider may receive. For an agent with string input, the workflow is:
 
 ```ts
-import { Agent, AgentRuntime } from "@yielded/agent";
-import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
+import { Agent, AgentRuntime } from '@systemfsoftware/agent'
+import * as Effect from 'effect/Effect'
+import * as Schema from 'effect/Schema'
 
-const run = Effect.gen(function* () {
-  yield* authorizeThread(threadId);
-  const input = yield* Schema.decodeUnknownEffect(agent.input)(rawInput);
-  const model = yield* ThreadModels.resolve({ threadId, state: { task: input } });
+const run = Effect.gen(function*() {
+  yield* authorizeThread(threadId)
+  const input = yield* Schema.decodeUnknownEffect(agent.input)(rawInput)
+  const model = yield* ThreadModels.resolve({ threadId, state: { task: input } })
 
-  return yield* AgentRuntime.run(Agent.withModel(agent, model), input, { threadId });
-}).pipe(Effect.timeout("30 seconds"), Effect.scoped);
+  return yield* AgentRuntime.run(Agent.withModel(agent, model), input, { threadId })
+}).pipe(Effect.timeout('30 seconds'), Effect.scoped)
 ```
 
 Supply a native `DecisionModel`, such as `TypeSafeDecisionModel.model("jev-latest")` from
@@ -67,8 +67,8 @@ that supports structured output. Provide your chosen model Layer to the adapter;
 and configuration remain application-owned. Its probabilities are LLM estimates, not calibrated
 confidence scores. Native validation rejects invalid distributions; retries and failover are explicit.
 See the [language-model example](examples/language-model.ts) and
-[provider setup](https://yielded.dev/agent/reference/decision-models#language-model-adapter).
+[provider setup](https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/reference/decision-models.md).
 
-See the [reference](https://yielded.dev/agent/reference/decision-models#automodel) for ownership,
+See the [reference](https://github.com/systemfsoftware/agent/blob/main/docs/src/content/docs/reference/decision-models.md) for ownership,
 configuration, and retention requirements, or the runnable [decision](examples/decision.ts),
 [direct client](examples/evaluate.ts), and [tool](examples/tool.ts) examples.

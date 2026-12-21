@@ -1,23 +1,23 @@
-import * as Agent from "@yielded/agent/agent";
-import { AgentPolicy } from "@yielded/agent/agent-policy";
-import { type RuntimeBinding } from "@yielded/agent/agent-runtime";
-import * as Subagent from "@yielded/agent/subagent";
-import { SubagentPolicy } from "@yielded/agent/subagent";
-import * as LanguageModel from "effect/ai/LanguageModel";
-import * as Model from "effect/ai/Model";
-import type * as Response from "effect/ai/Response";
-import * as Tool from "effect/ai/Tool";
-import * as Toolkit from "effect/ai/Toolkit";
-import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+import * as Agent from '@systemfsoftware/agent/agent'
+import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
+import { type RuntimeBinding } from '@systemfsoftware/agent/agent-runtime'
+import * as Subagent from '@systemfsoftware/agent/subagent'
+import { SubagentPolicy } from '@systemfsoftware/agent/subagent'
+import * as LanguageModel from 'effect/ai/LanguageModel'
+import * as Model from 'effect/ai/Model'
+import type * as Response from 'effect/ai/Response'
+import * as Tool from 'effect/ai/Tool'
+import * as Toolkit from 'effect/ai/Toolkit'
+import * as Context from 'effect/Context'
+import * as Deferred from 'effect/Deferred'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Ref from 'effect/Ref'
+import * as Schema from 'effect/Schema'
+import * as Stream from 'effect/Stream'
 
-import type { ScriptedTurnInput } from "../../ScriptedModel.ts";
-import { AirportCode } from "./definition.ts";
+import type { ScriptedTurnInput } from '../../ScriptedModel'
+import { AirportCode } from './definition'
 
 // ---------------------------------------------------------------------------
 // Destination Researcher: the S1 specialist child Agent.
@@ -25,18 +25,18 @@ import { AirportCode } from "./definition.ts";
 // travel-service Tool; it never becomes a second child loop (SUB-001/003).
 // ---------------------------------------------------------------------------
 
-export class DestinationQuery extends Schema.Class<DestinationQuery>("DestinationQuery")({
+export class DestinationQuery extends Schema.Class<DestinationQuery>('DestinationQuery')({
   destination: AirportCode,
 }) {}
 
-export class DestinationFacts extends Schema.Class<DestinationFacts>("DestinationFacts")({
+export class DestinationFacts extends Schema.Class<DestinationFacts>('DestinationFacts')({
   destination: AirportCode,
   highlights: Schema.Array(Schema.String),
   advisory: Schema.NonEmptyString,
 }) {}
 
 export class DestinationGuideUnavailable extends Schema.TaggedError<DestinationGuideUnavailable>()(
-  "DestinationGuideUnavailable",
+  'DestinationGuideUnavailable',
   {
     destination: AirportCode,
     message: Schema.String,
@@ -48,126 +48,126 @@ export class DestinationGuide extends Context.Service<
   {
     readonly lookup: (
       query: DestinationQuery,
-    ) => Effect.Effect<DestinationFacts, DestinationGuideUnavailable>;
+    ) => Effect.Effect<DestinationFacts, DestinationGuideUnavailable>
   }
->()("@effect-agent/testing/travel-planner/DestinationGuide") {}
+>()('@effect-agent/testing/travel-planner/DestinationGuide') {}
 
-export const LookupDestination = Tool.make("lookup_destination", {
+export const LookupDestination = Tool.make('lookup_destination', {
   parameters: DestinationQuery,
   success: DestinationFacts,
   failure: DestinationGuideUnavailable,
-  failureMode: "error",
+  failureMode: 'error',
   dependencies: [DestinationGuide],
-});
+})
 
-export const DestinationResearcherToolkit = Toolkit.make(LookupDestination);
+export const DestinationResearcherToolkit = Toolkit.make(LookupDestination)
 
 export const DestinationResearcherToolkitLayer = DestinationResearcherToolkit.toLayer({
   lookup_destination: (query) => Effect.flatMap(DestinationGuide, (guide) => guide.lookup(query)),
-});
+})
 
-export class DestinationBrief extends Schema.Class<DestinationBrief>("DestinationBrief")({
+export class DestinationBrief extends Schema.Class<DestinationBrief>('DestinationBrief')({
   destination: AirportCode,
   focus: Schema.NonEmptyString,
 }) {}
 
-export class DestinationReport extends Schema.Class<DestinationReport>("DestinationReport")({
+export class DestinationReport extends Schema.Class<DestinationReport>('DestinationReport')({
   destination: AirportCode,
   highlights: Schema.Array(Schema.String),
   advisory: Schema.NonEmptyString,
 }) {}
 
-export const DestinationResearcher = Agent.make("destination-researcher", {
+export const DestinationResearcher = Agent.make('destination-researcher', {
   input: DestinationBrief,
   output: DestinationReport,
   instructions:
-    "Consult lookup_destination exactly once for the briefed airport, then return only a JSON destination report.",
+    'Consult lookup_destination exactly once for the briefed airport, then return only a JSON destination report.',
   toolkit: DestinationResearcherToolkit,
   policy: AgentPolicy.make({
     maxTurns: 2,
     maxToolCalls: 1,
-    maxDuration: "30 seconds",
+    maxDuration: '30 seconds',
     toolConcurrency: 1,
   }),
-  description: "Research one candidate destination with the deterministic travel guide.",
-});
+  description: 'Research one candidate destination with the deterministic travel guide.',
+})
 
 // ---------------------------------------------------------------------------
 // Deterministic guide data and Layer (deterministic-layers.ts conventions).
 // ---------------------------------------------------------------------------
 
-const decodeAirportCode = Schema.decodeSync(AirportCode);
+const decodeAirportCode = Schema.decodeSync(AirportCode)
 
 const guideFacts = new Map<string, DestinationFacts>([
   [
-    "LHR",
+    'LHR',
     DestinationFacts.make({
-      destination: decodeAirportCode("LHR"),
-      highlights: ["Barbican brutalism walk", "Kew glasshouse survey"],
-      advisory: "London favors museum mornings and riverside evenings.",
+      destination: decodeAirportCode('LHR'),
+      highlights: ['Barbican brutalism walk', 'Kew glasshouse survey'],
+      advisory: 'London favors museum mornings and riverside evenings.',
     }),
   ],
   [
-    "CDG",
+    'CDG',
     DestinationFacts.make({
-      destination: decodeAirportCode("CDG"),
-      highlights: ["Marais passage crawl", "Seine bookstall loop"],
-      advisory: "Paris rewards early galleries and late cafes.",
+      destination: decodeAirportCode('CDG'),
+      highlights: ['Marais passage crawl', 'Seine bookstall loop'],
+      advisory: 'Paris rewards early galleries and late cafes.',
     }),
   ],
-]);
+])
 
 /** Deterministic guide lookup shared by the default and test-local guide Layers. */
 export const destinationLookup = (
   query: DestinationQuery,
 ): Effect.Effect<DestinationFacts, DestinationGuideUnavailable> => {
-  const facts = guideFacts.get(query.destination);
+  const facts = guideFacts.get(query.destination)
 
   return facts === undefined
     ? Effect.fail(
-        DestinationGuideUnavailable.make({
-          destination: query.destination,
-          message: "No deterministic guide entry exists for this destination.",
-        }),
-      )
-    : Effect.succeed(facts);
-};
+      DestinationGuideUnavailable.make({
+        destination: query.destination,
+        message: 'No deterministic guide entry exists for this destination.',
+      }),
+    )
+    : Effect.succeed(facts)
+}
 
 const requireDestinationFacts = (destination: string): DestinationFacts => {
-  const facts = guideFacts.get(destination);
+  const facts = guideFacts.get(destination)
 
   if (facts === undefined) {
     // oxlint-disable-next-line effect/no-untyped-throw, effect/no-native-error -- Synchronous deterministic fixture lookup rejects programmer-supplied destination configuration.
-    throw new Error(`No deterministic guide entry exists for destination ${destination}`);
+    throw new Error(`No deterministic guide entry exists for destination ${destination}`)
   }
 
-  return facts;
-};
+  return facts
+}
 
 /** The report the scripted researcher writes after consulting the guide. */
 export const destinationReportFor = (destination: string): DestinationReport => {
-  const facts = requireDestinationFacts(destination);
+  const facts = requireDestinationFacts(destination)
 
   return DestinationReport.make({
     destination: facts.destination,
     highlights: facts.highlights,
     advisory: facts.advisory,
-  });
-};
+  })
+}
 
 export const encodedDestinationReport = (destination: string): string =>
-  JSON.stringify(Schema.encodeSync(DestinationReport)(destinationReportFor(destination)));
+  JSON.stringify(Schema.encodeSync(DestinationReport)(destinationReportFor(destination)))
 
 export const DestinationGuideLayer = Layer.succeed(
   DestinationGuide,
   DestinationGuide.of({ lookup: destinationLookup }),
-);
+)
 
 /** Child-side construction requirements of the delegation handler Layer. */
 export const DestinationResearchSupportLayer = Layer.mergeAll(
   DestinationResearcherToolkitLayer,
   DestinationGuideLayer,
-);
+)
 
 // ---------------------------------------------------------------------------
 // Delegation Definition: the coordinator sees exactly
@@ -175,21 +175,21 @@ export const DestinationResearchSupportLayer = Layer.mergeAll(
 // ---------------------------------------------------------------------------
 
 export class DestinationResearchRequest extends Schema.Class<DestinationResearchRequest>(
-  "DestinationResearchRequest",
+  'DestinationResearchRequest',
 )({
   destination: AirportCode,
   focus: Schema.NonEmptyString,
 }) {}
 
 export class DestinationResearchFindings extends Schema.Class<DestinationResearchFindings>(
-  "DestinationResearchFindings",
+  'DestinationResearchFindings',
 )({
   destination: AirportCode,
   summary: Schema.NonEmptyString,
 }) {}
 
 export class DestinationResearchFailed extends Schema.TaggedError<DestinationResearchFailed>()(
-  "DestinationResearchFailed",
+  'DestinationResearchFailed',
   {
     childErrorTag: Schema.NonEmptyString,
   },
@@ -205,11 +205,11 @@ export class DestinationResearchFailed extends Schema.TaggedError<DestinationRes
 export class ResearchDispatchGate extends Context.Service<
   ResearchDispatchGate,
   { readonly awaitDispatch: (destination: string) => Effect.Effect<void> }
->()("@effect-agent/testing/travel-planner/ResearchDispatchGate") {
+>()('@effect-agent/testing/travel-planner/ResearchDispatchGate') {
   static readonly layerOpen = Layer.succeed(
     this,
     ResearchDispatchGate.of({ awaitDispatch: () => Effect.void }),
-  );
+  )
 }
 
 /**
@@ -222,25 +222,24 @@ export const destinationResearchPolicy = SubagentPolicy.make({
   maxConcurrency: 2,
   maxTurns: 2,
   maxToolCalls: 1,
-  maxDuration: "10 seconds",
-});
+  maxDuration: '10 seconds',
+})
 
-export const destinationResearchDelegation = Subagent.make("delegate_destination_research", {
-  description:
-    "Research one candidate destination with the deterministic travel guide and return a bounded finding.",
+export const destinationResearchDelegation = Subagent.make('delegate_destination_research', {
+  description: 'Research one candidate destination with the deterministic travel guide and return a bounded finding.',
   target: DestinationResearcher,
   parameters: DestinationResearchRequest,
   success: DestinationResearchFindings,
   failure: DestinationResearchFailed,
-  prepareInput: Effect.fnUntraced(function* (request) {
-    const gate = yield* ResearchDispatchGate;
+  prepareInput: Effect.fnUntraced(function*(request) {
+    const gate = yield* ResearchDispatchGate
 
-    yield* gate.awaitDispatch(request.destination);
+    yield* gate.awaitDispatch(request.destination)
 
     return DestinationBrief.make({
       destination: request.destination,
       focus: `research:${request.focus}`,
-    });
+    })
   }),
   // The explicit declassification boundary (SUB-015): only the advisory
   // crosses to the parent; guide highlights stay in the child Thread.
@@ -252,12 +251,12 @@ export const destinationResearchDelegation = Subagent.make("delegate_destination
       }),
     ),
   policy: destinationResearchPolicy,
-});
+})
 
 /** Total mapping from every expected child Run failure to the declared Tool failure (SUB-028). */
 export const mapResearchChildFailure = (failure: {
-  readonly _tag: string;
-}): DestinationResearchFailed => DestinationResearchFailed.make({ childErrorTag: failure._tag });
+  readonly _tag: string
+}): DestinationResearchFailed => DestinationResearchFailed.make({ childErrorTag: failure._tag })
 
 /** Runtime wiring: pair the immutable delegation with one explicit child Binding. */
 export const destinationResearchHandlersLayer = <ModelProvides, ModelRequires>(
@@ -272,149 +271,148 @@ export const destinationResearchHandlersLayer = <ModelProvides, ModelRequires>(
 ) =>
   Subagent.layer(destinationResearchDelegation, childBinding, {
     mapChildFailure: mapResearchChildFailure,
-  });
+  })
 
 // ---------------------------------------------------------------------------
 // Travel Coordinator: the parent Agent that delegates destination research.
 // ---------------------------------------------------------------------------
 
-export class ResearchMission extends Schema.Class<ResearchMission>("ResearchMission")({
+export class ResearchMission extends Schema.Class<ResearchMission>('ResearchMission')({
   request: Schema.NonEmptyString,
   candidates: Schema.Array(AirportCode).check(Schema.isMinLength(1)),
 }) {}
 
 export class DestinationRecommendation extends Schema.Class<DestinationRecommendation>(
-  "DestinationRecommendation",
+  'DestinationRecommendation',
 )({
   destination: AirportCode,
   summary: Schema.NonEmptyString,
 }) {}
 
 export class DestinationShortlist extends Schema.Class<DestinationShortlist>(
-  "DestinationShortlist",
+  'DestinationShortlist',
 )({
   recommendations: Schema.Array(DestinationRecommendation),
-  nextAction: Schema.Literal("review"),
+  nextAction: Schema.Literal('review'),
 }) {}
 
 /** Parent-only transcript markers used to prove child context isolation (SUB-006/015). */
-export const coordinatorConfidentialMarker = "coordinator-vault-7q42";
-export const missionConfidentialMarker = "traveler-dossier-19f";
+export const coordinatorConfidentialMarker = 'coordinator-vault-7q42'
+export const missionConfidentialMarker = 'traveler-dossier-19f'
 
-export const TravelCoordinatorToolkit = Toolkit.make(destinationResearchDelegation.tool);
+export const TravelCoordinatorToolkit = Toolkit.make(destinationResearchDelegation.tool)
 
-export const TravelCoordinator = Agent.make("travel-coordinator", {
+export const TravelCoordinator = Agent.make('travel-coordinator', {
   input: ResearchMission,
   output: DestinationShortlist,
   instructions: [
-    "You are the Effect Agent Travel Planner S1 delegation coordinator.",
+    'You are the Effect Agent Travel Planner S1 delegation coordinator.',
     `Coordinator-only context: ${coordinatorConfidentialMarker}.`,
-    "Call delegate_destination_research once per candidate in one Tool batch.",
-    "Return only a JSON shortlist built from the delegated findings. This is read-only planning.",
-  ].join("\n"),
+    'Call delegate_destination_research once per candidate in one Tool batch.',
+    'Return only a JSON shortlist built from the delegated findings. This is read-only planning.',
+  ].join('\n'),
   toolkit: TravelCoordinatorToolkit,
   policy: AgentPolicy.make({
     maxTurns: 2,
     maxToolCalls: 3,
-    maxDuration: "30 seconds",
+    maxDuration: '30 seconds',
     toolConcurrency: 3,
   }),
-  description:
-    "Coordinate bounded destination research through one declared attached delegation Tool.",
-});
+  description: 'Coordinate bounded destination research through one declared attached delegation Tool.',
+})
 
 export const researchMission = Schema.decodeSync(ResearchMission)({
   request: `Shortlist one September culture city; keep ${missionConfidentialMarker} inside the coordinator thread.`,
-  candidates: ["LHR", "CDG"],
-});
+  candidates: ['LHR', 'CDG'],
+})
 
 export const expectedDestinationShortlist = DestinationShortlist.make({
   recommendations: researchMission.candidates.map((destination) =>
     DestinationRecommendation.make({
       destination,
       summary: requireDestinationFacts(destination).advisory,
-    }),
+    })
   ),
-  nextAction: "review",
-});
+  nextAction: 'review',
+})
 
 // ---------------------------------------------------------------------------
 // Scripted turns (scenarios.ts conventions).
 // ---------------------------------------------------------------------------
 
-const scriptedUsage = { inputTokens: { total: 96 }, outputTokens: { total: 64 } };
+const scriptedUsage = { inputTokens: { total: 96 }, outputTokens: { total: 64 } }
 
 export interface DestinationResearchCall {
-  readonly id: string;
-  readonly destination: string;
-  readonly focus: string;
+  readonly id: string
+  readonly destination: string
+  readonly focus: string
 }
 
 /** One coordinator Turn that declares the given delegation Tool Calls in order. */
 export const coordinatorResearchTurn = (
   calls: ReadonlyArray<DestinationResearchCall>,
 ): ScriptedTurnInput => ({
-  _tag: "Stream",
+  _tag: 'Stream',
   parts: [
     ...calls.map((call) => ({
-      type: "tool-call" as const,
+      type: 'tool-call' as const,
       id: call.id,
-      name: "delegate_destination_research",
+      name: 'delegate_destination_research',
       params: { destination: call.destination, focus: call.focus },
     })),
-    { type: "finish" as const, reason: "tool-calls" as const, usage: scriptedUsage },
+    { type: 'finish' as const, reason: 'tool-calls' as const, usage: scriptedUsage },
   ],
-  termination: { _tag: "Complete" },
-});
+  termination: { _tag: 'Complete' },
+})
 
 /** The coordinator's final structured-output Turn. */
 export const coordinatorShortlistTurn = (shortlist: DestinationShortlist): ScriptedTurnInput => ({
-  _tag: "Stream",
+  _tag: 'Stream',
   parts: [
-    { type: "text-start", id: "shortlist" },
+    { type: 'text-start', id: 'shortlist' },
     {
-      type: "text-delta",
-      id: "shortlist",
+      type: 'text-delta',
+      id: 'shortlist',
       delta: JSON.stringify(Schema.encodeSync(DestinationShortlist)(shortlist)),
     },
-    { type: "text-end", id: "shortlist" },
-    { type: "finish", reason: "stop", usage: scriptedUsage },
+    { type: 'text-end', id: 'shortlist' },
+    { type: 'finish', reason: 'stop', usage: scriptedUsage },
   ],
-  termination: { _tag: "Complete" },
-});
+  termination: { _tag: 'Complete' },
+})
 
 /** Static researcher script for single-child tests: one guide lookup, then the report. */
 export const researcherHappyPathTurns = (
   destination: string,
 ): readonly [ScriptedTurnInput, ScriptedTurnInput] => [
   {
-    _tag: "Stream",
+    _tag: 'Stream',
     parts: [
       {
-        type: "tool-call",
+        type: 'tool-call',
         id: `lookup-${destination}`,
-        name: "lookup_destination",
+        name: 'lookup_destination',
         params: { destination },
       },
-      { type: "finish", reason: "tool-calls", usage: scriptedUsage },
+      { type: 'finish', reason: 'tool-calls', usage: scriptedUsage },
     ],
-    termination: { _tag: "Complete" },
+    termination: { _tag: 'Complete' },
   },
   {
-    _tag: "Stream",
+    _tag: 'Stream',
     parts: [
-      { type: "text-start", id: "destination-report" },
+      { type: 'text-start', id: 'destination-report' },
       {
-        type: "text-delta",
-        id: "destination-report",
+        type: 'text-delta',
+        id: 'destination-report',
         delta: encodedDestinationReport(destination),
       },
-      { type: "text-end", id: "destination-report" },
-      { type: "finish", reason: "stop", usage: scriptedUsage },
+      { type: 'text-end', id: 'destination-report' },
+      { type: 'finish', reason: 'stop', usage: scriptedUsage },
     ],
-    termination: { _tag: "Complete" },
+    termination: { _tag: 'Complete' },
   },
-];
+]
 
 // ---------------------------------------------------------------------------
 // Destination-keyed researcher model for parallel-children tests.
@@ -426,35 +424,35 @@ export const researcherHappyPathTurns = (
  */
 export interface DestinationResearcherControls {
   /** Await the first model request of the child researching this destination. */
-  readonly awaitStarted: (destination: string) => Effect.Effect<void>;
+  readonly awaitStarted: (destination: string) => Effect.Effect<void>
   /** Allow the child researching this destination to produce its final report. */
-  readonly release: (destination: string) => Effect.Effect<void>;
+  readonly release: (destination: string) => Effect.Effect<void>
   /** JSON-encoded first-Turn child prompts in arrival order (isolation evidence). */
-  readonly prompts: Effect.Effect<ReadonlyArray<string>>;
+  readonly prompts: Effect.Effect<ReadonlyArray<string>>
 }
 
 interface ResearcherGates {
-  readonly started: Deferred.Deferred<void>;
-  readonly release: Deferred.Deferred<void>;
+  readonly started: Deferred.Deferred<void>
+  readonly release: Deferred.Deferred<void>
 }
 
 const researcherLookupParts = (destination: string): ReadonlyArray<Response.StreamPartEncoded> => [
   {
-    type: "tool-call",
+    type: 'tool-call',
     id: `lookup-${destination}`,
-    name: "lookup_destination",
+    name: 'lookup_destination',
     params: { destination },
     providerExecuted: false,
   },
-  { type: "finish", reason: "tool-calls", usage: scriptedUsage },
-];
+  { type: 'finish', reason: 'tool-calls', usage: scriptedUsage },
+]
 
 const researcherReportParts = (destination: string): ReadonlyArray<Response.StreamPartEncoded> => [
-  { type: "text-start", id: "destination-report" },
-  { type: "text-delta", id: "destination-report", delta: encodedDestinationReport(destination) },
-  { type: "text-end", id: "destination-report" },
-  { type: "finish", reason: "stop", usage: scriptedUsage },
-];
+  { type: 'text-start', id: 'destination-report' },
+  { type: 'text-delta', id: 'destination-report', delta: encodedDestinationReport(destination) },
+  { type: 'text-end', id: 'destination-report' },
+  { type: 'finish', reason: 'stop', usage: scriptedUsage },
+]
 
 /**
  * Build a deterministic researcher Model whose per-child behavior is keyed by
@@ -463,83 +461,80 @@ const researcherReportParts = (destination: string): ReadonlyArray<Response.Stre
  * caller's `release` before writing the report. Each child Run builds the
  * Model Layer inside its own scope.
  */
-export const makeDestinationResearcherModel = Effect.fnUntraced(function* (
+export const makeDestinationResearcherModel = Effect.fnUntraced(function*(
   destinations: ReadonlyArray<string>,
 ) {
-  const prompts = yield* Ref.make<ReadonlyArray<string>>([]);
-  const gates = new Map<string, ResearcherGates>();
+  const prompts = yield* Ref.make<ReadonlyArray<string>>([])
+  const gates = new Map<string, ResearcherGates>()
 
   for (const destination of destinations) {
     gates.set(destination, {
       started: yield* Deferred.make<void>(),
       release: yield* Deferred.make<void>(),
-    });
+    })
   }
 
   const gatesFor = (destination: string): Effect.Effect<ResearcherGates> =>
     Effect.suspend(() => {
-      const entry = gates.get(destination);
+      const entry = gates.get(destination)
 
       return entry === undefined
-        ? // oxlint-disable-next-line effect/no-native-error -- Missing fixture gate is a native test assertion defect.
-          Effect.die(new Error(`No researcher gates exist for destination ${destination}`))
-        : Effect.succeed(entry);
-    });
+        // oxlint-disable-next-line effect/no-native-error -- Missing fixture gate is a native test assertion defect.
+        ? Effect.die(new Error(`No researcher gates exist for destination ${destination}`))
+        : Effect.succeed(entry)
+    })
 
   const controls: DestinationResearcherControls = {
-    awaitStarted: (destination) =>
-      gatesFor(destination).pipe(Effect.flatMap((entry) => Deferred.await(entry.started))),
+    awaitStarted: (destination) => gatesFor(destination).pipe(Effect.flatMap((entry) => Deferred.await(entry.started))),
     release: (destination) =>
       gatesFor(destination).pipe(
         Effect.flatMap((entry) => Deferred.succeed(entry.release, undefined)),
         Effect.asVoid,
       ),
     prompts: Ref.get(prompts),
-  };
+  }
 
   const model = Model.make(
-    "scripted",
-    "destination-researcher-scripted",
+    'scripted',
+    'destination-researcher-scripted',
     Layer.effect(
       LanguageModel.LanguageModel,
-      Effect.gen(function* () {
-        const turn = yield* Ref.make(0);
+      Effect.gen(function*() {
+        const turn = yield* Ref.make(0)
 
         return yield* LanguageModel.make({
           generateText: () => Effect.succeed([]),
           streamText: (options) =>
             Stream.unwrap(
-              Effect.gen(function* () {
-                const promptJson = JSON.stringify(options.prompt.content);
+              Effect.gen(function*() {
+                const promptJson = JSON.stringify(options.prompt.content)
 
-                const destination = destinations.find((candidate) =>
-                  promptJson.includes(candidate),
-                );
+                const destination = destinations.find((candidate) => promptJson.includes(candidate))
 
                 if (destination === undefined) {
                   return yield* Effect.die(
                     // oxlint-disable-next-line effect/no-native-error -- Deterministic model fixture assertion remains a native defect.
-                    new Error("The researcher prompt names no scripted destination"),
-                  );
+                    new Error('The researcher prompt names no scripted destination'),
+                  )
                 }
-                const entry = yield* gatesFor(destination);
-                const index = yield* Ref.getAndUpdate(turn, (value) => value + 1);
+                const entry = yield* gatesFor(destination)
+                const index = yield* Ref.getAndUpdate(turn, (value) => value + 1)
 
                 if (index === 0) {
-                  yield* Ref.update(prompts, (previous) => [...previous, promptJson]);
-                  yield* Deferred.succeed(entry.started, undefined);
+                  yield* Ref.update(prompts, (previous) => [...previous, promptJson])
+                  yield* Deferred.succeed(entry.started, undefined)
 
-                  return Stream.fromIterable(researcherLookupParts(destination));
+                  return Stream.fromIterable(researcherLookupParts(destination))
                 }
-                yield* Deferred.await(entry.release);
+                yield* Deferred.await(entry.release)
 
-                return Stream.fromIterable(researcherReportParts(destination));
+                return Stream.fromIterable(researcherReportParts(destination))
               }),
             ),
-        });
+        })
       }),
     ),
-  );
+  )
 
-  return { controls, model };
-});
+  return { controls, model }
+})

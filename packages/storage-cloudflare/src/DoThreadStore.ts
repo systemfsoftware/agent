@@ -1,71 +1,60 @@
-import * as BrowserCrypto from "@effect/platform-browser/BrowserCrypto";
-import * as SqliteClient from "@effect/sql-sqlite-do/SqliteClient";
+import * as BrowserCrypto from '@effect/platform-browser/BrowserCrypto'
+import * as SqliteClient from '@effect/sql-sqlite-do/SqliteClient'
 import {
   formatObservationOffset,
   makeObservationOffsetParser,
-} from "@yielded/agent-storage-sql/sql-observation-offset";
-import { makeSqlThreadImport } from "@yielded/agent-storage-sql/sql-thread-import";
+} from '@systemfsoftware/agent-storage-sql/sql-observation-offset'
+import { makeSqlThreadImport } from '@systemfsoftware/agent-storage-sql/sql-thread-import'
+import { makeSelectedReads, SelectedReadOwner } from '@systemfsoftware/agent-storage-sql/sql-thread-native-reads'
+import { decodeExportRecordJson } from '@systemfsoftware/agent/record-format'
+import { CanonicalRecordEnvelope, CanonicalSequence, ObservationOffset } from '@systemfsoftware/agent/records'
+import { StorageOwner } from '@systemfsoftware/agent/run-storage'
+import { SqlStorageOwner } from '@systemfsoftware/agent/sql-storage-owner'
+import { MAX_ARCHIVE_RANGE_PAGE } from '@systemfsoftware/agent/thread-archive-range'
+import { ThreadImport } from '@systemfsoftware/agent/thread-import'
 import {
-  makeSelectedReads,
-  SelectedReadOwner,
-} from "@yielded/agent-storage-sql/sql-thread-native-reads";
-import { decodeExportRecordJson } from "@yielded/agent/record-format";
-import {
-  CanonicalRecordEnvelope,
-  CanonicalSequence,
-  ObservationOffset,
-} from "@yielded/agent/records";
-import { StorageOwner } from "@yielded/agent/run-storage";
-import { SqlStorageOwner } from "@yielded/agent/sql-storage-owner";
-import { MAX_ARCHIVE_RANGE_PAGE } from "@yielded/agent/thread-archive-range";
-import { ThreadImport } from "@yielded/agent/thread-import";
-import {
-  type ThreadExportRequest,
   AppendConflict,
+  type AppendRequest,
+  PreparedAppend,
+  type ThreadExportRequest,
   ThreadMaterialization,
   ThreadNotMaterialized,
   ThreadObservation,
+  ThreadReader,
   ThreadReadRequest,
   ThreadStore,
-  ThreadReader,
-  ThreadStoreError,
   ThreadStoreDiagnostic,
+  ThreadStoreError,
   ThreadTail,
   ThreadTailRequest,
-  type AppendRequest,
-  PreparedAppend,
-} from "@yielded/agent/thread-store";
-import { checkExportSource } from "@yielded/agent/thread-transfer";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
-import * as CryptoDigest from "effect/crypto/Digest";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
-import * as SqlClientService from "effect/sql/SqlClient";
-import * as SqlError from "effect/sql/SqlError";
-import * as Stream from "effect/Stream";
+} from '@systemfsoftware/agent/thread-store'
+import { checkExportSource } from '@systemfsoftware/agent/thread-transfer'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
+import * as CryptoDigest from 'effect/crypto/Digest'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Ref from 'effect/Ref'
+import * as Schema from 'effect/Schema'
+import * as SqlClientService from 'effect/sql/SqlClient'
+import * as SqlError from 'effect/sql/SqlError'
+import * as Stream from 'effect/Stream'
 
+import { DEFAULT_MAX_STORED_VALUE_BYTES, DoStorageConfig, DoStorageConfigValue } from './DoStorageConfig'
 import {
-  DEFAULT_MAX_STORED_VALUE_BYTES,
-  DoStorageConfig,
-  DoStorageConfigValue,
-} from "./DoStorageConfig.ts";
-import {
-  type DoStorageCompatibilityError,
   DoAppendConflict,
-  type DoStorageFailpointLocation,
+  type DoStorageCompatibilityError,
   DoStorageCorruptionError,
   DoStorageError,
-} from "./DoStorageError.ts";
-import { DoStorageFailpoint, type DoStorageFailpointHandler } from "./DoStorageFailpoint.ts";
-import { DO_OFFSET_PREFIX, prepareCanonicalAppend } from "./internal/canonical-append.ts";
-import { initializeDoJournal, RawReadRequest, type DoJournal } from "./internal/do-journal.ts";
-import { readDoStorageHeader } from "./internal/migrations.ts";
-import { invalidateOwnedState, ownedState } from "./internal/owned-state.ts";
-import { makePromptCheckpoints, promptCheckpointPrefix } from "./internal/prompt-checkpoint.ts";
-import { isAppendContention, withStorageSpan } from "./internal/storage-span.ts";
+  type DoStorageFailpointLocation,
+} from './DoStorageError'
+import { DoStorageFailpoint, type DoStorageFailpointHandler } from './DoStorageFailpoint'
+import { DO_OFFSET_PREFIX, prepareCanonicalAppend } from './internal/canonical-append'
+import { type DoJournal, initializeDoJournal, RawReadRequest } from './internal/do-journal'
+import { readDoStorageHeader } from './internal/migrations'
+import { invalidateOwnedState, ownedState } from './internal/owned-state'
+import { makePromptCheckpoints, promptCheckpointPrefix } from './internal/prompt-checkpoint'
+import { isAppendContention, withStorageSpan } from './internal/storage-span'
 
 /**
  * Convenience-layer construction options. `storage` is the Durable Object's own
@@ -73,37 +62,37 @@ import { isAppendContention, withStorageSpan } from "./internal/storage-span.ts"
  * through Layers; this package never imports `cloudflare:workers`).
  */
 export interface DoStorageOptions {
-  readonly storage: DurableObjectStorage;
-  readonly observationPollInterval?: number | undefined;
+  readonly storage: DurableObjectStorage
+  readonly observationPollInterval?: number | undefined
   /**
    * Maximum bytes for any single stored value; must stay under the platform's 2 MB
    * per-value limit. Defaults to `DEFAULT_MAX_STORED_VALUE_BYTES`.
    */
-  readonly maxStoredValueBytes?: number | undefined;
+  readonly maxStoredValueBytes?: number | undefined
   /**
    * Audit journal payloads, ownership, and batch coverage in bounded pages on open, including
    * orphan rows and rows outside declared ranges. Defaults to false. Full reads validate
    * canonical records; readPrompt trusts write-time validation of the omitted fields.
    */
-  readonly verifyOnOpen?: boolean | undefined;
-  readonly failpoint?: DoStorageFailpointHandler | undefined;
+  readonly verifyOnOpen?: boolean | undefined
+  readonly failpoint?: DoStorageFailpointHandler | undefined
 }
 
 export type DoStorageInitializationError =
   | DoStorageCompatibilityError
   | DoStorageCorruptionError
-  | DoStorageError;
+  | DoStorageError
 
-const ZERO_CANONICAL_SEQUENCE = Schema.decodeSync(CanonicalSequence)(0);
-const isDoAppendConflict = Schema.is(DoAppendConflict);
+const ZERO_CANONICAL_SEQUENCE = Schema.decodeSync(CanonicalSequence)(0)
+const isDoAppendConflict = Schema.is(DoAppendConflict)
 // Reuse the same AST/parser across reads. Reconstructing a JSON codec per row
 // defeats Schema's parser cache and repeatedly walks the canonical union.
-const decodeCanonicalRecord = decodeExportRecordJson;
+const decodeCanonicalRecord = decodeExportRecordJson
 
-const decodeThreadMaterializationType = Schema.decodeEffect(Schema.toType(ThreadMaterialization));
-const decodeThreadReadRequestType = Schema.decodeEffect(Schema.toType(ThreadReadRequest));
-const decodeThreadTailRequestType = Schema.decodeEffect(Schema.toType(ThreadTailRequest));
-const decodeStorageConfig = Schema.decodeEffect(DoStorageConfigValue);
+const decodeThreadMaterializationType = Schema.decodeEffect(Schema.toType(ThreadMaterialization))
+const decodeThreadReadRequestType = Schema.decodeEffect(Schema.toType(ThreadReadRequest))
+const decodeThreadTailRequestType = Schema.decodeEffect(Schema.toType(ThreadTailRequest))
+const decodeStorageConfig = Schema.decodeEffect(DoStorageConfigValue)
 
 const storeError = (
   operation: string,
@@ -114,122 +103,122 @@ const storeError = (
     operation,
     message: error.message,
     ...(error.diagnostic === undefined ? {} : { diagnostic: error.diagnostic }),
-  });
+  })
 
 const schemaStoreError = (operation: string, error: Schema.SchemaError) =>
   ThreadStoreError.make({
     operation,
-    message: "A Thread storage value does not satisfy its schema",
+    message: 'A Thread storage value does not satisfy its schema',
     diagnostic: ThreadStoreDiagnostic.make({
       causeTag: error._tag,
       operation,
       issueTag: error.issue._tag,
     }),
-  });
+  })
 
-const parseOffset = makeObservationOffsetParser(DO_OFFSET_PREFIX, schemaStoreError);
+const parseOffset = makeObservationOffsetParser(DO_OFFSET_PREFIX, schemaStoreError)
 
-const envelopes = new WeakMap<object, CanonicalRecordEnvelope>();
+const envelopes = new WeakMap<object, CanonicalRecordEnvelope>()
 
-const decodeEnvelope = Effect.fnUntraced(function* (row: {
-  readonly batch_id: CanonicalRecordEnvelope["batchId"];
-  readonly thread_id: CanonicalRecordEnvelope["threadId"];
-  readonly record_json: string;
-  readonly sequence: CanonicalSequence;
+const decodeEnvelope = Effect.fnUntraced(function*(row: {
+  readonly batch_id: CanonicalRecordEnvelope['batchId']
+  readonly thread_id: CanonicalRecordEnvelope['threadId']
+  readonly record_json: string
+  readonly sequence: CanonicalSequence
 }) {
-  const cached = envelopes.get(row);
+  const cached = envelopes.get(row)
 
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) return cached
 
   const record = yield* decodeCanonicalRecord(row.record_json).pipe(
     Effect.mapError((error) =>
       ThreadStoreError.make({
-        operation: "decode canonical record",
-        message: "The canonical record does not satisfy its schema",
+        operation: 'decode canonical record',
+        message: 'The canonical record does not satisfy its schema',
         diagnostic: ThreadStoreDiagnostic.make({
           causeTag: error._tag,
-          operation: "decode canonical record",
-          decoder: "CanonicalRecord",
+          operation: 'decode canonical record',
+          decoder: 'CanonicalRecord',
           sequence: row.sequence,
           issueTag: error.issue._tag,
         }),
-      }),
+      })
     ),
     Effect.tapError((error) =>
       Effect.annotateCurrentSpan({
-        "storage.failure.operation": error.diagnostic?.operation,
-        "storage.failure.cause": error.diagnostic?.causeTag,
-        "storage.failure.decoder": error.diagnostic?.decoder,
-        "storage.failure.sequence": row.sequence,
-        "storage.failure.issue": error.diagnostic?.issueTag,
-      }),
+        'storage.failure.operation': error.diagnostic?.operation,
+        'storage.failure.cause': error.diagnostic?.causeTag,
+        'storage.failure.decoder': error.diagnostic?.decoder,
+        'storage.failure.sequence': row.sequence,
+        'storage.failure.issue': error.diagnostic?.issueTag,
+      })
     ),
-  );
+  )
 
-  const { thread_id: threadId, batch_id: batchId } = row;
+  const { thread_id: threadId, batch_id: batchId } = row
 
   const offset = ObservationOffset.make(
     formatObservationOffset(DO_OFFSET_PREFIX, threadId, row.sequence),
-  );
+  )
 
   const envelope = CanonicalRecordEnvelope.make(
     { threadId, batchId, sequence: row.sequence, offset, record },
     { disableChecks: true },
-  );
+  )
 
-  envelopes.set(row, envelope);
+  envelopes.set(row, envelope)
 
-  return envelope;
-});
+  return envelope
+})
 
-const requireThread = Effect.fnUntraced(function* (
+const requireThread = Effect.fnUntraced(function*(
   journal: DoJournal,
-  threadId: ThreadMaterialization["threadId"],
+  threadId: ThreadMaterialization['threadId'],
 ) {
   const rows = yield* journal
     .getThread(threadId)
-    .pipe(Effect.mapError((error) => storeError("read thread", error)));
+    .pipe(Effect.mapError((error) => storeError('read thread', error)))
 
   if (rows.length === 0) {
-    return yield* ThreadNotMaterialized.make({ threadId });
+    return yield* ThreadNotMaterialized.make({ threadId })
   }
 
-  return rows[0];
-});
+  return rows[0]
+})
 
 /** Audit excluded rows before paging owners and bounded ranges; never collect Thread payloads. */
-const decodeStartupPayloads = Effect.fnUntraced(function* (journal: DoJournal) {
-  yield* journal.archiveRanges.verifyCoverage;
-  let afterThreadId: string | undefined;
+const decodeStartupPayloads = Effect.fnUntraced(function*(journal: DoJournal) {
+  yield* journal.archiveRanges.verifyCoverage
+  let afterThreadId: string | undefined
 
   while (true) {
-    const owners = yield* journal.archiveRanges.threadPage(afterThreadId);
+    const owners = yield* journal.archiveRanges.threadPage(afterThreadId)
 
     for (const owner of owners) {
-      yield* journal.archiveRanges.verifyThread(owner.thread_id);
-      afterThreadId = owner.thread_id;
+      yield* journal.archiveRanges.verifyThread(owner.thread_id)
+      afterThreadId = owner.thread_id
     }
-    if (owners.length < MAX_ARCHIVE_RANGE_PAGE) break;
+    if (owners.length < MAX_ARCHIVE_RANGE_PAGE) break
   }
-});
+})
 
-const makeServices = Effect.fnUntraced(function* () {
-  const config = yield* DoStorageConfig;
-  const failpoint = yield* DoStorageFailpoint;
-  const sql = yield* SqlClientService.SqlClient;
-  const crypto = yield* CryptoDigest.Digest;
-  const journal = yield* initializeDoJournal(sql, failpoint.hit, config.maxStoredValueBytes);
+const makeServices = Effect.fnUntraced(function*() {
+  const config = yield* DoStorageConfig
+  const failpoint = yield* DoStorageFailpoint
+  const sql = yield* SqlClientService.SqlClient
+  const crypto = yield* CryptoDigest.Digest
+  const journal = yield* initializeDoJournal(sql, failpoint.hit, config.maxStoredValueBytes)
 
   if (config.verifyOnOpen) {
     yield* journal.state.read(decodeStartupPayloads(journal)).pipe(
       Effect.mapError((cause) =>
         DoStorageCorruptionError.make({
-          table: "effect_agent_journal_ranges",
-          rowKey: "verification",
+          table: 'effect_agent_journal_ranges',
+          rowKey: 'verification',
           message: cause.message,
-        }),
+        })
       ),
-    );
+    )
   }
 
   const hitFailpoint = (
@@ -237,34 +226,34 @@ const makeServices = Effect.fnUntraced(function* () {
   ): Effect.Effect<void, ThreadStoreError> =>
     failpoint
       .hit(location)
-      .pipe(Effect.mapError((error) => storeError(`storage failpoint ${location}`, error)));
+      .pipe(Effect.mapError((error) => storeError(`storage failpoint ${location}`, error)))
 
-  const materialize: ThreadStore["Service"]["materialize"] = Effect.fnUntraced(function* (
+  const materialize: ThreadStore['Service']['materialize'] = Effect.fnUntraced(function*(
     request: ThreadMaterialization,
   ) {
     const validated = yield* decodeThreadMaterializationType(request).pipe(
-      Effect.mapError((error) => schemaStoreError("validate materialization", error)),
-    );
+      Effect.mapError((error) => schemaStoreError('validate materialization', error)),
+    )
 
-    const now = yield* Clock.currentTimeMillis;
+    const now = yield* Clock.currentTimeMillis
 
-    yield* hitFailpoint("materialize:before");
+    yield* hitFailpoint('materialize:before')
     yield* journal
       .materialize(validated.threadId, new Date(now).toISOString())
-      .pipe(Effect.mapError((error) => storeError("materialize thread", error)));
-    yield* hitFailpoint("materialize:after");
-  }, withStorageSpan("DoThreadStore.materialize"));
+      .pipe(Effect.mapError((error) => storeError('materialize thread', error)))
+    yield* hitFailpoint('materialize:after')
+  }, withStorageSpan('DoThreadStore.materialize'))
 
-  const append: ThreadStore["Service"]["append"] = Effect.fnUntraced(
-    function* (request: AppendRequest) {
-      const validated = yield* PreparedAppend.capture(request);
-      const observed = yield* requireThread(journal, validated.threadId);
+  const append: ThreadStore['Service']['append'] = Effect.fnUntraced(
+    function*(request: AppendRequest) {
+      const validated = yield* PreparedAppend.capture(request)
+      const observed = yield* requireThread(journal, validated.threadId)
 
       const { raw: rawRequest } = yield* prepareCanonicalAppend(validated).pipe(
         Effect.provideService(CryptoDigest.Digest, crypto),
-      );
+      )
 
-      yield* hitFailpoint("append:before");
+      yield* hitFailpoint('append:before')
 
       const result = yield* journal.state.owner
         .withProgress(rawRequest.threadId, journal.append(rawRequest, observed))
@@ -273,52 +262,52 @@ const makeServices = Effect.fnUntraced(function* () {
             if (isDoAppendConflict(error)) {
               return error.actualTailSequence !== undefined
                 ? AppendConflict.make({
-                    threadId: validated.threadId,
-                    batchId: validated.batch.batchId,
-                    reason: error.reason,
-                    actualTailSequence: error.actualTailSequence,
-                  })
+                  threadId: validated.threadId,
+                  batchId: validated.batch.batchId,
+                  reason: error.reason,
+                  actualTailSequence: error.actualTailSequence,
+                })
                 : AppendConflict.make({
-                    threadId: validated.threadId,
-                    batchId: validated.batch.batchId,
-                    reason: error.reason,
-                  });
+                  threadId: validated.threadId,
+                  batchId: validated.batch.batchId,
+                  reason: error.reason,
+                })
             }
 
-            return error._tag === "ThreadStoreError"
+            return error._tag === 'ThreadStoreError'
               ? error
-              : storeError("append canonical batch", error);
+              : storeError('append canonical batch', error)
           }),
-        );
+        )
 
-      yield* hitFailpoint("append:after");
+      yield* hitFailpoint('append:after')
 
-      return result;
+      return result
     },
-    withStorageSpan("DoThreadStore.append", isAppendContention),
-  );
+    withStorageSpan('DoThreadStore.append', isAppendContention),
+  )
 
-  const loadRecords = Effect.fnUntraced(function* (request: RawReadRequest) {
+  const loadRecords = Effect.fnUntraced(function*(request: RawReadRequest) {
     const result = yield* journal
       .read(request)
-      .pipe(Effect.mapError((error) => storeError("read canonical records", error)));
+      .pipe(Effect.mapError((error) => storeError('read canonical records', error)))
 
     return {
       count: result.count,
       records: result.records.pipe(
-        Stream.mapError((error) => storeError("read canonical records", error)),
+        Stream.mapError((error) => storeError('read canonical records', error)),
         Stream.mapEffect(decodeEnvelope),
       ),
-    };
-  });
+    }
+  })
 
-  const readEffect = Effect.fnUntraced(function* (request: ThreadReadRequest) {
+  const readEffect = Effect.fnUntraced(function*(request: ThreadReadRequest) {
     const validated = yield* decodeThreadReadRequestType(request).pipe(
-      Effect.mapError((error) => schemaStoreError("validate thread read", error)),
-    );
+      Effect.mapError((error) => schemaStoreError('validate thread read', error)),
+    )
 
-    if ("selection" in validated) return Stream.fromIterable(yield* selectedReads.read(validated));
-    yield* requireThread(journal, validated.threadId);
+    if ('selection' in validated) return Stream.fromIterable(yield* selectedReads.read(validated))
+    yield* requireThread(journal, validated.threadId)
 
     const result = yield* loadRecords(
       RawReadRequest.make({
@@ -326,28 +315,28 @@ const makeServices = Effect.fnUntraced(function* () {
         fromSequenceExclusive: validated.afterSequence ?? ZERO_CANONICAL_SEQUENCE,
         limit: validated.limit,
       }),
-    );
+    )
 
-    return result.records;
-  });
+    return result.records
+  })
 
-  const read: ThreadStore["Service"]["read"] = (request) => Stream.unwrap(readEffect(request));
+  const read: ThreadStore['Service']['read'] = (request) => Stream.unwrap(readEffect(request))
 
-  const observeEffect = Effect.fnUntraced(function* (request: ThreadObservation) {
+  const observeEffect = Effect.fnUntraced(function*(request: ThreadObservation) {
     const validated = yield* Schema.decodeEffect(Schema.toType(ThreadObservation))(request).pipe(
-      Effect.mapError((error) => schemaStoreError("validate thread observation", error)),
-    );
+      Effect.mapError((error) => schemaStoreError('validate thread observation', error)),
+    )
 
-    yield* requireThread(journal, validated.threadId);
-    const initialSequence = yield* parseOffset(validated.threadId, validated.afterOffset);
-    const cursor = yield* Ref.make(initialSequence);
-    let polls = 0;
-    let emptyPolls = 0;
-    let deliveredRecords = 0;
+    yield* requireThread(journal, validated.threadId)
+    const initialSequence = yield* parseOffset(validated.threadId, validated.afterOffset)
+    const cursor = yield* Ref.make(initialSequence)
+    let polls = 0
+    let emptyPolls = 0
+    let deliveredRecords = 0
 
-    const poll = Effect.fnUntraced(function* () {
-      polls++;
-      const fromSequenceExclusive = yield* Ref.get(cursor);
+    const poll = Effect.fnUntraced(function*() {
+      polls++
+      const fromSequenceExclusive = yield* Ref.get(cursor)
 
       const result = yield* loadRecords(
         RawReadRequest.make({
@@ -355,40 +344,40 @@ const makeServices = Effect.fnUntraced(function* () {
           fromSequenceExclusive,
           limit: 1_024,
         }),
-      );
+      )
 
       if (result.count === 0) {
-        emptyPolls++;
-        yield* Effect.sleep(config.observationPollInterval);
+        emptyPolls++
+        yield* Effect.sleep(config.observationPollInterval)
 
-        return Stream.empty;
+        return Stream.empty
       }
 
       return result.records.pipe(
         Stream.tap((record) => {
-          deliveredRecords++;
+          deliveredRecords++
 
-          return Ref.set(cursor, record.sequence);
+          return Ref.set(cursor, record.sequence)
         }),
-      );
-    });
+      )
+    })
 
     return Stream.fromEffectRepeat(poll()).pipe(
       Stream.flatten,
       Stream.ensuring(
         Effect.suspend(() =>
           Effect.annotateCurrentSpan({
-            "effect_agent.observation.polls": polls,
-            "effect_agent.observation.empty_polls": emptyPolls,
-            "effect_agent.observation.records": deliveredRecords,
-          }),
+            'effect_agent.observation.polls': polls,
+            'effect_agent.observation.empty_polls': emptyPolls,
+            'effect_agent.observation.records': deliveredRecords,
+          })
         ),
       ),
-    );
-  });
+    )
+  })
 
-  const observe: ThreadStore["Service"]["observe"] = (request) =>
-    Stream.unwrap(observeEffect(request)).pipe(Stream.withSpan("DoThreadStore.observe"));
+  const observe: ThreadStore['Service']['observe'] = (request) =>
+    Stream.unwrap(observeEffect(request)).pipe(Stream.withSpan('DoThreadStore.observe'))
 
   const transfer = yield* makeSqlThreadImport({
     owner: journal.state.owner,
@@ -396,46 +385,47 @@ const makeServices = Effect.fnUntraced(function* () {
     maxValueBytes: config.maxStoredValueBytes,
     // Import establishes a new sequence space; discard derivatives in this same transaction.
     afterImport: Effect.fnUntraced(
-      function* ({ result }) {
-        const prefix = promptCheckpointPrefix(result.threadId);
+      function*({ result }) {
+        const prefix = promptCheckpointPrefix(result.threadId)
 
-        yield* sql`DELETE FROM effect_agent_meta WHERE key >= ${prefix} AND key < ${prefix + "~"}`;
+        yield* sql`DELETE FROM effect_agent_meta WHERE key >= ${prefix} AND key < ${prefix + '~'}`
         // Closed imported history must not emit historical lifecycle notifications again.
-        if (journal.lifecycle !== undefined)
-          yield* sql`INSERT INTO effect_agent_lifecycle_cursors(thread_id, through_sequence) VALUES (${result.threadId}, ${result.tailSequence})`;
+        if (journal.lifecycle !== undefined) {
+          yield* sql`INSERT INTO effect_agent_lifecycle_cursors(thread_id, through_sequence) VALUES (${result.threadId}, ${result.tailSequence})`
+        }
       },
       (effect) =>
         effect.pipe(
-          Effect.catchTag("SqlError", (cause) => storeError("rebuild imported derivatives", cause)),
+          Effect.catchTag('SqlError', (cause) => storeError('rebuild imported derivatives', cause)),
         ),
     ),
-    afterThreadRead: hitFailpoint("export:after-thread-read"),
+    afterThreadRead: hitFailpoint('export:after-thread-read'),
     read: (body) =>
       journal.owner.transaction(body).pipe(
         Effect.provideService(SqlClientService.SqlClient, sql),
-        Effect.catchIf(SqlError.isSqlError, (cause) => storeError("export transaction", cause)),
+        Effect.catchIf(SqlError.isSqlError, (cause) => storeError('export transaction', cause)),
       ),
     write: (body) =>
       journal.owner.transaction(body.pipe(Effect.tap(() => journal.state.invalidate))).pipe(
         Effect.provideService(SqlClientService.SqlClient, sql),
-        Effect.catchIf(SqlError.isSqlError, (cause) => storeError("import transaction", cause)),
+        Effect.catchIf(SqlError.isSqlError, (cause) => storeError('import transaction', cause)),
       ),
-  });
+  })
 
-  const inspectTail: ThreadStore["Service"]["inspectTail"] = Effect.fnUntraced(function* (
+  const inspectTail: ThreadStore['Service']['inspectTail'] = Effect.fnUntraced(function*(
     request: ThreadTailRequest,
   ) {
     const validated = yield* decodeThreadTailRequestType(request).pipe(
-      Effect.mapError((error) => schemaStoreError("validate tail inspection", error)),
-    );
+      Effect.mapError((error) => schemaStoreError('validate tail inspection', error)),
+    )
 
-    const thread = yield* requireThread(journal, validated.threadId);
+    const thread = yield* requireThread(journal, validated.threadId)
 
     return ThreadTail.make({
       threadId: validated.threadId,
       tailSequence: thread.tail_sequence,
-    });
-  });
+    })
+  })
 
   const selectedReads = yield* makeSelectedReads(decodeEnvelope).pipe(
     Effect.provideService(SelectedReadOwner, {
@@ -443,10 +433,10 @@ const makeServices = Effect.fnUntraced(function* () {
       tail: (threadId) =>
         journal.getThread(threadId).pipe(
           Effect.map((rows) => rows[0]),
-          Effect.mapError((error) => storeError("native thread tail", error)),
+          Effect.mapError((error) => storeError('native thread tail', error)),
         ),
     }),
-  );
+  )
 
   const threadStore = ThreadStore.of({
     archives: journal.archives,
@@ -473,13 +463,13 @@ const makeServices = Effect.fnUntraced(function* () {
     read,
     readPrompt: (request) => Stream.fromIterableEffect(selectedReads.readPrompt(request)),
     promptCheckpoints: makePromptCheckpoints(sql, journal, config.maxStoredValueBytes),
-  });
+  })
 
   return Context.make(ThreadStore, threadStore).pipe(
     Context.add(ThreadImport, transfer.importer),
     Context.add(StorageOwner, journal.state.owner),
-  );
-});
+  )
+})
 
 /**
  * Durable Object Thread Store implementation with configuration, failpoint, SQL, and
@@ -489,14 +479,14 @@ export const threadStoreLayer: Layer.Layer<
   ThreadStore | ThreadReader | ThreadImport | StorageOwner,
   DoStorageInitializationError,
   DoStorageConfig | DoStorageFailpoint | SqlClientService.SqlClient | CryptoDigest.Digest
-> = ThreadReader.layer().pipe(Layer.provideMerge(Layer.effectContext(makeServices())));
+> = ThreadReader.layer().pipe(Layer.provideMerge(Layer.effectContext(makeServices())))
 
 /**
  * Share one initialized journal between local storage ports in one Object build. Provide
  * this beneath both ports and above their common SQL, owner, configuration, failpoint,
  * progress and lifecycle providers. Standalone ports initialize their own journal.
  */
-export { initializedDoJournalLayer as journalLayer } from "./internal/do-journal.ts";
+export { initializedDoJournalLayer as journalLayer } from './internal/do-journal'
 
 /**
  * Validated Durable Object storage configuration Layer with the documented defaults applied.
@@ -515,12 +505,12 @@ export const storageConfigLayer = (
       Effect.mapError((error) =>
         DoStorageError.make({
           cause: error,
-          operation: "configure Durable Object storage",
+          operation: 'configure Durable Object storage',
           message: error.message,
-        }),
+        })
       ),
     ),
-  );
+  )
 
 /** The failpoint Layer selected by convenience options: explicit handler or the no-op default. */
 export const storageFailpointLayer = (
@@ -528,7 +518,7 @@ export const storageFailpointLayer = (
 ): Layer.Layer<DoStorageFailpoint> =>
   options.failpoint === undefined
     ? DoStorageFailpoint.layer
-    : Layer.succeed(DoStorageFailpoint)({ hit: options.failpoint });
+    : Layer.succeed(DoStorageFailpoint)({ hit: options.failpoint })
 
 /**
  * A composition-root convenience Layer for canonical Threads inside one Durable Object,
@@ -553,64 +543,60 @@ export const layer = (
             BrowserCrypto.layer,
           ),
         ),
-      ),
-    ),
-  ).pipe(Layer.provide(storageConfigLayer(options)));
+      )),
+  ).pipe(Layer.provide(storageConfigLayer(options)))
 
 /** Read a quiesced current-layout Object without initializing its layout or ownership. */
-export const exportThread = Effect.fn("DoThreadStore.exportThread")(function* (
-  options: Pick<DoStorageOptions, "storage">,
+export const exportThread = Effect.fn('DoThreadStore.exportThread')(function*(
+  options: Pick<DoStorageOptions, 'storage'>,
   request: ThreadExportRequest,
 ) {
-  yield* checkExportSource(request.threadId);
+  yield* checkExportSource(request.threadId)
 
-  return yield* Effect.gen(function* () {
-    const sql = yield* SqlClientService.SqlClient;
-    const state = yield* ownedState(sql);
+  return yield* Effect.gen(function*() {
+    const sql = yield* SqlClientService.SqlClient
+    const state = yield* ownedState(sql)
 
     return yield* state
       .transaction(
-        Effect.gen(function* () {
-          yield* readDoStorageHeader();
+        Effect.gen(function*() {
+          yield* readDoStorageHeader()
 
           const transfer = yield* makeSqlThreadImport({
             owner: state.owner,
             offsetPrefix: DO_OFFSET_PREFIX,
             read: (body) => body,
-            write: () => Effect.die("A read-only exporter cannot import"),
-          });
+            write: () => Effect.die('A read-only exporter cannot import'),
+          })
 
-          return yield* transfer.export(request);
+          return yield* transfer.export(request)
         }),
       )
       .pipe(
-        Effect.catchTag("SqlError", (cause) =>
+        Effect.catchTag('SqlError', (cause) =>
           DoStorageError.make({
-            operation: "export Thread snapshot",
+            operation: 'export Thread snapshot',
             message: cause.message,
             cause,
-          }),
-        ),
-      );
+          })),
+      )
   }).pipe(
     Effect.provide(
       Layer.merge(SqliteClient.layer({ storage: options.storage }), BrowserCrypto.layer),
     ),
-  );
-});
+  )
+})
 
 /**
  * Discard the Object's derived thread and ledger state after direct SQL maintenance.
  * Quiesce port operations during the raw write and invalidation, and enroll the write with
  * the host mutation gate. Ordinary ThreadStore/SubmissionLedger writes maintain this view.
  */
-export const invalidate = invalidateOwnedState;
+export const invalidate = invalidateOwnedState
 
 /** Share the Object's transaction gate with owner-local SQL Memory compositions. */
 export const sqlOwnerLayer = Layer.effectContext(
   Effect.flatMap(SqlClientService.SqlClient, ownedState).pipe(
-    Effect.map((state) =>
-      Context.make(SqlStorageOwner, state).pipe(Context.add(StorageOwner, state.owner)),
-    ),
+    Effect.map((state) => Context.make(SqlStorageOwner, state).pipe(Context.add(StorageOwner, state.owner))),
   ),
-);
+)

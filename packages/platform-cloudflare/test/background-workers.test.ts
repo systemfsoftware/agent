@@ -1,265 +1,265 @@
-import * as BrowserCrypto from "@effect/platform-browser/BrowserCrypto";
-import { AgentPolicy } from "@yielded/agent/agent-policy";
-import { DurableAgentRuntime } from "@yielded/agent/durable-agent-runtime";
-import type { SubmissionId } from "@yielded/agent/identifiers";
-import { MessageDeliveryStore } from "@yielded/agent/message-delivery";
-import { MessageAdmission, type MessageStatus } from "@yielded/agent/messaging";
-import * as Subagent from "@yielded/agent/subagent";
-import { SubagentHost } from "@yielded/agent/subagent-host";
+import * as BrowserCrypto from '@effect/platform-browser/BrowserCrypto'
+import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
+import { DurableAgentRuntime } from '@systemfsoftware/agent/durable-agent-runtime'
+import type { SubmissionId } from '@systemfsoftware/agent/identifiers'
+import { MessageDeliveryStore } from '@systemfsoftware/agent/message-delivery'
+import { MessageAdmission, type MessageStatus } from '@systemfsoftware/agent/messaging'
+import * as Subagent from '@systemfsoftware/agent/subagent'
+import { SubagentHost } from '@systemfsoftware/agent/subagent-host'
 import {
   ResolutionAbortSubmission,
   ResolutionCompletedWithResult,
   UnknownResolutionCommand,
-} from "@yielded/agent/submission-ledger";
-import { WorkerCompletion, WorkerUpdate } from "@yielded/agent/worker";
-import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { DurableObject } from "effect-cf";
-import * as Clock from "effect/Clock";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Deferred from "effect/Deferred";
-import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as TestClock from "effect/testing/TestClock";
-import { expect, it } from "vite-plus/test";
+} from '@systemfsoftware/agent/submission-ledger'
+import { WorkerCompletion, WorkerUpdate } from '@systemfsoftware/agent/worker'
+import { DurableObject } from '@systemfsoftware/effect-cf'
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
+import * as Clock from 'effect/Clock'
+import * as SecureRandom from 'effect/crypto/SecureRandom'
+import * as Deferred from 'effect/Deferred'
+import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
+import * as TestClock from 'effect/testing/TestClock'
+import { afterEach, beforeEach, expect, it } from 'vitest'
 
-import { ThreadMaintenance } from "../src/Alarm.ts";
-import { CloudflareThreadClient } from "../src/CloudflareThreadClient.ts";
+import { ThreadMaintenance } from '../src/Alarm'
+import { CloudflareThreadClient } from '../src/CloudflareThreadClient'
 import {
+  backgroundReportGates,
+  backgroundReportingWorkers,
   backgroundSource,
-  independentBudgetSource,
-  independentBudgetWorkers,
-  independentBudgetGrants,
+  backgroundStandardReportSource,
+  backgroundUpdatePrompts,
+  backgroundUpdateSource,
+  backgroundUpdateStarts,
+  backgroundUpdateWorkers,
+  backgroundWakeDropPrefixes,
+  backgroundWorkers,
+  capturedConcurrency,
+  capturedPolicySource,
+  capturedPolicyWorkers,
+  customRuntimeThreads,
   independentBudgetAdmissionOutages,
   independentBudgetAuthorityCalls,
   independentBudgetGates,
-  backgroundWorkers,
-  backgroundWakeDropPrefixes,
-  backgroundStandardReportSource,
-  backgroundReportingWorkers,
-  backgroundReportGates,
-  capturedPolicySource,
-  capturedPolicyWorkers,
-  capturedConcurrency,
+  independentBudgetGrants,
+  independentBudgetSource,
+  independentBudgetWorkers,
   privateProgressRoutes,
-  customRuntimeThreads,
-  backgroundUpdateStarts,
-  backgroundUpdatePrompts,
-  backgroundUpdateSource,
-  backgroundUpdateWorkers,
   workerLaunchProbe,
-} from "./background-worker-fixture.ts";
+} from './background-worker-fixture'
 import {
+  alarmAttemptHolds,
+  armedEvictionsRemaining,
+  armRuntimeEviction,
   decodeIdempotencyKey,
   decodeThreadId,
-  TEST_PRINCIPAL,
-  submitOptions,
-  armRuntimeEviction,
-  armedEvictionsRemaining,
   maintenanceClocks,
-  alarmAttemptHolds,
-} from "./fixtures.ts";
+  submitOptions,
+  TEST_PRINCIPAL,
+} from './fixtures'
 import {
   allSettled,
   drainAlarmsUntil,
-  runClient,
-  stubFor,
+  forgetTouchedObjects,
+  quiesceTouchedObjects,
   readCanonical,
   readExecution,
+  runClient,
   scheduledAlarm,
-} from "./harness.ts";
-import {
-  armWorkerInputContention,
-  workerInputContentions,
-} from "./helpers/worker-input-contention.ts";
-import { droppedMessageWakes } from "./message-delivery-fixture.ts";
+  stubFor,
+} from './harness'
+import { armWorkerInputContention, workerInputContentions } from './helpers/worker-input-contention'
+import { droppedMessageWakes } from './message-delivery-fixture'
 
 const randomUUID = SecureRandom.SecureRandom.use((crypto) => crypto.uuidV4()).pipe(
   Effect.provide(BrowserCrypto.layer),
   Effect.orDie,
-);
+)
 
 const evict = async (thread: string) => {
   await runInDurableObject(stubFor(thread), (_instance, state) => {
-    state.abort("background worker test eviction");
-  }).catch(() => undefined);
-};
+    state.abort('background worker test eviction')
+  }).catch(() => undefined)
+}
 
 const withOwner = <A, E>(
   source: string,
-  use: (host: SubagentHost["Service"]) => Effect.Effect<A, E>,
+  use: (host: SubagentHost['Service']) => Effect.Effect<A, E>,
   sourceSubmissionId?: SubmissionId,
 ) =>
   runInDurableObject(stubFor(source), (instance) =>
     instance[DurableObject.RunSymbol](
-      Effect.gen(function* () {
-        const runtime = yield* DurableAgentRuntime;
+      Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
 
         const host = yield* runtime.workerHost({
           sourceThreadId: decodeThreadId(source),
           principal: TEST_PRINCIPAL,
           ...(sourceSubmissionId === undefined ? {} : { sourceSubmissionId }),
-        });
+        })
 
-        return yield* use(host);
+        return yield* use(host)
       }),
-    ),
-  );
+    ))
+
+beforeEach(forgetTouchedObjects)
+afterEach(quiesceTouchedObjects)
 
 // Requested proof seam: count actual cross-Object launch calls and pressure reads. Existing
 // lifecycle cases below retain authority, receipt, contention and eviction coverage.
-it("admits workers in one RPC and reads completions concurrently only at capacity", async ({
+it('admits workers in one RPC and reads completions concurrently only at capacity', async ({
   onTestFinished,
   signal,
 }) => {
-  const samples = [];
+  const samples = []
 
   for (let sample = 0; sample < 5; sample++) {
-    const source = `background-cf-independent-${crypto.randomUUID()}`;
+    const source = `background-cf-independent-${crypto.randomUUID()}`
 
     await runClient(
       Effect.flatMap(CloudflareThreadClient, (client) =>
         client.submit(
           { definition: independentBudgetSource },
-          { question: "initialize" },
-          submitOptions(source, "source"),
-        ),
-      ),
-    );
-    await drainAlarmsUntil(source, allSettled(source));
-    independentBudgetGrants.add(source);
-    backgroundWakeDropPrefixes.add("worker:");
-    droppedMessageWakes.add(source);
+          { question: 'initialize' },
+          submitOptions(source, 'source'),
+        )),
+    )
+    await drainAlarmsUntil(source, allSettled(source))
+    independentBudgetGrants.add(source)
+    backgroundWakeDropPrefixes.add('worker:')
+    droppedMessageWakes.add(source)
 
     const launch = (key: string) =>
       withOwner(source, (host) =>
         Subagent.start(
           independentBudgetWorkers,
           { question: `${source}:task:${key}` },
-          { idempotencyKey: decodeIdempotencyKey(key), budgetScope: "worker-run" },
-        ).pipe(Effect.provideService(SubagentHost, host)),
-      );
+          { idempotencyKey: decodeIdempotencyKey(key), budgetScope: 'worker-run' },
+        ).pipe(Effect.provideService(SubagentHost, host)))
 
-    const children: Array<Awaited<ReturnType<typeof launch>>> = [];
-    let pendingLaunch: ReturnType<typeof launch> | undefined;
-    let releaseReads = () => {};
-    let cleanupPromise: Promise<void> | undefined;
+    const children: Array<Awaited<ReturnType<typeof launch>>> = []
+    let pendingLaunch: ReturnType<typeof launch> | undefined
+    let releaseReads = () => {}
+    let cleanupPromise: Promise<void> | undefined
 
     const rememberChild = (child: Awaited<ReturnType<typeof launch>>) => {
       if (
         child.delivery.receipt !== null &&
         !children.some((existing) => existing.worker.threadId === child.worker.threadId)
-      )
-        children.push(child);
-    };
+      ) {
+        children.push(child)
+      }
+    }
 
     const invoke = async (key: string) => {
-      signal.throwIfAborted();
-      pendingLaunch = launch(key);
+      signal.throwIfAborted()
+      pendingLaunch = launch(key)
       try {
-        const result = await pendingLaunch;
+        const result = await pendingLaunch
 
-        rememberChild(result);
-        signal.throwIfAborted();
+        rememberChild(result)
+        signal.throwIfAborted()
 
-        return result;
+        return result
       } finally {
-        pendingLaunch = undefined;
+        pendingLaunch = undefined
       }
-    };
+    }
 
-    const release = () => releaseReads();
+    const release = () => releaseReads()
 
-    const cleanup = () =>
-      (cleanupPromise ??= (async () => {
-        release();
-        let failure: unknown;
+    const cleanup = () => (cleanupPromise ??= (async () => {
+      release()
+      let failure: unknown
 
+      try {
+        if (pendingLaunch !== undefined) rememberChild(await pendingLaunch)
+      } catch (cause) {
+        failure = cause
+      }
+      for (const child of children) {
         try {
-          if (pendingLaunch !== undefined) rememberChild(await pendingLaunch);
-        } catch (cause) {
-          failure = cause;
-        }
-        for (const child of children) {
-          try {
-            await withOwner(source, (host) =>
+          await withOwner(
+            source,
+            (host) =>
               Subagent.cancel(independentBudgetWorkers, child.worker, child.delivery.receipt!).pipe(
                 Effect.provideService(SubagentHost, host),
               ),
-            );
-            await drainAlarmsUntil(child.worker.threadId, allSettled(child.worker.threadId));
-            // Finish parent accounting before its foreign reads can enter the next sample's probe.
-            const acknowledgement = `worker-effects-resolved:${child.delivery.message.messageId}`;
+          )
+          await drainAlarmsUntil(child.worker.threadId, allSettled(child.worker.threadId))
+          // Finish parent accounting before its foreign reads can enter the next sample's probe.
+          const acknowledgement = `worker-effects-resolved:${child.delivery.message.messageId}`
 
-            await drainAlarmsUntil(source, async () =>
-              (await readCanonical(source)).some(
-                ({ record }) =>
-                  record.recordId === acknowledgement &&
-                  record.payload._tag === "WorkerInputCompleted" &&
-                  record.payload.effectsResolved === true &&
-                  record.payload.workerThreadId === child.worker.threadId,
-              ),
-            );
-          } catch (cause) {
-            failure ??= cause;
-          }
+          await drainAlarmsUntil(source, async () =>
+            (await readCanonical(source)).some(
+              ({ record }) =>
+                record.recordId === acknowledgement &&
+                record.payload._tag === 'WorkerInputCompleted' &&
+                record.payload.effectsResolved === true &&
+                record.payload.workerThreadId === child.worker.threadId,
+            ))
+        } catch (cause) {
+          failure ??= cause
         }
-        delete workerLaunchProbe.current;
-        independentBudgetGrants.delete(source);
-        independentBudgetAuthorityCalls.delete(source);
-        backgroundWakeDropPrefixes.delete("worker:");
-        droppedMessageWakes.delete(source);
-        signal.removeEventListener("abort", release);
-        if (failure !== undefined) throw failure;
-      })());
+      }
+      delete workerLaunchProbe.current
+      independentBudgetGrants.delete(source)
+      independentBudgetAuthorityCalls.delete(source)
+      backgroundWakeDropPrefixes.delete('worker:')
+      droppedMessageWakes.delete(source)
+      signal.removeEventListener('abort', release)
+      if (failure !== undefined) throw failure
+    })())
 
-    signal.addEventListener("abort", release, { once: true });
-    onTestFinished(cleanup);
+    signal.addEventListener('abort', release, { once: true })
+    onTestFinished(cleanup)
 
     const measure = async (key: string) => {
       const probe: NonNullable<typeof workerLaunchProbe.current> = {
         calls: [],
         activeReads: 0,
         maxActiveReads: 0,
-      };
+      }
 
-      if (key === "3") {
+      if (key === '3') {
         const entered = new Promise<void>((resolve) => {
-          releaseReads = resolve;
-        });
+          releaseReads = resolve
+        })
 
         probe.beforeCompletionRead = () => {
           // Hold the first real RPC until the second enters, regardless of arrival latency.
-          if (probe.activeReads === 2) releaseReads();
+          if (probe.activeReads === 2) releaseReads()
 
-          return entered;
-        };
+          return entered
+        }
       }
-      workerLaunchProbe.current = probe;
+      workerLaunchProbe.current = probe
       try {
-        const start = performance.now();
-        const result = await invoke(key);
-        const elapsedMs = performance.now() - start;
+        const start = performance.now()
+        const result = await invoke(key)
+        const elapsedMs = performance.now() - start
 
-        return { result, elapsedMs, ...probe };
+        return { result, elapsedMs, ...probe }
       } finally {
-        release();
-        delete workerLaunchProbe.current;
+        release()
+        delete workerLaunchProbe.current
       }
-    };
+    }
 
-    let primaryFailure: unknown;
+    let primaryFailure: unknown
 
     try {
-      const first = await measure("1");
-      const second = await measure("2");
-      const pressure = await measure("3");
-      const replay = await invoke("1");
+      const first = await measure('1')
+      const second = await measure('2')
+      const pressure = await measure('3')
+      const replay = await invoke('1')
 
-      expect(replay).toEqual(first.result);
-      expect(first.result.delivery.status).toBe("parked");
-      expect(second.result.delivery.status).toBe("parked");
-      expect(pressure.result.delivery.status).toBe("refused");
+      expect(replay).toEqual(first.result)
+      expect(first.result.delivery.status).toBe('parked')
+      expect(second.result.delivery.status).toBe('parked')
+      expect(pressure.result.delivery.status).toBe('refused')
       samples.push({
         first: { ms: first.elapsedMs, calls: first.calls },
         second: { ms: second.elapsedMs, calls: second.calls },
@@ -268,246 +268,246 @@ it("admits workers in one RPC and reads completions concurrently only at capacit
           calls: pressure.calls,
           maxActiveReads: pressure.maxActiveReads,
         },
-      });
+      })
     } catch (failure) {
-      primaryFailure = failure;
+      primaryFailure = failure
     } finally {
       try {
-        await cleanup();
+        await cleanup()
       } catch (failure) {
-        primaryFailure ??= failure;
+        primaryFailure ??= failure
       }
     }
-    if (primaryFailure !== undefined) throw primaryFailure;
+    if (primaryFailure !== undefined) throw primaryFailure
   }
-  console.log("worker launch budget", JSON.stringify(samples));
+  console.log('worker launch budget', JSON.stringify(samples))
   for (const sample of samples) {
-    expect(sample.first.calls).toHaveLength(1);
-    expect(sample.second.calls).toHaveLength(1);
-    expect(sample.pressure.calls).toHaveLength(2);
-    expect(sample.pressure.maxActiveReads).toBe(2);
+    expect(sample.first.calls).toHaveLength(1)
+    expect(sample.second.calls).toHaveLength(1)
+    expect(sample.pressure.calls).toHaveLength(2)
+    expect(sample.pressure.maxActiveReads).toBe(2)
   }
-}, 30_000);
+}, 30_000)
 
-it("delivers an accepted worker update before completion after eviction with only alarms and no wake hints", async () => {
-  const source = `background-cf-update-${crypto.randomUUID()}`;
+it(
+  'delivers an accepted worker update before completion after eviction with only alarms and no wake hints',
+  async () => {
+    const source = `background-cf-update-${crypto.randomUUID()}`
 
-  const sourceReceipt = await runClient(
-    Effect.flatMap(CloudflareThreadClient, (client) =>
-      client.submit(
-        { definition: backgroundUpdateSource },
-        { question: source },
-        submitOptions(source, "source"),
-      ),
-    ),
-  );
+    const sourceReceipt = await runClient(
+      Effect.flatMap(CloudflareThreadClient, (client) =>
+        client.submit(
+          { definition: backgroundUpdateSource },
+          { question: source },
+          submitOptions(source, 'source'),
+        )),
+    )
 
-  await drainAlarmsUntil(source, allSettled(source));
-  backgroundWakeDropPrefixes.add("worker:");
-  droppedMessageWakes.add(source);
+    await drainAlarmsUntil(source, allSettled(source))
+    backgroundWakeDropPrefixes.add('worker:')
+    droppedMessageWakes.add(source)
 
-  const started = await withOwner(
-    source,
-    (host) =>
-      Subagent.start(
-        backgroundUpdateWorkers,
-        { question: source },
-        { idempotencyKey: decodeIdempotencyKey("hotel") },
-      ).pipe(Effect.provideService(SubagentHost, host)),
-    sourceReceipt.submissionId,
-  );
-
-  droppedMessageWakes.add(started.worker.threadId);
-
-  const deliveries = () =>
-    runInDurableObject(stubFor(started.worker.threadId), (instance) =>
-      instance[DurableObject.RunSymbol](
-        Effect.flatMap(MessageDeliveryStore, (store) =>
-          store.list({ ownerThreadId: started.worker.threadId, limit: 100 }),
-        ),
-      ),
-    );
-
-  try {
-    armRuntimeEviction(started.worker.threadId, "update:after-canonical-append");
-    await evict(source);
-    backgroundUpdateStarts.add(source);
-    await drainAlarmsUntil(
-      started.worker.threadId,
-      async () => armedEvictionsRemaining(started.worker.threadId) === 0,
-    );
-    expect(armedEvictionsRemaining(started.worker.threadId)).toBe(0);
-    const interrupted = await readCanonical(started.worker.threadId);
-
-    const accepted = interrupted.flatMap(({ record }) =>
-      record.payload._tag === "AgentUpdateEmitted" ? [record.payload.update] : [],
-    );
-
-    expect(accepted).toHaveLength(1);
-    const interruptedExecution = Option.getOrThrow(await readExecution(started.delivery.receipt!));
-
-    expect(
-      interruptedExecution.operational.filter(({ payload }) => payload._tag === "RunCompleted"),
-    ).toHaveLength(0);
-
-    // The post-append failpoint already evicted the child. A second uncontrolled
-    // eviction could instead kill recovery's newly acquired delivery lease.
-    const recoveredAlarm = runDurableObjectAlarm(stubFor(started.worker.threadId)).catch(
-      () => false,
-    );
-
-    await expect
-      .poll(async () => (await deliveries()).items.some((row) => row.receipt !== null))
-      .toBe(true);
-    await drainAlarmsUntil(
+    const started = await withOwner(
       source,
-      async () =>
-        (await readCanonical(source)).filter(
-          ({ record }) => record.payload._tag === "SubmissionSettled",
-        ).length === 2,
-    );
-    const parent = await readCanonical(source);
+      (host) =>
+        Subagent.start(
+          backgroundUpdateWorkers,
+          { question: source },
+          { idempotencyKey: decodeIdempotencyKey('hotel') },
+        ).pipe(Effect.provideService(SubagentHost, host)),
+      sourceReceipt.submissionId,
+    )
 
-    const inputs = parent.flatMap(({ record }) =>
-      record.payload._tag === "UserInputRecorded" ? [record.payload] : [],
-    );
+    droppedMessageWakes.add(started.worker.threadId)
 
-    const update = Schema.decodeUnknownSync(WorkerUpdate)(inputs[1]?.messageAdmission);
+    const deliveries = () =>
+      runInDurableObject(stubFor(started.worker.threadId), (instance) =>
+        instance[DurableObject.RunSymbol](
+          Effect.flatMap(
+            MessageDeliveryStore,
+            (store) => store.list({ ownerThreadId: started.worker.threadId, limit: 100 }),
+          ),
+        ))
 
-    expect(update.worker).toEqual(started.worker);
-    expect(update.update).toEqual(accepted[0]);
-    expect(update.update.value).toEqual({ _tag: "AreaConcern", area: "Rosebank" });
-    expect(inputs[1]?.runId).not.toBe(inputs[0]?.runId);
-    expect(
-      parent.flatMap(({ record }) =>
-        record.payload._tag === "SubmissionSettled" ? [record.payload] : [],
-      ),
-    ).toMatchObject([{ outcome: "completed" }, { outcome: "completed" }]);
-    expect(backgroundUpdatePrompts.at(-1)).toContain("AreaConcern");
-    expect(backgroundUpdatePrompts.at(-1)).toContain(started.worker.threadId);
-    expect(
-      Option.getOrThrow(await readExecution(started.delivery.receipt!)).operational.filter(
-        ({ payload }) => payload._tag === "RunCompleted",
-      ),
-    ).toHaveLength(0);
-    expect((await deliveries()).items).toHaveLength(1);
-    await expect
-      .poll(
-        async () =>
-          (await readCanonical(started.worker.threadId))
-            .filter(
-              ({ record }) =>
-                record.payload._tag === "ToolCallSettled" &&
-                record.payload.toolCallId === "area-concern",
-            )
-            .map(({ record }) => record.payload),
-        // Alarm-driven recovery may outlive Vitest's default polling deadline.
-        { timeout: 5_000 },
+    try {
+      armRuntimeEviction(started.worker.threadId, 'update:after-canonical-append')
+      await evict(source)
+      backgroundUpdateStarts.add(source)
+      await drainAlarmsUntil(
+        started.worker.threadId,
+        async () => armedEvictionsRemaining(started.worker.threadId) === 0,
       )
-      .toMatchObject([{ toolCallId: "area-concern", result: { emitted: true }, isFailure: false }]);
-    expect(
-      (await readCanonical(started.worker.threadId)).filter(
-        ({ record }) => record.payload._tag === "ToolCallUnknown",
-      ),
-    ).toHaveLength(0);
-    // Recovery now resumes the deliberately open model. Cancel that live attempt
-    // before awaiting its alarm; accepted update delivery remains independent.
-    await withOwner(source, (host) =>
-      Subagent.cancel(backgroundUpdateWorkers, started.worker, started.delivery.receipt!).pipe(
-        Effect.provideService(SubagentHost, host),
-      ),
-    );
-    await recoveredAlarm;
-    await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId));
-    await drainAlarmsUntil(
-      started.worker.threadId,
-      async () =>
-        (await deliveries()).items.length === 2 &&
-        (await deliveries()).items.every((row) => row.receipt !== null),
-    );
-    await drainAlarmsUntil(
-      source,
-      async () =>
-        (await readCanonical(source)).filter(
-          ({ record }) => record.payload._tag === "SubmissionSettled",
-        ).length === 3,
-    );
-    const completed = await readCanonical(source);
+      expect(armedEvictionsRemaining(started.worker.threadId)).toBe(0)
+      const interrupted = await readCanonical(started.worker.threadId)
 
-    const completions = completed.flatMap(({ record }) =>
-      record.payload._tag === "UserInputRecorded" &&
-      Schema.is(WorkerCompletion)(record.payload.messageAdmission)
-        ? [record.payload.messageAdmission]
-        : [],
-    );
+      const accepted = interrupted.flatMap(({ record }) =>
+        record.payload._tag === 'AgentUpdateEmitted' ? [record.payload.update] : []
+      )
 
-    expect(completions).toHaveLength(1);
-    expect(completions[0]?.report.outcome).toBe("aborted");
-    // Regression: https://linear.app/reve-ai/issue/KOM-291
-    // Both the intermediate update and terminal report must receive a destination
-    // settlement acknowledgement without the reporting worker polling main.
-    expect((await deliveries()).items.map((row) => row.status)).toEqual(["processed", "processed"]);
-    const child = await readCanonical(started.worker.threadId);
+      expect(accepted).toHaveLength(1)
+      const interruptedExecution = Option.getOrThrow(await readExecution(started.delivery.receipt!))
 
-    expect(child.filter(({ record }) => record.payload._tag === "AgentUpdateEmitted")).toHaveLength(
-      1,
-    );
-    expect(
-      child.filter(({ record }) => record.payload._tag === "WorkerReportPrepared"),
-    ).toHaveLength(1);
-  } finally {
-    backgroundUpdateStarts.delete(source);
-    backgroundUpdatePrompts.length = 0;
-    backgroundWakeDropPrefixes.delete("worker:");
-    droppedMessageWakes.delete(source);
-    droppedMessageWakes.delete(started.worker.threadId);
-  }
-}, 20_000);
+      expect(
+        interruptedExecution.operational.filter(({ payload }) => payload._tag === 'RunCompleted'),
+      ).toHaveLength(0)
+
+      // The post-append failpoint already evicted the child. A second uncontrolled
+      // eviction could instead kill recovery's newly acquired delivery lease.
+      const recoveredAlarm = runDurableObjectAlarm(stubFor(started.worker.threadId)).catch(
+        () => false,
+      )
+
+      await expect
+        .poll(async () => (await deliveries()).items.some((row) => row.receipt !== null))
+        .toBe(true)
+      await drainAlarmsUntil(
+        source,
+        async () =>
+          (await readCanonical(source)).filter(
+            ({ record }) => record.payload._tag === 'SubmissionSettled',
+          ).length === 2,
+      )
+      const parent = await readCanonical(source)
+
+      const inputs = parent.flatMap(({ record }) => record.payload._tag === 'UserInputRecorded' ? [record.payload] : [])
+
+      const update = Schema.decodeUnknownSync(WorkerUpdate)(inputs[1]?.messageAdmission)
+
+      expect(update.worker).toEqual(started.worker)
+      expect(update.update).toEqual(accepted[0])
+      expect(update.update.value).toEqual({ _tag: 'AreaConcern', area: 'Rosebank' })
+      expect(inputs[1]?.runId).not.toBe(inputs[0]?.runId)
+      expect(
+        parent.flatMap(({ record }) => record.payload._tag === 'SubmissionSettled' ? [record.payload] : []),
+      ).toMatchObject([{ outcome: 'completed' }, { outcome: 'completed' }])
+      expect(backgroundUpdatePrompts.at(-1)).toContain('AreaConcern')
+      expect(backgroundUpdatePrompts.at(-1)).toContain(started.worker.threadId)
+      expect(
+        Option.getOrThrow(await readExecution(started.delivery.receipt!)).operational.filter(
+          ({ payload }) => payload._tag === 'RunCompleted',
+        ),
+      ).toHaveLength(0)
+      expect((await deliveries()).items).toHaveLength(1)
+      await expect
+        .poll(
+          async () =>
+            (await readCanonical(started.worker.threadId))
+              .filter(
+                ({ record }) =>
+                  record.payload._tag === 'ToolCallSettled' &&
+                  record.payload.toolCallId === 'area-concern',
+              )
+              .map(({ record }) => record.payload),
+          // Alarm-driven recovery may outlive Vitest's default polling deadline.
+          { timeout: 5_000 },
+        )
+        .toMatchObject([{ toolCallId: 'area-concern', result: { emitted: true }, isFailure: false }])
+      expect(
+        (await readCanonical(started.worker.threadId)).filter(
+          ({ record }) => record.payload._tag === 'ToolCallUnknown',
+        ),
+      ).toHaveLength(0)
+      // Recovery now resumes the deliberately open model. Cancel that live attempt
+      // before awaiting its alarm; accepted update delivery remains independent.
+      await withOwner(
+        source,
+        (host) =>
+          Subagent.cancel(backgroundUpdateWorkers, started.worker, started.delivery.receipt!).pipe(
+            Effect.provideService(SubagentHost, host),
+          ),
+      )
+      await recoveredAlarm
+      await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId))
+      await drainAlarmsUntil(
+        started.worker.threadId,
+        async () =>
+          (await deliveries()).items.length === 2 &&
+          (await deliveries()).items.every((row) => row.receipt !== null),
+      )
+      await drainAlarmsUntil(
+        source,
+        async () =>
+          (await readCanonical(source)).filter(
+            ({ record }) => record.payload._tag === 'SubmissionSettled',
+          ).length === 3,
+      )
+      const completed = await readCanonical(source)
+
+      const completions = completed.flatMap(({ record }) =>
+        record.payload._tag === 'UserInputRecorded' &&
+          Schema.is(WorkerCompletion)(record.payload.messageAdmission)
+          ? [record.payload.messageAdmission]
+          : []
+      )
+
+      expect(completions).toHaveLength(1)
+      expect(completions[0]?.report.outcome).toBe('aborted')
+      // Regression: https://linear.app/reve-ai/issue/KOM-291
+      // Both the intermediate update and terminal report must receive a destination
+      // settlement acknowledgement without the reporting worker polling main.
+      expect((await deliveries()).items.map((row) => row.status)).toEqual(['processed', 'processed'])
+      const child = await readCanonical(started.worker.threadId)
+
+      expect(child.filter(({ record }) => record.payload._tag === 'AgentUpdateEmitted')).toHaveLength(
+        1,
+      )
+      expect(
+        child.filter(({ record }) => record.payload._tag === 'WorkerReportPrepared'),
+      ).toHaveLength(1)
+    } finally {
+      backgroundUpdateStarts.delete(source)
+      backgroundUpdatePrompts.length = 0
+      backgroundWakeDropPrefixes.delete('worker:')
+      droppedMessageWakes.delete(source)
+      droppedMessageWakes.delete(started.worker.threadId)
+    }
+  },
+  20_000,
+)
 
 // Regression: https://github.com/yielded-dev/agent/commit/43882d187248665eaf7fd46950b3bc617edcb73d
 // Multiple native evictions and scout Runs need the same budget as the adjacent lifecycle tests.
-it("retains captured worker policies and concurrency across native eviction and a resumed Run", async () => {
-  const source = `background-cf-independent-captured-${crypto.randomUUID()}`;
+it('retains captured worker policies and concurrency across native eviction and a resumed Run', async () => {
+  const source = `background-cf-independent-captured-${crypto.randomUUID()}`
 
   const sourcePolicy = AgentPolicy.make({
     maxTurns: 9,
     maxToolCalls: 8,
-    maxDuration: "30 seconds",
+    maxDuration: '30 seconds',
     toolConcurrency: 1,
-  });
+  })
 
   const ownerReceipt = await runClient(
     Effect.flatMap(CloudflareThreadClient, (client) =>
       client.submit(
         { definition: capturedPolicySource },
-        { question: "initialize", policy: sourcePolicy },
-        submitOptions(source, "source"),
-      ),
-    ),
-  );
+        { question: 'initialize', policy: sourcePolicy },
+        submitOptions(source, 'source'),
+      )),
+  )
 
-  await drainAlarmsUntil(source, allSettled(source));
-  const context = await withOwner(source, (host) => host.context, ownerReceipt.submissionId);
+  await drainAlarmsUntil(source, allSettled(source))
+  const context = await withOwner(source, (host) => host.context, ownerReceipt.submissionId)
 
-  expect(context.policy).toEqual(sourcePolicy);
+  expect(context.policy).toEqual(sourcePolicy)
 
   const firstPolicy = AgentPolicy.make({
     maxTurns: 4,
     maxToolCalls: 3,
-    maxDuration: "30 seconds",
+    maxDuration: '30 seconds',
     toolConcurrency: 1,
     toolResultBounds: { maxBytes: 1024 },
-  });
+  })
 
-  const secondPolicy = AgentPolicy.make({ ...firstPolicy, maxTurns: 7, maxToolCalls: 5 });
-  const firstDeclaration = capturedPolicyWorkers(firstPolicy);
-  const secondDeclaration = capturedPolicyWorkers(secondPolicy);
+  const secondPolicy = AgentPolicy.make({ ...firstPolicy, maxTurns: 7, maxToolCalls: 5 })
+  const firstDeclaration = capturedPolicyWorkers(firstPolicy)
+  const secondDeclaration = capturedPolicyWorkers(secondPolicy)
 
-  expect(firstDeclaration.target).toBe(secondDeclaration.target);
-  independentBudgetGrants.add(source);
-  capturedConcurrency.set(source, { owner: ownerReceipt.submissionId, limit: 2 });
-  backgroundWakeDropPrefixes.add("worker:");
-  droppedMessageWakes.add(source);
+  expect(firstDeclaration.target).toBe(secondDeclaration.target)
+  independentBudgetGrants.add(source)
+  capturedConcurrency.set(source, { owner: ownerReceipt.submissionId, limit: 2 })
+  backgroundWakeDropPrefixes.add('worker:')
+  droppedMessageWakes.add(source)
 
   const launch = (policy: AgentPolicy, task: number) =>
     withOwner(
@@ -516,32 +516,32 @@ it("retains captured worker policies and concurrency across native eviction and 
         Subagent.start(
           capturedPolicyWorkers(policy),
           { question: `${source}:task:${task}`, policy },
-          { idempotencyKey: decodeIdempotencyKey(`captured-${task}`), budgetScope: "worker-run" },
+          { idempotencyKey: decodeIdempotencyKey(`captured-${task}`), budgetScope: 'worker-run' },
         ).pipe(Effect.provideService(SubagentHost, host)),
       ownerReceipt.submissionId,
-    );
+    )
 
-  const [first, second] = await Promise.all([launch(firstPolicy, 1), launch(secondPolicy, 3)]);
+  const [first, second] = await Promise.all([launch(firstPolicy, 1), launch(secondPolicy, 3)])
 
   const inspect = (started: Awaited<ReturnType<typeof launch>>) =>
     withOwner(source, (host) =>
       Subagent.inspect(firstDeclaration, started.worker, started.delivery.message).pipe(
         Effect.provideService(SubagentHost, host),
-      ),
-    );
+      ))
 
   const finish = (thread: string) =>
     drainAlarmsUntil(thread, async () => {
       for (const { record } of await readCanonical(thread)) {
-        if (record.payload._tag === "SubagentRequested")
+        if (record.payload._tag === 'SubagentRequested') {
           await drainAlarmsUntil(
             record.payload.childThreadId,
             allSettled(record.payload.childThreadId),
-          );
+          )
+        }
       }
 
-      return allSettled(thread)();
-    });
+      return allSettled(thread)()
+    })
 
   try {
     // A launch can return pending while the source alarm owns admission.
@@ -550,44 +550,44 @@ it("retains captured worker policies and concurrency across native eviction and 
         .poll(() => inspect(started))
         .toMatchObject({
           message: started.delivery.message,
-          status: "parked",
+          status: 'parked',
           receipt: expect.objectContaining({ threadId: started.worker.threadId }),
-        });
+        })
     }
-    const acceptedFirst = await inspect(first);
-    const third = await launch(firstPolicy, 4);
+    const acceptedFirst = await inspect(first)
+    const third = await launch(firstPolicy, 4)
 
     await expect
       .poll(() => inspect(third))
       .toMatchObject({
         message: third.delivery.message,
-        status: "refused",
-        reason: "worker-capacity",
+        status: 'refused',
+        reason: 'worker-capacity',
         receipt: null,
         settlement: null,
-      });
-    capturedConcurrency.set(source, { owner: ownerReceipt.submissionId, limit: 0 });
-    expect(await launch(firstPolicy, 1)).toEqual({ ...first, delivery: acceptedFirst });
-    const alarm = runDurableObjectAlarm(stubFor(first.worker.threadId)).catch(() => false);
+      })
+    capturedConcurrency.set(source, { owner: ownerReceipt.submissionId, limit: 0 })
+    expect(await launch(firstPolicy, 1)).toEqual({ ...first, delivery: acceptedFirst })
+    const alarm = runDurableObjectAlarm(stubFor(first.worker.threadId)).catch(() => false)
 
     await expect
       .poll(
         async () =>
           Option.getOrUndefined(await readExecution(acceptedFirst.receipt!))?.operational.filter(
-            ({ payload }) => payload._tag === "RunStarted",
+            ({ payload }) => payload._tag === 'RunStarted',
           ).length,
       )
-      .toBe(1);
+      .toBe(1)
 
-    armRuntimeEviction(first.worker.threadId, "turn:after-response-append");
-    independentBudgetGates.add(`${source}:task:1`);
-    await alarm;
-    await finish(first.worker.threadId);
-    expect(armedEvictionsRemaining(first.worker.threadId)).toBe(0);
-    await evict(source);
-    await evict(first.worker.threadId);
-    independentBudgetGates.add(`${source}:task:2`);
-    capturedConcurrency.set(source, { owner: ownerReceipt.submissionId, limit: 2 });
+    armRuntimeEviction(first.worker.threadId, 'turn:after-response-append')
+    independentBudgetGates.add(`${source}:task:1`)
+    await alarm
+    await finish(first.worker.threadId)
+    expect(armedEvictionsRemaining(first.worker.threadId)).toBe(0)
+    await evict(source)
+    await evict(first.worker.threadId)
+    independentBudgetGates.add(`${source}:task:2`)
+    capturedConcurrency.set(source, { owner: ownerReceipt.submissionId, limit: 2 })
 
     const later = await withOwner(
       source,
@@ -596,83 +596,81 @@ it("retains captured worker policies and concurrency across native eviction and 
           firstDeclaration,
           first.worker,
           { question: `${source}:task:2`, policy: firstPolicy },
-          { idempotencyKey: decodeIdempotencyKey("captured-later") },
+          { idempotencyKey: decodeIdempotencyKey('captured-later') },
         ).pipe(Effect.provideService(SubagentHost, host)),
       ownerReceipt.submissionId,
-    );
+    )
 
-    await finish(first.worker.threadId);
-    independentBudgetGates.add(`${source}:task:3`);
-    await finish(second.worker.threadId);
-    for (const [started, policy] of [
-      [first, firstPolicy],
-      [second, secondPolicy],
-    ] as const) {
-      const records = await readCanonical(started.worker.threadId);
+    await finish(first.worker.threadId)
+    independentBudgetGates.add(`${source}:task:3`)
+    await finish(second.worker.threadId)
+    for (
+      const [started, policy] of [
+        [first, firstPolicy],
+        [second, secondPolicy],
+      ] as const
+    ) {
+      const records = await readCanonical(started.worker.threadId)
 
       const origins = records.flatMap(({ record }) =>
-        record.payload._tag === "WorkerOriginRecorded" ? [record.payload.origin] : [],
-      );
+        record.payload._tag === 'WorkerOriginRecorded' ? [record.payload.origin] : []
+      )
 
-      expect(origins).toHaveLength(1);
-      expect(origins[0]?.policy).toEqual(policy);
+      expect(origins).toHaveLength(1)
+      expect(origins[0]?.policy).toEqual(policy)
     }
-    const records = await readCanonical(first.worker.threadId);
+    const records = await readCanonical(first.worker.threadId)
 
     const settlements = records.flatMap(({ record }) =>
-      record.payload._tag === "SubmissionSettled" ? [record.payload] : [],
-    );
+      record.payload._tag === 'SubmissionSettled' ? [record.payload] : []
+    )
 
-    expect(settlements).toHaveLength(2);
+    expect(settlements).toHaveLength(2)
 
     const initial = settlements.find(
       (row) => row.submissionId === acceptedFirst.receipt!.submissionId,
-    );
+    )
 
     expect(
       settlements.find((row) => row.submissionId === later.receipt!.submissionId)?.runId,
-    ).not.toBe(initial?.runId);
-    expect(settlements.every((row) => row.outcome === "completed")).toBe(true);
+    ).not.toBe(initial?.runId)
+    expect(settlements.every((row) => row.outcome === 'completed')).toBe(true)
   } finally {
-    for (const task of [1, 2, 3]) independentBudgetGates.delete(`${source}:task:${task}`);
-    independentBudgetGrants.delete(source);
-    capturedConcurrency.delete(source);
-    independentBudgetAuthorityCalls.delete(source);
-    droppedMessageWakes.delete(source);
-    backgroundWakeDropPrefixes.delete("worker:");
+    for (const task of [1, 2, 3]) independentBudgetGates.delete(`${source}:task:${task}`)
+    independentBudgetGrants.delete(source)
+    capturedConcurrency.delete(source)
+    independentBudgetAuthorityCalls.delete(source)
+    droppedMessageWakes.delete(source)
+    backgroundWakeDropPrefixes.delete('worker:')
   }
-}, 20_000);
+}, 20_000)
 
 // Regression: https://github.com/yielded-dev/agent/commit/4600d240f44b1ef1fe9b0fc58f39e293a6434f85
-it("drains private worker progress through rebuilt runtime maintenance into an idle parent", async ({
-  onTestFinished,
-}) => {
-  const source = `background-cf-custom-${crypto.randomUUID()}`;
+it('drains private worker progress through rebuilt runtime maintenance into an idle parent', async ({ onTestFinished }) => {
+  const source = `background-cf-custom-${crypto.randomUUID()}`
 
-  independentBudgetGrants.add(source);
+  independentBudgetGrants.add(source)
   onTestFinished(() => {
-    independentBudgetGrants.delete(source);
-    independentBudgetAuthorityCalls.delete(source);
-  });
+    independentBudgetGrants.delete(source)
+    independentBudgetAuthorityCalls.delete(source)
+  })
 
   await runClient(
     Effect.flatMap(CloudflareThreadClient, (client) =>
       client.submit(
         { definition: backgroundSource },
-        { question: "initialize" },
-        submitOptions(source, "source"),
-      ),
-    ),
-  );
-  await drainAlarmsUntil(source, allSettled(source));
+        { question: 'initialize' },
+        submitOptions(source, 'source'),
+      )),
+  )
+  await drainAlarmsUntil(source, allSettled(source))
 
   const started = await withOwner(source, (host) =>
     Subagent.start(
       backgroundWorkers,
-      { question: "private task" },
-      { idempotencyKey: decodeIdempotencyKey("child") },
-    ).pipe(Effect.provideService(SubagentHost, host)),
-  );
+      { question: 'private task' },
+      { idempotencyKey: decodeIdempotencyKey('child') },
+    ).pipe(Effect.provideService(SubagentHost, host)))
 
   // The source alarm may win admission. Inspect the same retained operation without resending.
   await drainAlarmsUntil(
@@ -682,184 +680,176 @@ it("drains private worker progress through rebuilt runtime maintenance into an i
         await withOwner(source, (host) =>
           Subagent.inspect(backgroundWorkers, started.worker, started.delivery.message).pipe(
             Effect.provideService(SubagentHost, host),
-          ),
-        )
+          ))
       ).receipt !== null,
-  );
-  await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId));
+  )
+  await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId))
   // The parent must finish copying the initial worker acknowledgment before this eviction.
   // Child settlement alone can still leave a foreign read in flight and trigger recovery backoff.
-  const acknowledgement = `worker-effects-resolved:${started.delivery.message.messageId}`;
+  const acknowledgement = `worker-effects-resolved:${started.delivery.message.messageId}`
 
   await drainAlarmsUntil(source, async () =>
     (await readCanonical(source)).some(
       ({ record }) =>
         record.recordId === acknowledgement &&
-        record.payload._tag === "WorkerInputCompleted" &&
+        record.payload._tag === 'WorkerInputCompleted' &&
         record.payload.effectsResolved === true &&
         record.payload.workerThreadId === started.worker.threadId,
-    ),
-  );
-  customRuntimeThreads.add(started.worker.threadId);
-  privateProgressRoutes.set(started.worker.threadId, decodeThreadId(source));
-  droppedMessageWakes.add(started.worker.threadId);
-  await evict(started.worker.threadId);
+    ))
+  customRuntimeThreads.add(started.worker.threadId)
+  privateProgressRoutes.set(started.worker.threadId, decodeThreadId(source))
+  droppedMessageWakes.add(started.worker.threadId)
+  await evict(started.worker.threadId)
   try {
-    const sent = await runInDurableObject(stubFor(started.worker.threadId), (instance) =>
-      instance[DurableObject.RunSymbol](
-        Effect.gen(function* () {
-          const runtime = yield* DurableAgentRuntime;
+    const sent = await runInDurableObject(
+      stubFor(started.worker.threadId),
+      (instance) =>
+        instance[DurableObject.RunSymbol](
+          Effect.gen(function*() {
+            const runtime = yield* DurableAgentRuntime
 
-          const host = yield* runtime.messagingHost({
-            sourceThreadId: started.worker.threadId,
-            principal: TEST_PRINCIPAL,
-          });
+            const host = yield* runtime.messagingHost({
+              sourceThreadId: started.worker.threadId,
+              principal: TEST_PRINCIPAL,
+            })
 
-          return yield* host.send({
-            name: "private_progress",
-            target: backgroundSource,
-            encodedInput: { question: "private bounded progress" },
-            idempotencyKey: decodeIdempotencyKey("progress"),
-          });
-        }),
-      ),
-    );
+            return yield* host.send({
+              name: 'private_progress',
+              target: backgroundSource,
+              encodedInput: { question: 'private bounded progress' },
+              idempotencyKey: decodeIdempotencyKey('progress'),
+            })
+          }),
+        ),
+    )
 
-    expect(sent.status).toBe("pending");
+    expect(sent.status).toBe('pending')
     // A competing automatic pass can own delivery after a manual alarm returns. Drive the
     // native owners until the destination has applied this exact message, not merely until
     // the previously idle parent has no unsettled inputs.
     await drainAlarmsUntil(started.worker.threadId, async () => {
-      await runDurableObjectAlarm(stubFor(source));
+      await runDurableObjectAlarm(stubFor(source))
 
       return (await readCanonical(source)).some(
         ({ record }) =>
-          record.payload._tag === "UserInputRecorded" &&
+          record.payload._tag === 'UserInputRecorded' &&
           Schema.is(MessageAdmission)(record.payload.messageAdmission) &&
           record.payload.messageAdmission.sender.threadId === started.worker.threadId &&
-          record.payload.messageAdmission.peerName === "private_progress",
-      );
-    });
-    await drainAlarmsUntil(source, allSettled(source));
+          record.payload.messageAdmission.peerName === 'private_progress',
+      )
+    })
+    await drainAlarmsUntil(source, allSettled(source))
 
-    const destination = await readCanonical(source);
+    const destination = await readCanonical(source)
 
     const delivered = destination.filter(
       ({ record }) =>
-        record.payload._tag === "UserInputRecorded" &&
+        record.payload._tag === 'UserInputRecorded' &&
         record.payload.messageAdmission !== undefined,
-    );
+    )
 
-    expect(delivered).toHaveLength(1);
+    expect(delivered).toHaveLength(1)
     expect(delivered[0]?.record.payload).toMatchObject({
-      input: { question: "private bounded progress" },
+      input: { question: 'private bounded progress' },
       messageAdmission: {
         sender: { threadId: started.worker.threadId },
-        peerName: "private_progress",
+        peerName: 'private_progress',
       },
-    });
+    })
     expect(
-      destination.flatMap(({ record }) =>
-        record.payload._tag === "SubmissionSettled" ? [record.payload.outcome] : [],
-      ),
-    ).toEqual(["completed", "completed"]);
+      destination.flatMap(({ record }) => record.payload._tag === 'SubmissionSettled' ? [record.payload.outcome] : []),
+    ).toEqual(['completed', 'completed'])
   } finally {
-    customRuntimeThreads.delete(started.worker.threadId);
-    privateProgressRoutes.delete(started.worker.threadId);
-    droppedMessageWakes.delete(started.worker.threadId);
+    customRuntimeThreads.delete(started.worker.threadId)
+    privateProgressRoutes.delete(started.worker.threadId)
+    droppedMessageWakes.delete(started.worker.threadId)
   }
-});
+})
 
 // Regression: https://github.com/yielded-dev/agent/commit/01f16e998e6c0dbedcf29fd5e518e5bf59c154f1
 // A successful deferral has no retained fault; only the source's physical alarm can recover a
 // later factual acknowledgement when remote wake hints are lost, including after eviction.
 it("retains an alarm for a settled worker's factual acknowledgement with dropped wakes", () =>
   Effect.runPromise(
-    Effect.gen(function* () {
-      const source = `background-cf-report-${yield* randomUUID}`;
-      const sourceThreadId = decodeThreadId(source);
+    Effect.gen(function*() {
+      const source = `background-cf-report-${yield* randomUUID}`
+      const sourceThreadId = decodeThreadId(source)
 
       const run = <A, E>(
         thread: string,
         body: Effect.Effect<A, E, DurableAgentRuntime | ThreadMaintenance | MessageDeliveryStore>,
       ) =>
-        Effect.promise(() =>
-          runInDurableObject(stubFor(thread), (instance) =>
-            instance[DurableObject.RunSymbol](body),
-          ),
-        );
+        Effect.promise(() => runInDurableObject(stubFor(thread), (instance) => instance[DurableObject.RunSymbol](body)))
 
       const discover = DurableAgentRuntime.use((runtime) =>
-        Effect.gen(function* () {
-          let page = yield* runtime.discoverWork({ threadId: sourceThreadId, limit: 32 });
-          const entries = [...page.entries];
+        Effect.gen(function*() {
+          let page = yield* runtime.discoverWork({ threadId: sourceThreadId, limit: 32 })
+          const entries = [...page.entries]
 
           while (page.cursor !== undefined) {
             page = yield* runtime.discoverWork({
               threadId: sourceThreadId,
               limit: 32,
               cursor: page.cursor,
-            });
-            entries.push(...page.entries);
+            })
+            entries.push(...page.entries)
           }
 
-          return entries;
-        }),
-      );
+          return entries
+        })
+      )
 
-      yield* TestClock.setTime(Date.now() + 86_400_000);
-      maintenanceClocks.set(source, yield* Clock.Clock);
-      droppedMessageWakes.add(source);
-      backgroundWakeDropPrefixes.add("worker:");
-      independentBudgetGrants.add(source);
+      yield* TestClock.setTime(Date.now() + 86_400_000)
+      maintenanceClocks.set(source, yield* Clock.Clock)
+      droppedMessageWakes.add(source)
+      backgroundWakeDropPrefixes.add('worker:')
+      independentBudgetGrants.add(source)
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
-          maintenanceClocks.delete(source);
-          droppedMessageWakes.delete(source);
-          backgroundWakeDropPrefixes.delete("worker:");
-          backgroundReportGates.delete(source);
-          independentBudgetGrants.delete(source);
-          independentBudgetAuthorityCalls.delete(source);
-        }),
-      );
+          maintenanceClocks.delete(source)
+          droppedMessageWakes.delete(source)
+          backgroundWakeDropPrefixes.delete('worker:')
+          backgroundReportGates.delete(source)
+          independentBudgetGrants.delete(source)
+          independentBudgetAuthorityCalls.delete(source)
+        })
+      )
 
       yield* Effect.promise(() =>
         runClient(
           CloudflareThreadClient.use((client) =>
             client.submit(
               { definition: backgroundSource },
-              { question: "initialize" },
-              submitOptions(source, "source"),
-            ),
+              { question: 'initialize' },
+              submitOptions(source, 'source'),
+            )
           ),
-        ),
-      );
+        )
+      )
       yield* run(
         source,
         ThreadMaintenance.use((maintenance) => maintenance.pass),
-      );
-      expect(yield* Effect.promise(allSettled(source))).toBe(true);
+      )
+      expect(yield* Effect.promise(allSettled(source))).toBe(true)
 
       const started = yield* Effect.promise(() =>
         withOwner(source, (host) =>
           Subagent.start(
             backgroundReportingWorkers,
             { question: source },
-            { idempotencyKey: decodeIdempotencyKey("factual-acknowledgement") },
-          ).pipe(Effect.provideService(SubagentHost, host)),
-        ),
-      );
+            { idempotencyKey: decodeIdempotencyKey('factual-acknowledgement') },
+          ).pipe(Effect.provideService(SubagentHost, host)))
+      )
 
-      armRuntimeEviction(started.worker.threadId, "tools:after-dispatch-fence");
-      backgroundReportGates.add(source);
+      armRuntimeEviction(started.worker.threadId, 'tools:after-dispatch-fence')
+      backgroundReportGates.add(source)
       yield* Effect.promise(() =>
         drainAlarmsUntil(started.worker.threadId, async () =>
           (await readCanonical(started.worker.threadId)).some(
-            ({ record }) => record.payload._tag === "ToolCallUnknown",
-          ),
-        ),
-      );
-      expect(armedEvictionsRemaining(started.worker.threadId)).toBe(0);
+            ({ record }) => record.payload._tag === 'ToolCallUnknown',
+          ))
+      )
+      expect(armedEvictionsRemaining(started.worker.threadId)).toBe(0)
 
       const accepted = yield* Effect.promise(() =>
         withOwner(source, (host) =>
@@ -867,18 +857,17 @@ it("retains an alarm for a settled worker's factual acknowledgement with dropped
             backgroundReportingWorkers,
             started.worker,
             started.delivery.message,
-          ).pipe(Effect.provideService(SubagentHost, host)),
-        ),
-      );
+          ).pipe(Effect.provideService(SubagentHost, host)))
+      )
 
-      if (accepted.receipt === null) throw new Error("Expected the original worker Receipt");
+      if (accepted.receipt === null) throw new Error('Expected the original worker Receipt')
 
       const command = {
         submissionId: accepted.receipt.submissionId,
-        toolCallId: UnknownResolutionCommand.fields.toolCallId.make("checkpoint"),
-        author: "fixture-operator",
-        reason: "Stop the Run while the original checkpoint remains uncertain",
-      };
+        toolCallId: UnknownResolutionCommand.fields.toolCallId.make('checkpoint'),
+        author: 'fixture-operator',
+        reason: 'Stop the Run while the original checkpoint remains uncertain',
+      }
 
       yield* run(
         started.worker.threadId,
@@ -888,12 +877,10 @@ it("retains an alarm for a settled worker's factual acknowledgement with dropped
               ...command,
               resolution: ResolutionAbortSubmission.make(),
             }),
-          ),
+          )
         ),
-      );
-      yield* Effect.promise(() =>
-        drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId)),
-      );
+      )
+      yield* Effect.promise(() => drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId)))
 
       const delivery = yield* run(
         source,
@@ -901,691 +888,684 @@ it("retains an alarm for a settled worker's factual acknowledgement with dropped
           store.get({
             ownerThreadId: sourceThreadId,
             messageId: started.delivery.message.messageId,
-          }),
+          })
         ),
-      );
+      )
 
-      expect(delivery).toMatchObject({ status: "processed" });
-      const before = yield* Effect.promise(() => scheduledAlarm(source));
+      expect(delivery).toMatchObject({ status: 'processed' })
+      const before = yield* Effect.promise(() => scheduledAlarm(source))
 
-      if (before === null) throw new Error("Expected the source's enrolled maintenance alarm");
-      yield* TestClock.setTime(before);
-      yield* Effect.promise(() => runDurableObjectAlarm(stubFor(source)));
+      if (before === null) throw new Error("Expected the source's enrolled maintenance alarm")
+      yield* TestClock.setTime(before)
+      yield* Effect.promise(() => runDurableObjectAlarm(stubFor(source)))
 
-      const inventory = yield* run(source, discover);
+      const inventory = yield* run(source, discover)
 
-      expect(inventory.some((entry) => entry.owner._tag === "WorkerInput")).toBe(true);
-      expect(yield* Effect.promise(allSettled(source))).toBe(true);
+      expect(inventory.some((entry) => entry.owner._tag === 'WorkerInput')).toBe(true)
+      expect(yield* Effect.promise(allSettled(source))).toBe(true)
       expect(
         yield* Effect.promise(() =>
           runInDurableObject(stubFor(source), (_instance, state) =>
-            state.storage.list({ prefix: "effect-agent:thread-recovery-fault:v1:" }),
-          ),
-        ).pipe(Effect.map((faults) => faults.size)),
-      ).toBe(0);
-      expect(yield* Effect.promise(() => scheduledAlarm(source))).not.toBeNull();
+            state.storage.list({ prefix: 'effect-agent:thread-recovery-fault:v1:' }))
+        ).pipe(Effect.map((faults) =>
+          faults.size
+        )),
+      ).toBe(0)
+      expect(yield* Effect.promise(() => scheduledAlarm(source))).not.toBeNull()
 
-      yield* Effect.promise(() => evictDurableObject(stubFor(source)));
+      yield* Effect.promise(() => evictDurableObject(stubFor(source)))
       yield* run(
         started.worker.threadId,
         DurableAgentRuntime.use((runtime) =>
           runtime.resolveUnknown(
             UnknownResolutionCommand.make({
               ...command,
-              reason: "The original checkpoint is now factually confirmed",
-              resolution: ResolutionCompletedWithResult.make({ result: "ready", isFailure: false }),
+              reason: 'The original checkpoint is now factually confirmed',
+              resolution: ResolutionCompletedWithResult.make({ result: 'ready', isFailure: false }),
             }),
-          ),
+          )
         ),
-      );
-      const acknowledgement = `worker-effects-resolved:${started.delivery.message.messageId}`;
+      )
+      const acknowledgement = `worker-effects-resolved:${started.delivery.message.messageId}`
 
       yield* Effect.promise(() =>
         drainAlarmsUntil(started.worker.threadId, async () =>
           (await readCanonical(started.worker.threadId)).some(
             ({ record }) => record.recordId === acknowledgement,
-          ),
-        ),
-      );
+          ))
+      )
       for (let retry = 0; retry < 3; retry++) {
-        const deadline = yield* Effect.promise(() => scheduledAlarm(source));
+        const deadline = yield* Effect.promise(() => scheduledAlarm(source))
 
-        if (deadline === null) break;
-        yield* TestClock.setTime(deadline);
-        yield* Effect.promise(() => runDurableObjectAlarm(stubFor(source)));
+        if (deadline === null) break
+        yield* TestClock.setTime(deadline)
+        yield* Effect.promise(() => runDurableObjectAlarm(stubFor(source)))
       }
-      const child = yield* Effect.promise(() => readCanonical(started.worker.threadId));
-      const parent = yield* Effect.promise(() => readCanonical(source));
+      const child = yield* Effect.promise(() => readCanonical(started.worker.threadId))
+      const parent = yield* Effect.promise(() => readCanonical(source))
 
       expect(
         parent.find(({ record }) => record.recordId === acknowledgement)?.record.payload,
-      ).toEqual(child.find(({ record }) => record.recordId === acknowledgement)?.record.payload);
+      ).toEqual(child.find(({ record }) => record.recordId === acknowledgement)?.record.payload)
       expect(
-        (yield* run(source, discover)).some((entry) => entry.owner._tag === "WorkerInput"),
-      ).toBe(false);
-      expect(yield* Effect.promise(() => scheduledAlarm(source))).toBeNull();
+        (yield* run(source, discover)).some((entry) => entry.owner._tag === 'WorkerInput'),
+      ).toBe(false)
+      expect(yield* Effect.promise(() => scheduledAlarm(source))).toBeNull()
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
-  ));
+  ))
 
-it("delivers one frozen standard report after child eviction and source eviction with all wake hints dropped", async () => {
-  const source = `background-cf-report-${crypto.randomUUID()}`;
+it(
+  'delivers one frozen standard report after child eviction and source eviction with all wake hints dropped',
+  async () => {
+    const source = `background-cf-report-${crypto.randomUUID()}`
 
-  const sourceReceipt = await runClient(
-    Effect.flatMap(CloudflareThreadClient, (client) =>
-      client.submit(
-        {
-          definition: backgroundStandardReportSource,
-        },
-        { question: "launch complete" },
-        submitOptions(source, "source"),
-      ),
-    ),
-  );
+    const sourceReceipt = await runClient(
+      Effect.flatMap(CloudflareThreadClient, (client) =>
+        client.submit(
+          {
+            definition: backgroundStandardReportSource,
+          },
+          { question: 'launch complete' },
+          submitOptions(source, 'source'),
+        )),
+    )
 
-  await drainAlarmsUntil(source, allSettled(source));
-  backgroundWakeDropPrefixes.add("worker:");
-  droppedMessageWakes.add(source);
+    await drainAlarmsUntil(source, allSettled(source))
+    backgroundWakeDropPrefixes.add('worker:')
+    droppedMessageWakes.add(source)
 
-  const started = await withOwner(
-    source,
-    (host) =>
-      Subagent.start(
-        backgroundReportingWorkers,
-        { question: source },
-        { idempotencyKey: decodeIdempotencyKey("first") },
-      ).pipe(Effect.provideService(SubagentHost, host)),
-    sourceReceipt.submissionId,
-  );
-
-  droppedMessageWakes.add(started.worker.threadId);
-  try {
-    const followUp = Subagent.followUp(
-      backgroundReportingWorkers,
-      started.worker,
-      { question: "joined input" },
-      { idempotencyKey: decodeIdempotencyKey("joined") },
-    );
-
-    const joined = await withOwner(
+    const started = await withOwner(
       source,
-      (host) => followUp.pipe(Effect.provideService(SubagentHost, host)),
+      (host) =>
+        Subagent.start(
+          backgroundReportingWorkers,
+          { question: source },
+          { idempotencyKey: decodeIdempotencyKey('first') },
+        ).pipe(Effect.provideService(SubagentHost, host)),
       sourceReceipt.submissionId,
-    );
+    )
 
-    // The alarm pump can own acceptance; inspect its stable identity without another command.
-    await drainAlarmsUntil(
-      source,
-      async () =>
-        (
-          await withOwner(source, (host) =>
-            Subagent.inspect(backgroundReportingWorkers, started.worker, joined.message).pipe(
-              Effect.provideService(SubagentHost, host),
+    droppedMessageWakes.add(started.worker.threadId)
+    try {
+      const followUp = Subagent.followUp(
+        backgroundReportingWorkers,
+        started.worker,
+        { question: 'joined input' },
+        { idempotencyKey: decodeIdempotencyKey('joined') },
+      )
+
+      const joined = await withOwner(
+        source,
+        (host) => followUp.pipe(Effect.provideService(SubagentHost, host)),
+        sourceReceipt.submissionId,
+      )
+
+      // The alarm pump can own acceptance; inspect its stable identity without another command.
+      await drainAlarmsUntil(
+        source,
+        async () =>
+          (
+            await withOwner(source, (host) =>
+              Subagent.inspect(backgroundReportingWorkers, started.worker, joined.message).pipe(
+                Effect.provideService(SubagentHost, host),
+              ))
+          ).receipt !== null,
+      )
+      armRuntimeEviction(started.worker.threadId, 'worker:after-report-append')
+      backgroundReportGates.add(source)
+      await evict(source)
+      await drainAlarmsUntil(started.worker.threadId, async () => {
+        const records = await readCanonical(started.worker.threadId)
+
+        return (
+          records.some(({ record }) => record.payload._tag === 'WorkerReportPrepared') &&
+          armedEvictionsRemaining(started.worker.threadId) === 0
+        )
+      })
+      // The armed post-append failpoint already evicted the child. Let its reconstructed
+      // alarm finish delivery instead of injecting another crash at an uncontrolled lease.
+      await drainAlarmsUntil(started.worker.threadId, async () => {
+        const rows = await runInDurableObject(
+          stubFor(started.worker.threadId),
+          (instance) =>
+            instance[DurableObject.RunSymbol](
+              Effect.flatMap(
+                MessageDeliveryStore,
+                (store) => store.list({ ownerThreadId: started.worker.threadId, limit: 100 }),
+              ),
             ),
-          )
-        ).receipt !== null,
-    );
-    armRuntimeEviction(started.worker.threadId, "worker:after-report-append");
-    backgroundReportGates.add(source);
-    await evict(source);
-    await drainAlarmsUntil(started.worker.threadId, async () => {
-      const records = await readCanonical(started.worker.threadId);
+        )
 
-      return (
-        records.some(({ record }) => record.payload._tag === "WorkerReportPrepared") &&
-        armedEvictionsRemaining(started.worker.threadId) === 0
-      );
-    });
-    // The armed post-append failpoint already evicted the child. Let its reconstructed
-    // alarm finish delivery instead of injecting another crash at an uncontrolled lease.
-    await drainAlarmsUntil(started.worker.threadId, async () => {
-      const rows = await runInDurableObject(stubFor(started.worker.threadId), (instance) =>
-        instance[DurableObject.RunSymbol](
-          Effect.flatMap(MessageDeliveryStore, (store) =>
-            store.list({ ownerThreadId: started.worker.threadId, limit: 100 }),
-          ),
-        ),
-      );
+        return rows.items.length === 1 && rows.items[0]?.status !== 'pending'
+      })
+      await drainAlarmsUntil(source, async () => {
+        const records = await readCanonical(source)
 
-      return rows.items.length === 1 && rows.items[0]?.status !== "pending";
-    });
-    await drainAlarmsUntil(source, async () => {
-      const records = await readCanonical(source);
+        return (
+          records.filter(({ record }) => record.payload._tag === 'SubmissionSettled').length === 2
+        )
+      })
+      await drainAlarmsUntil(started.worker.threadId, async () => {
+        const rows = await runInDurableObject(
+          stubFor(started.worker.threadId),
+          (instance) =>
+            instance[DurableObject.RunSymbol](
+              Effect.flatMap(
+                MessageDeliveryStore,
+                (store) => store.list({ ownerThreadId: started.worker.threadId, limit: 100 }),
+              ),
+            ),
+        )
 
-      return (
-        records.filter(({ record }) => record.payload._tag === "SubmissionSettled").length === 2
-      );
-    });
-    await drainAlarmsUntil(started.worker.threadId, async () => {
-      const rows = await runInDurableObject(stubFor(started.worker.threadId), (instance) =>
-        instance[DurableObject.RunSymbol](
-          Effect.flatMap(MessageDeliveryStore, (store) =>
-            store.list({ ownerThreadId: started.worker.threadId, limit: 100 }),
-          ),
-        ),
-      );
+        return rows.items.length === 1 && rows.items[0]?.status === 'processed'
+      })
+      const child = await readCanonical(started.worker.threadId)
 
-      return rows.items.length === 1 && rows.items[0]?.status === "processed";
-    });
-    const child = await readCanonical(started.worker.threadId);
+      const reports = child.flatMap(({ record }) =>
+        record.payload._tag === 'WorkerReportPrepared' ? [record.payload] : []
+      )
 
-    const reports = child.flatMap(({ record }) =>
-      record.payload._tag === "WorkerReportPrepared" ? [record.payload] : [],
-    );
+      expect(reports).toHaveLength(1)
+      const report = reports[0]
 
-    expect(reports).toHaveLength(1);
-    const report = reports[0];
+      if (report === undefined) {
+        throw new Error('Expected frozen report')
+      }
 
-    if (report === undefined) throw new Error("Expected frozen report");
+      const sourceRecords = await readCanonical(source)
 
-    const sourceRecords = await readCanonical(source);
+      const inputs = sourceRecords.flatMap(({ record }) =>
+        record.payload._tag === 'UserInputRecorded' ? [record.payload] : []
+      )
 
-    const inputs = sourceRecords.flatMap(({ record }) =>
-      record.payload._tag === "UserInputRecorded" ? [record.payload] : [],
-    );
+      expect(inputs).toHaveLength(2)
+      {
+        expect(inputs[1]?.input).toEqual({ question: 'launch complete' })
+        const message = Schema.decodeUnknownSync(WorkerCompletion)(inputs[1]?.messageAdmission)
 
-    expect(inputs).toHaveLength(2);
-    {
-      expect(inputs[1]?.input).toEqual({ question: "launch complete" });
-      const message = Schema.decodeUnknownSync(WorkerCompletion)(inputs[1]?.messageAdmission);
-
-      expect(message.report).toMatchObject({
-        worker: started.worker,
-        runId: report.runId,
-        outcome: "completed",
-        result: { answer: "done" },
-      });
+        expect(message.report).toMatchObject({
+          worker: started.worker,
+          runId: report.runId,
+          outcome: 'completed',
+          result: { answer: 'done' },
+        })
+      }
+      expect(inputs[1]?.runId).not.toBe(inputs[0]?.runId)
+    } finally {
+      backgroundReportGates.delete(source)
+      backgroundWakeDropPrefixes.delete('worker:')
+      droppedMessageWakes.delete(source)
+      droppedMessageWakes.delete(started.worker.threadId)
     }
-    expect(inputs[1]?.runId).not.toBe(inputs[0]?.runId);
-  } finally {
-    backgroundReportGates.delete(source);
-    backgroundWakeDropPrefixes.delete("worker:");
-    droppedMessageWakes.delete(source);
-    droppedMessageWakes.delete(started.worker.threadId);
-  }
-}, 20_000);
+  },
+  20_000,
+)
 
 // Regression: https://github.com/yielded-dev/agent/pull/358
-it("retains one worker input when its caller loses admission ownership to the source alarm", async ({
+it('retains one worker input when its caller loses admission ownership to the source alarm', async ({
   onTestFinished,
   signal,
 }) => {
-  const source = `background-cf-independent-${crypto.randomUUID()}`;
-  let firstAlarm: Promise<boolean> | undefined;
-  let sourceAlarm: Promise<boolean> | undefined;
-  let joining: Promise<unknown> | undefined;
-  let arming: Promise<void> | undefined;
-  let controlArmed = false;
-  let controlledFollowUpInvocations = 0;
-  let cleanupPromise: Promise<void> | undefined;
+  const source = `background-cf-independent-${crypto.randomUUID()}`
+  let firstAlarm: Promise<boolean> | undefined
+  let sourceAlarm: Promise<boolean> | undefined
+  let joining: Promise<unknown> | undefined
+  let arming: Promise<void> | undefined
+  let controlArmed = false
+  let controlledFollowUpInvocations = 0
+  let cleanupPromise: Promise<void> | undefined
 
-  const cleanup = () =>
-    (cleanupPromise ??= (async () => {
-      for (const round of [1]) independentBudgetGates.add(`${source}:task:${round}`);
+  const cleanup = () => (cleanupPromise ??= (async () => {
+    for (const round of [1]) independentBudgetGates.add(`${source}:task:${round}`)
+    try {
+      await arming
+    } finally {
       try {
-        await arming;
-      } finally {
-        try {
-          if (controlArmed)
-            await runInDurableObject(stubFor(source), () => {
-              const control = workerInputContentions.get(source);
+        if (controlArmed) {
+          await runInDurableObject(stubFor(source), () => {
+            const control = workerInputContentions.get(source)
 
-              control?.releaseCaller();
-              control?.releaseAdmission();
-            });
-        } finally {
-          const outcomes = await Promise.allSettled([joining, sourceAlarm, firstAlarm]);
-
-          workerInputContentions.delete(source);
-          independentBudgetGrants.delete(source);
-          independentBudgetAuthorityCalls.delete(source);
-          for (const round of [1]) independentBudgetGates.delete(`${source}:task:${round}`);
-          backgroundWakeDropPrefixes.delete("worker:");
-          droppedMessageWakes.delete(source);
-          const rejected = outcomes.find((outcome) => outcome.status === "rejected");
-
-          if (rejected?.status === "rejected") throw rejected.reason;
+            control?.releaseCaller()
+            control?.releaseAdmission()
+          })
         }
-      }
-    })());
+      } finally {
+        const outcomes = await Promise.allSettled([joining, sourceAlarm, firstAlarm])
 
-  onTestFinished(cleanup);
+        workerInputContentions.delete(source)
+        independentBudgetGrants.delete(source)
+        independentBudgetAuthorityCalls.delete(source)
+        for (const round of [1]) independentBudgetGates.delete(`${source}:task:${round}`)
+        backgroundWakeDropPrefixes.delete('worker:')
+        droppedMessageWakes.delete(source)
+        const rejected = outcomes.find((outcome) => outcome.status === 'rejected')
+
+        if (rejected?.status === 'rejected') throw rejected.reason
+      }
+    }
+  })())
+
+  onTestFinished(cleanup)
 
   await runClient(
     Effect.flatMap(CloudflareThreadClient, (client) =>
       client.submit(
         { definition: independentBudgetSource },
-        { question: "initialize" },
-        submitOptions(source, "source"),
-      ),
-    ),
-  );
-  await drainAlarmsUntil(source, allSettled(source));
+        { question: 'initialize' },
+        submitOptions(source, 'source'),
+      )),
+  )
+  await drainAlarmsUntil(source, allSettled(source))
 
   const launch = () =>
     withOwner(source, (host) =>
       Subagent.start(
         independentBudgetWorkers,
         { question: `${source}:task:1` },
-        { idempotencyKey: decodeIdempotencyKey("first"), budgetScope: "worker-run" },
-      ).pipe(Effect.provideService(SubagentHost, host)),
-    );
+        { idempotencyKey: decodeIdempotencyKey('first'), budgetScope: 'worker-run' },
+      ).pipe(Effect.provideService(SubagentHost, host)))
 
-  independentBudgetGrants.add(source);
-  backgroundWakeDropPrefixes.add("worker:");
-  droppedMessageWakes.add(source);
-  const started = await launch();
+  independentBudgetGrants.add(source)
+  backgroundWakeDropPrefixes.add('worker:')
+  droppedMessageWakes.add(source)
+  const started = await launch()
 
-  droppedMessageWakes.add(started.worker.threadId);
+  droppedMessageWakes.add(started.worker.threadId)
 
   const finish = (thread = started.worker.threadId) =>
     drainAlarmsUntil(thread, async () => {
-      const records = await readCanonical(thread);
+      const records = await readCanonical(thread)
 
       for (const { record } of records) {
-        if (record.payload._tag === "SubagentRequested") {
+        if (record.payload._tag === 'SubagentRequested') {
           await drainAlarmsUntil(
             record.payload.childThreadId,
             allSettled(record.payload.childThreadId),
-          );
+          )
         }
       }
 
-      return allSettled(thread)();
-    });
+      return allSettled(thread)()
+    })
 
-  let primaryFailure: unknown;
+  let primaryFailure: unknown
 
   try {
-    expect(await launch()).toEqual(started);
-    signal.throwIfAborted();
-    firstAlarm = runDurableObjectAlarm(stubFor(started.worker.threadId)).catch(() => false);
+    expect(await launch()).toEqual(started)
+    signal.throwIfAborted()
+    firstAlarm = runDurableObjectAlarm(stubFor(started.worker.threadId)).catch(() => false)
 
     await expect
       .poll(
         async () =>
           Option.getOrUndefined(await readExecution(started.delivery.receipt!))?.operational.filter(
-            ({ payload }) => payload._tag === "RunStarted",
+            ({ payload }) => payload._tag === 'RunStarted',
           ).length,
       )
-      .toBe(1);
-    signal.throwIfAborted();
+      .toBe(1)
+    signal.throwIfAborted()
 
     const sourceDeliveries = () =>
       runInDurableObject(stubFor(source), (instance) =>
         instance[DurableObject.RunSymbol](
-          Effect.flatMap(MessageDeliveryStore, (store) =>
-            store.list({ ownerThreadId: decodeThreadId(source), limit: 100 }),
+          Effect.flatMap(
+            MessageDeliveryStore,
+            (store) => store.list({ ownerThreadId: decodeThreadId(source), limit: 100 }),
           ),
-        ),
-      );
+        ))
 
     // Older inputs can only be observed or remain refused; only the new input may be admitted.
     await drainAlarmsUntil(source, async () => {
-      const rows = await sourceDeliveries();
+      const rows = await sourceDeliveries()
 
-      expect(rows.next).toBeNull();
+      expect(rows.next).toBeNull()
 
-      return rows.items.every((row) => row.receipt !== null || row.status === "refused");
-    });
+      return rows.items.every((row) => row.receipt !== null || row.status === 'refused')
+    })
 
     // The original caller loses the new delivery claim to the real source alarm.
     // Regression: https://github.com/yielded-dev/agent/commit/cb1d297d3464850b5e4645a0d3b3a5062a1ba71b
-    signal.throwIfAborted();
-    controlArmed = true;
-    arming = runInDurableObject(stubFor(source), () => armWorkerInputContention(source));
-    void arming.catch(() => undefined);
-    await arming;
-    signal.throwIfAborted();
+    signal.throwIfAborted()
+    controlArmed = true
+    arming = runInDurableObject(stubFor(source), () => armWorkerInputContention(source))
+    void arming.catch(() => undefined)
+    await arming
+    signal.throwIfAborted()
 
     const invokeFollowUp = (parameters: { question: string }, key: string, controlled = false) =>
       withOwner(source, (host) =>
-        Effect.gen(function* () {
+        Effect.gen(function*() {
           if (controlled) {
-            controlledFollowUpInvocations++;
-            workerInputContentions.get(source)!.callerFiber = yield* Effect.fiberId;
+            controlledFollowUpInvocations++
+            workerInputContentions.get(source)!.callerFiber = yield* Effect.fiberId
           }
 
           return yield* Subagent.followUp(independentBudgetWorkers, started.worker, parameters, {
             idempotencyKey: decodeIdempotencyKey(key),
-          }).pipe(Effect.provideService(SubagentHost, host));
-        }),
-      );
+          }).pipe(Effect.provideService(SubagentHost, host))
+        }))
 
     const retainedInput = async (parameters: { question: string }) => {
-      const rows = await sourceDeliveries();
+      const rows = await sourceDeliveries()
 
-      expect(rows.next).toBeNull();
+      expect(rows.next).toBeNull()
 
       const matching = rows.items.filter(
         (row) =>
           row.envelope.threadId === started.worker.threadId &&
           JSON.stringify(row.envelope.workerAdmission?.parameters) === JSON.stringify(parameters),
-      );
+      )
 
-      expect(matching).toHaveLength(1);
-      const row = matching[0]!;
+      expect(matching).toHaveLength(1)
+      const row = matching[0]!
 
-      expect(row.envelope.input).toEqual(parameters);
-      expect(row.envelope.workerAdmission?.origin.worker).toEqual(started.worker);
-      expect(row.status).not.toBe("refused");
+      expect(row.envelope.input).toEqual(parameters)
+      expect(row.envelope.workerAdmission?.origin.worker).toEqual(started.worker)
+      expect(row.status).not.toBe('refused')
 
-      return row;
-    };
+      return row
+    }
 
     const acceptFollowUp = async (delivery: MessageStatus) => {
-      signal.throwIfAborted();
-      if (delivery.receipt !== null) return delivery.receipt;
+      signal.throwIfAborted()
+      if (delivery.receipt !== null) return delivery.receipt
 
       const inspect = () =>
         withOwner(source, (host) =>
           Subagent.inspect(independentBudgetWorkers, started.worker, delivery.message).pipe(
             Effect.provideService(SubagentHost, host),
-          ),
-        );
+          ))
 
-      await drainAlarmsUntil(source, async () => (await inspect()).receipt !== null);
-      const accepted = await inspect();
+      await drainAlarmsUntil(source, async () => (await inspect()).receipt !== null)
+      const accepted = await inspect()
 
-      expect(accepted.message).toEqual(delivery.message);
-      expect(accepted.receipt?.threadId).toBe(started.worker.threadId);
+      expect(accepted.message).toEqual(delivery.message)
+      expect(accepted.receipt?.threadId).toBe(started.worker.threadId)
 
-      return accepted.receipt!;
-    };
+      return accepted.receipt!
+    }
 
-    const parameters = { question: "continue the active task" };
-    const originalFollowUp = invokeFollowUp(parameters, "joined", true);
+    const parameters = { question: 'continue the active task' }
+    const originalFollowUp = invokeFollowUp(parameters, 'joined', true)
 
-    joining = originalFollowUp;
-    void originalFollowUp.catch(() => undefined);
+    joining = originalFollowUp
+    void originalFollowUp.catch(() => undefined)
     await expect
-      .poll(() =>
-        runInDurableObject(stubFor(source), () => workerInputContentions.get(source)?.paused),
-      )
-      .toBe(true);
-    const retained = await retainedInput(parameters);
+      .poll(() => runInDurableObject(stubFor(source), () => workerInputContentions.get(source)?.paused))
+      .toBe(true)
+    const retained = await retainedInput(parameters)
 
-    expect(retained.receipt).toBeNull();
-    signal.throwIfAborted();
-    sourceAlarm = runDurableObjectAlarm(stubFor(source));
-    void sourceAlarm.catch(() => undefined);
+    expect(retained.receipt).toBeNull()
+    signal.throwIfAborted()
+    sourceAlarm = runDurableObjectAlarm(stubFor(source))
+    void sourceAlarm.catch(() => undefined)
     await expect
-      .poll(() =>
-        runInDurableObject(stubFor(source), () => workerInputContentions.get(source)?.admitted),
-      )
-      .toBe(true);
-    const claimed = await retainedInput(parameters);
+      .poll(() => runInDurableObject(stubFor(source), () => workerInputContentions.get(source)?.admitted))
+      .toBe(true)
+    const claimed = await retainedInput(parameters)
 
-    expect(claimed.key).toEqual(retained.key);
-    expect(claimed.receipt).toBeNull();
-    expect(claimed.leaseUntilMillis).not.toBeNull();
-    await runInDurableObject(stubFor(source), () =>
-      workerInputContentions.get(source)?.releaseCaller(),
-    );
-    const original = await originalFollowUp;
+    expect(claimed.key).toEqual(retained.key)
+    expect(claimed.receipt).toBeNull()
+    expect(claimed.leaseUntilMillis).not.toBeNull()
+    await runInDurableObject(stubFor(source), () => workerInputContentions.get(source)?.releaseCaller())
+    const original = await originalFollowUp
 
     expect(original).toEqual({
       message: retained.key,
-      status: "pending",
+      status: 'pending',
       receipt: null,
       settlement: null,
       reason: null,
-    });
+    })
     await runInDurableObject(stubFor(source), () => {
-      workerInputContentions.get(source)?.releaseAdmission();
-    });
-    await sourceAlarm;
-    const accepted = acceptFollowUp(original);
+      workerInputContentions.get(source)?.releaseAdmission()
+    })
+    await sourceAlarm
+    const accepted = acceptFollowUp(original)
 
-    joining = accepted;
-    const joined = await accepted;
+    joining = accepted
+    const joined = await accepted
 
-    expect((await retainedInput(parameters)).key).toEqual(retained.key);
+    expect((await retainedInput(parameters)).key).toEqual(retained.key)
     expect(
       await runInDurableObject(stubFor(source), () => {
-        const control = workerInputContentions.get(source);
+        const control = workerInputContentions.get(source)
 
-        return { acquired: control?.acquired, released: control?.released };
+        return { acquired: control?.acquired, released: control?.released }
       }),
-    ).toEqual({ acquired: 1, released: 1 });
-    expect(controlledFollowUpInvocations).toBe(1);
+    ).toEqual({ acquired: 1, released: 1 })
+    expect(controlledFollowUpInvocations).toBe(1)
 
-    armRuntimeEviction(started.worker.threadId, "turn:after-response-append");
-    independentBudgetGates.add(`${source}:task:1`);
-    await firstAlarm;
-    await finish();
-    expect(armedEvictionsRemaining(started.worker.threadId)).toBe(0);
-    const firstLog = await readCanonical(started.worker.threadId);
+    armRuntimeEviction(started.worker.threadId, 'turn:after-response-append')
+    independentBudgetGates.add(`${source}:task:1`)
+    await firstAlarm
+    await finish()
+    expect(armedEvictionsRemaining(started.worker.threadId)).toBe(0)
+    const firstLog = await readCanonical(started.worker.threadId)
 
     expect(
       firstLog.filter(
         ({ record }) =>
-          record.payload._tag === "UserInputRecorded" &&
+          record.payload._tag === 'UserInputRecorded' &&
           record.payload.submissionId === joined.submissionId,
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(1)
   } catch (failure) {
-    primaryFailure = failure;
+    primaryFailure = failure
   } finally {
     try {
-      await cleanup();
+      await cleanup()
     } catch (failure) {
-      primaryFailure ??= failure;
+      primaryFailure ??= failure
     } finally {
-      droppedMessageWakes.delete(started.worker.threadId);
+      droppedMessageWakes.delete(started.worker.threadId)
     }
   }
-  if (primaryFailure !== undefined) throw primaryFailure;
-}, 30_000);
+  if (primaryFailure !== undefined) throw primaryFailure
+}, 30_000)
 
 // Regression: https://github.com/yielded-dev/agent/pull/358
-it("retries unavailable worker funding admission with the same durable input identity", async ({
+it('retries unavailable worker funding admission with the same durable input identity', async ({
   signal,
 }) => {
-  const source = `background-cf-independent-outage-${crypto.randomUUID()}`;
-  const completionEntered = Deferred.makeUnsafe<void>();
-  const releaseCompletion = Deferred.makeUnsafe<void>();
-  let workerThread: string | undefined;
-  let completingAlarm: Promise<boolean> | undefined;
+  const source = `background-cf-independent-outage-${crypto.randomUUID()}`
+  const completionEntered = Deferred.makeUnsafe<void>()
+  const releaseCompletion = Deferred.makeUnsafe<void>()
+  let workerThread: string | undefined
+  let completingAlarm: Promise<boolean> | undefined
 
   await runClient(
     Effect.flatMap(CloudflareThreadClient, (client) =>
       client.submit(
         { definition: independentBudgetSource },
-        { question: "initialize" },
-        submitOptions(source, "source"),
-      ),
-    ),
-  );
-  await drainAlarmsUntil(source, allSettled(source));
-  independentBudgetGrants.add(source);
-  independentBudgetAdmissionOutages.add(source);
-  droppedMessageWakes.add(source);
+        { question: 'initialize' },
+        submitOptions(source, 'source'),
+      )),
+  )
+  await drainAlarmsUntil(source, allSettled(source))
+  independentBudgetGrants.add(source)
+  independentBudgetAdmissionOutages.add(source)
+  droppedMessageWakes.add(source)
 
   const launch = () =>
     withOwner(source, (host) =>
       Subagent.start(
         backgroundWorkers,
-        { question: "recover the accepted intent" },
-        { idempotencyKey: decodeIdempotencyKey("outage"), budgetScope: "worker-run" },
-      ).pipe(Effect.provideService(SubagentHost, host)),
-    );
+        { question: 'recover the accepted intent' },
+        { idempotencyKey: decodeIdempotencyKey('outage'), budgetScope: 'worker-run' },
+      ).pipe(Effect.provideService(SubagentHost, host)))
 
   try {
-    const started = await launch();
+    const started = await launch()
 
-    expect(started.delivery).toMatchObject({ status: "pending", receipt: null, reason: "storage" });
-    workerThread = started.worker.threadId;
+    expect(started.delivery).toMatchObject({ status: 'pending', receipt: null, reason: 'storage' })
+    workerThread = started.worker.threadId
     alarmAttemptHolds.set(workerThread, {
-      location: "terminalize:before-publication",
+      location: 'terminalize:before-publication',
       entered: Deferred.succeed(completionEntered, undefined).pipe(Effect.asVoid),
       release: Deferred.await(releaseCompletion),
       finished: Effect.void,
-    });
+    })
 
     const inspect = () =>
       withOwner(source, (host) =>
         Subagent.inspect(backgroundWorkers, started.worker, started.delivery.message).pipe(
           Effect.provideService(SubagentHost, host),
-        ),
-      );
+        ))
 
-    expect(await inspect()).toEqual(started.delivery);
-    independentBudgetAdmissionOutages.delete(source);
-    await drainAlarmsUntil(source, async () => (await inspect()).receipt !== null);
-    const recovered = await inspect();
+    expect(await inspect()).toEqual(started.delivery)
+    independentBudgetAdmissionOutages.delete(source)
+    await drainAlarmsUntil(source, async () => (await inspect()).receipt !== null)
+    const recovered = await inspect()
 
-    expect(recovered.message).toEqual(started.delivery.message);
-    expect(recovered.receipt?.threadId).toBe(started.worker.threadId);
+    expect(recovered.message).toEqual(started.delivery.message)
+    expect(recovered.receipt?.threadId).toBe(started.worker.threadId)
     expect(await launch()).toMatchObject({
       worker: started.worker,
       delivery: { message: recovered.message, receipt: recovered.receipt },
-    });
-    completingAlarm = runDurableObjectAlarm(stubFor(workerThread));
-    await Effect.runPromise(Deferred.await(completionEntered), { signal });
-    const completing = Option.getOrThrow(await readExecution(recovered.receipt!));
+    })
+    completingAlarm = runDurableObjectAlarm(stubFor(workerThread))
+    await Effect.runPromise(Deferred.await(completionEntered), { signal })
+    const completing = Option.getOrThrow(await readExecution(recovered.receipt!))
 
     expect(
-      completing.operational.filter(({ payload }) => payload._tag === "RunStarted"),
-    ).toHaveLength(1);
-    expect(completing.progress.submissionId).toBe(recovered.receipt!.submissionId);
-    await runInDurableObject(stubFor(workerThread), (instance) =>
-      instance[DurableObject.RunSymbol](Deferred.succeed(releaseCompletion, undefined)),
-    );
-    await completingAlarm;
-    await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId));
-    const log = await readCanonical(started.worker.threadId);
+      completing.operational.filter(({ payload }) => payload._tag === 'RunStarted'),
+    ).toHaveLength(1)
+    expect(completing.progress.submissionId).toBe(recovered.receipt!.submissionId)
+    await runInDurableObject(
+      stubFor(workerThread),
+      (instance) => instance[DurableObject.RunSymbol](Deferred.succeed(releaseCompletion, undefined)),
+    )
+    await completingAlarm
+    await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId))
+    const log = await readCanonical(started.worker.threadId)
 
     expect(
       log
-        .filter(({ record }) => record.payload._tag === "UserInputRecorded")
+        .filter(({ record }) => record.payload._tag === 'UserInputRecorded')
         .map(({ record }) => record.payload),
     ).toEqual([
       expect.objectContaining({
         submissionId: recovered.receipt!.submissionId,
         runId: completing.progress.runId,
-        input: { question: "recover the accepted intent" },
+        input: { question: 'recover the accepted intent' },
       }),
-    ]);
-    expect(await readExecution(recovered.receipt!)).toEqual(Option.none());
-    const sourceLog = await readCanonical(source);
+    ])
+    expect(await readExecution(recovered.receipt!)).toEqual(Option.none())
+    const sourceLog = await readCanonical(source)
 
     expect(
-      sourceLog.filter(({ record }) => record.payload._tag === "WorkerInputRequested"),
-    ).toHaveLength(1);
+      sourceLog.filter(({ record }) => record.payload._tag === 'WorkerInputRequested'),
+    ).toHaveLength(1)
   } finally {
     try {
       if (workerThread !== undefined) {
-        await runInDurableObject(stubFor(workerThread), (instance) =>
-          instance[DurableObject.RunSymbol](Deferred.succeed(releaseCompletion, undefined)),
-        );
-        alarmAttemptHolds.delete(workerThread);
+        await runInDurableObject(
+          stubFor(workerThread),
+          (instance) => instance[DurableObject.RunSymbol](Deferred.succeed(releaseCompletion, undefined)),
+        )
+        alarmAttemptHolds.delete(workerThread)
       }
-      await completingAlarm;
+      await completingAlarm
     } finally {
-      independentBudgetGrants.delete(source);
-      independentBudgetAdmissionOutages.delete(source);
-      independentBudgetAuthorityCalls.delete(source);
-      droppedMessageWakes.delete(source);
+      independentBudgetGrants.delete(source)
+      independentBudgetAdmissionOutages.delete(source)
+      independentBudgetAuthorityCalls.delete(source)
+      droppedMessageWakes.delete(source)
     }
   }
-}, 20_000);
+}, 20_000)
 
-it("routes worker stop through its owning Object and keeps queued input fenced after native eviction", async ({
-  onTestFinished,
-}) => {
-  const source = `background-cf-report-stop-${crypto.randomUUID()}`;
+it('routes worker stop through its owning Object and keeps queued input fenced after native eviction', async ({ onTestFinished }) => {
+  const source = `background-cf-report-stop-${crypto.randomUUID()}`
 
-  independentBudgetGrants.add(source);
+  independentBudgetGrants.add(source)
   onTestFinished(() => {
-    independentBudgetGrants.delete(source);
-    independentBudgetAuthorityCalls.delete(source);
-  });
+    independentBudgetGrants.delete(source)
+    independentBudgetAuthorityCalls.delete(source)
+  })
 
   await runClient(
     Effect.flatMap(CloudflareThreadClient, (client) =>
       client.submit(
         { definition: backgroundSource },
-        { question: "launch" },
-        submitOptions(source, "source"),
-      ),
-    ),
-  );
-  await drainAlarmsUntil(source, allSettled(source));
+        { question: 'launch' },
+        submitOptions(source, 'source'),
+      )),
+  )
+  await drainAlarmsUntil(source, allSettled(source))
 
   const started = await withOwner(source, (host) =>
     Subagent.start(
       backgroundReportingWorkers,
       { question: source },
       {
-        idempotencyKey: submitOptions(source, "worker").idempotencyKey,
+        idempotencyKey: submitOptions(source, 'worker').idempotencyKey,
       },
-    ).pipe(Effect.provideService(SubagentHost, host)),
-  );
+    ).pipe(Effect.provideService(SubagentHost, host)))
 
   await expect
     .poll(
       async () =>
         Option.getOrUndefined(await readExecution(started.delivery.receipt!))?.operational.filter(
-          ({ payload }) => payload._tag === "RunStarted",
+          ({ payload }) => payload._tag === 'RunStarted',
         ).length,
     )
-    .toBe(1);
+    .toBe(1)
 
   const steering = await withOwner(source, (host) =>
     Subagent.followUp(
       backgroundReportingWorkers,
       started.worker,
-      { question: "correction" },
+      { question: 'correction' },
       {
-        idempotencyKey: submitOptions(source, "steer").idempotencyKey,
+        idempotencyKey: submitOptions(source, 'steer').idempotencyKey,
       },
-    ).pipe(Effect.provideService(SubagentHost, host)),
-  );
+    ).pipe(Effect.provideService(SubagentHost, host)))
 
   const stop = () =>
     withOwner(source, (host) =>
       Subagent.stop(backgroundReportingWorkers, started.worker, {
-        idempotencyKey: submitOptions(source, "stop").idempotencyKey,
-      }).pipe(Effect.provideService(SubagentHost, host)),
-    );
+        idempotencyKey: submitOptions(source, 'stop').idempotencyKey,
+      }).pipe(Effect.provideService(SubagentHost, host)))
 
-  const acknowledged = await stop();
+  const acknowledged = await stop()
 
-  await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId));
-  await evict(started.worker.threadId);
-  await evict(source);
-  expect(await stop()).toEqual(acknowledged);
-  await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId));
+  await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId))
+  await evict(started.worker.threadId)
+  await evict(source)
+  expect(await stop()).toEqual(acknowledged)
+  await drainAlarmsUntil(started.worker.threadId, allSettled(started.worker.threadId))
 
-  const summary = await withOwner(source, (host) =>
-    host.summary({ worker: started.worker, target: backgroundReportingWorkers.target }),
-  );
+  const summary = await withOwner(
+    source,
+    (host) => host.summary({ worker: started.worker, target: backgroundReportingWorkers.target }),
+  )
 
   expect(summary).toMatchObject({
-    state: "stopped",
+    state: 'stopped',
     acceptedInput: { receipt: steering.receipt },
     appliedInput: { receipt: started.delivery.receipt },
-    run: { hostReceipt: started.delivery.receipt, outcome: "aborted" },
-  });
-  const records = await readCanonical(started.worker.threadId);
+    run: { hostReceipt: started.delivery.receipt, outcome: 'aborted' },
+  })
+  const records = await readCanonical(started.worker.threadId)
 
   expect(
     records
-      .filter(({ record }) => record.payload._tag === "UserInputRecorded")
+      .filter(({ record }) => record.payload._tag === 'UserInputRecorded')
       .map(({ record }) => record.payload),
-  ).toEqual([expect.objectContaining({ submissionId: started.delivery.receipt!.submissionId })]);
-  expect(await readExecution(started.delivery.receipt!)).toEqual(Option.none());
-  expect(records.some(({ record }) => record.payload._tag === "ToolCallSettled")).toBe(false);
+  ).toEqual([expect.objectContaining({ submissionId: started.delivery.receipt!.submissionId })])
+  expect(await readExecution(started.delivery.receipt!)).toEqual(Option.none())
+  expect(records.some(({ record }) => record.payload._tag === 'ToolCallSettled')).toBe(false)
   expect(
     await withOwner(source, (host) =>
       Subagent.followUp(
         backgroundReportingWorkers,
         started.worker,
-        { question: "continue" },
+        { question: 'continue' },
         {
-          idempotencyKey: submitOptions(source, "continue").idempotencyKey,
+          idempotencyKey: submitOptions(source, 'continue').idempotencyKey,
         },
-      ).pipe(Effect.provideService(SubagentHost, host)),
-    ),
-  ).toMatchObject({ status: "refused", reason: "worker-stopped" });
-});
+      ).pipe(Effect.provideService(SubagentHost, host))),
+  ).toMatchObject({ status: 'refused', reason: 'worker-stopped' })
+})

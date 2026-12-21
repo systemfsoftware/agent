@@ -1,10 +1,10 @@
-import { CanonicalSequence } from "@yielded/agent/records";
-import { ThreadStoreDiagnostic } from "@yielded/agent/thread-store";
-import * as Schema from "effect/Schema";
+import { CanonicalSequence } from '@systemfsoftware/agent/records'
+import { ThreadStoreDiagnostic } from '@systemfsoftware/agent/thread-store'
+import * as Schema from 'effect/Schema'
 
 /** The Durable Object's SQLite storage uses a private-development format this adapter cannot read. */
 export class DoStorageCompatibilityError extends Schema.TaggedError<DoStorageCompatibilityError>()(
-  "DoStorageCompatibilityError",
+  'DoStorageCompatibilityError',
   {
     actualVersion: Schema.Int,
     message: Schema.String,
@@ -14,7 +14,7 @@ export class DoStorageCompatibilityError extends Schema.TaggedError<DoStorageCom
 
 /** Stored bytes failed the current Schema and cannot be used as recovery truth. */
 export class DoStorageCorruptionError extends Schema.TaggedError<DoStorageCorruptionError>()(
-  "DoStorageCorruptionError",
+  'DoStorageCorruptionError',
   {
     message: Schema.String,
     rowKey: Schema.String,
@@ -24,7 +24,7 @@ export class DoStorageCorruptionError extends Schema.TaggedError<DoStorageCorrup
 ) {}
 
 /** Durable Object SQLite infrastructure failed while opening or operating the store. */
-export class DoStorageError extends Schema.TaggedError<DoStorageError>()("DoStorageError", {
+export class DoStorageError extends Schema.TaggedError<DoStorageError>()('DoStorageError', {
   cause: Schema.optionalKey(Schema.Defect()),
   message: Schema.String,
   operation: Schema.String,
@@ -36,7 +36,7 @@ export class DoStorageError extends Schema.TaggedError<DoStorageError>()("DoStor
  * at the SubmissionLedger port as the typed `LedgerError` with this error preserved as its
  * cause, so the adapter-level tag is never erased.
  */
-export class DoLedgerError extends Schema.TaggedError<DoLedgerError>()("DoLedgerError", {
+export class DoLedgerError extends Schema.TaggedError<DoLedgerError>()('DoLedgerError', {
   cause: Schema.optionalKey(Schema.Defect()),
   message: Schema.String,
   operation: Schema.String,
@@ -50,7 +50,7 @@ export class DoLedgerError extends Schema.TaggedError<DoLedgerError>()("DoLedger
  * (deployment spec §3.1, deferred until a real attachment requirement exists).
  */
 export class DoValueBoundExceeded extends Schema.TaggedError<DoValueBoundExceeded>()(
-  "DoValueBoundExceeded",
+  'DoValueBoundExceeded',
   {
     actualBytes: Schema.Int,
     maxBytes: Schema.Int,
@@ -61,8 +61,8 @@ export class DoValueBoundExceeded extends Schema.TaggedError<DoValueBoundExceede
     return (
       `A stored value of ${this.actualBytes} bytes exceeds the Durable Object per-value bound ` +
       `of ${this.maxBytes} bytes during ${this.operation}. Nothing was written. Values of this ` +
-      "size are the designed R2 AttachmentStore overflow path (deferred, deployment spec §3.1)."
-    );
+      'size are the designed R2 AttachmentStore overflow path (deferred, deployment spec §3.1).'
+    )
   }
 }
 
@@ -70,9 +70,9 @@ export class DoValueBoundExceeded extends Schema.TaggedError<DoValueBoundExceede
  * A canonical batch retry conflicts with existing append state. Tail conflicts carry the
  * actual committed tail as a diagnostic resume hint.
  */
-export class DoAppendConflict extends Schema.TaggedError<DoAppendConflict>()("DoAppendConflict", {
+export class DoAppendConflict extends Schema.TaggedError<DoAppendConflict>()('DoAppendConflict', {
   message: Schema.String,
-  reason: Schema.Literals(["batch-content", "record-identity", "tail", "stale-command"]),
+  reason: Schema.Literals(['batch-content', 'record-identity', 'tail', 'stale-command']),
   actualTailSequence: Schema.optionalKey(CanonicalSequence),
 }) {}
 
@@ -85,62 +85,62 @@ export class DoAppendConflict extends Schema.TaggedError<DoAppendConflict>()("Do
  * locations. There is intentionally no Cloudflare-only location.
  */
 export const DoStorageFailpointLocation = Schema.Literals([
-  "materialize:before",
-  "materialize:after",
-  "append:before",
-  "append:after-batch-insert",
-  "append:after-record-insert",
-  "append:after-tail-update",
-  "append:after",
-  "export:after-thread-read",
-  "ledger:admit:before",
-  "ledger:admit:after",
-  "ledger:mark-ready:before",
-  "ledger:mark-ready:after",
-  "ledger:claim:before",
-  "ledger:claim:after",
-  "ledger:mark-input-applied:before",
-  "ledger:mark-input-applied:after",
-  "ledger:finalize-settlement:before",
-  "ledger:finalize-settlement:after",
-  "ledger:request-abort:before",
-  "ledger:request-abort:after",
-  "ledger:claim-joining:before",
-  "ledger:claim-joining:after",
-  "ledger:mark-joined:before",
-  "ledger:mark-joined:after",
-  "ledger:revert-joining:before",
-  "ledger:revert-joining:after",
-  "ledger:suspend:before",
-  "ledger:suspend:after",
-  "ledger:approval-decision:before",
-  "ledger:approval-decision:after",
-  "ledger:mark-unknown:before",
-  "ledger:mark-unknown:after",
-  "ledger:unknown-resolution:before",
-  "ledger:unknown-resolution:after",
-  "ledger:child-reservation:before",
-  "ledger:child-reservation:after",
-  "ledger:child-attach:before",
-  "ledger:child-attach:after",
-  "ledger:child-release-pending:before",
-  "ledger:child-release-pending:after",
-  "ledger:child-release:before",
-  "ledger:child-release:after",
-  "ledger:child-settled:before",
-  "ledger:child-settled:after",
-]);
+  'materialize:before',
+  'materialize:after',
+  'append:before',
+  'append:after-batch-insert',
+  'append:after-record-insert',
+  'append:after-tail-update',
+  'append:after',
+  'export:after-thread-read',
+  'ledger:admit:before',
+  'ledger:admit:after',
+  'ledger:mark-ready:before',
+  'ledger:mark-ready:after',
+  'ledger:claim:before',
+  'ledger:claim:after',
+  'ledger:mark-input-applied:before',
+  'ledger:mark-input-applied:after',
+  'ledger:finalize-settlement:before',
+  'ledger:finalize-settlement:after',
+  'ledger:request-abort:before',
+  'ledger:request-abort:after',
+  'ledger:claim-joining:before',
+  'ledger:claim-joining:after',
+  'ledger:mark-joined:before',
+  'ledger:mark-joined:after',
+  'ledger:revert-joining:before',
+  'ledger:revert-joining:after',
+  'ledger:suspend:before',
+  'ledger:suspend:after',
+  'ledger:approval-decision:before',
+  'ledger:approval-decision:after',
+  'ledger:mark-unknown:before',
+  'ledger:mark-unknown:after',
+  'ledger:unknown-resolution:before',
+  'ledger:unknown-resolution:after',
+  'ledger:child-reservation:before',
+  'ledger:child-reservation:after',
+  'ledger:child-attach:before',
+  'ledger:child-attach:after',
+  'ledger:child-release-pending:before',
+  'ledger:child-release-pending:after',
+  'ledger:child-release:before',
+  'ledger:child-release:after',
+  'ledger:child-settled:before',
+  'ledger:child-settled:after',
+])
 
-export type DoStorageFailpointLocation = typeof DoStorageFailpointLocation.Type;
+export type DoStorageFailpointLocation = typeof DoStorageFailpointLocation.Type
 
 /** Deterministic test-only fault or pause injected at a Durable Object storage boundary. */
 export class DoStorageFailpointError extends Schema.TaggedError<DoStorageFailpointError>()(
-  "DoStorageFailpointError",
+  'DoStorageFailpointError',
   {
     location: DoStorageFailpointLocation,
   },
 ) {
   override get message() {
-    return `Injected Durable Object storage failure at ${this.location}.`;
+    return `Injected Durable Object storage failure at ${this.location}.`
   }
 }

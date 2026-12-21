@@ -1,6 +1,6 @@
-import { Schema } from "effect";
+import { Schema } from 'effect'
 
-import { PlannerAnswer, Text, type PlannerSnapshot } from "../domain.ts";
+import { PlannerAnswer, type PlannerSnapshot, Text } from '../domain'
 
-export type Messages = Array<PlannerSnapshot["messages"][number]>;
-export const completedAnswer = Schema.Union([Text, PlannerAnswer]);
+export type Messages = Array<PlannerSnapshot['messages'][number]>
+export const completedAnswer = Schema.Union([Text, PlannerAnswer])

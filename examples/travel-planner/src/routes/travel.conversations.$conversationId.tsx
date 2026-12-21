@@ -1,25 +1,25 @@
-import { ClientOnly, createFileRoute, notFound } from "@tanstack/react-router";
-import { Schema } from "effect";
+import { ClientOnly, createFileRoute, notFound } from '@tanstack/react-router'
+import { Schema } from 'effect'
 
-import { ConversationId } from "../domain";
-import { Planner } from "../planner";
+import { ConversationId } from '../domain'
+import { Planner } from '../planner'
 
-export const Route = createFileRoute("/travel/conversations/$conversationId")({
+export const Route = createFileRoute('/travel/conversations/$conversationId')({
   beforeLoad: ({ params }) => {
     // oxlint-disable-next-line effect/no-untyped-throw -- TanStack Router consumes thrown notFound responses from beforeLoad.
-    if (!Schema.is(ConversationId)(params.conversationId)) throw notFound();
+    if (!Schema.is(ConversationId)(params.conversationId)) throw notFound()
   },
   component: Conversation,
-});
+})
 
 function Conversation() {
-  const { conversationId } = Route.useParams();
+  const { conversationId } = Route.useParams()
 
   return (
     <ClientOnly
       fallback={
-        <main className="empty">
-          <span className="wordmark">
+        <main className='empty'>
+          <span className='wordmark'>
             elsewhere<span>↗</span>
           </span>
           <h1>Your next trip awaits.</h1>
@@ -29,5 +29,5 @@ function Conversation() {
     >
       <Planner conversationId={conversationId} />
     </ClientOnly>
-  );
+  )
 }
