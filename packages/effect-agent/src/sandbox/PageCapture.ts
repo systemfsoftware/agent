@@ -45,24 +45,23 @@ const BoundedTimeoutMillis = PositiveInt.check(Schema.isLessThanOrEqualTo(60_000
 
 const decodeUrl = Schema.decodeUnknownOption(Schema.URLFromString)
 
-const isCredentialFreeWebUrl = (value: string, allowHttp: boolean): boolean => {
+const isCredentialFreeWebUrl = (value: string): boolean => {
   const parsed = decodeUrl(value)
 
   if (Option.isNone(parsed)) return false
   const url = parsed.value
 
   return (
-    (url.protocol === 'https:' || (allowHttp && url.protocol === 'http:')) &&
+    (url.protocol === 'https:' || url.protocol === 'http:') &&
     url.hostname.length > 0 &&
     url.username === '' &&
     url.password === ''
   )
 }
 
-/** Absolute, bounded HTTPS navigation URL that never carries embedded credentials. */
 export const PageCaptureTargetUrl = BoundedUrl.check(
-  Schema.makeFilter((value) => isCredentialFreeWebUrl(value, false), {
-    title: 'an absolute HTTPS URL without embedded credentials',
+  Schema.makeFilter((value) => isCredentialFreeWebUrl(value), {
+    title: 'an absolute HTTP or HTTPS URL without embedded credentials',
   }),
 )
 
@@ -70,7 +69,7 @@ export type PageCaptureTargetUrl = typeof PageCaptureTargetUrl.Type
 
 /** Discovered HTTP(S) links are data, never navigation authority, and carry no credentials. */
 export const PageCaptureLinkUrl = BoundedUrl.check(
-  Schema.makeFilter((value) => isCredentialFreeWebUrl(value, true), {
+  Schema.makeFilter((value) => isCredentialFreeWebUrl(value), {
     title: 'an absolute HTTP or HTTPS URL without embedded credentials',
   }),
 )
