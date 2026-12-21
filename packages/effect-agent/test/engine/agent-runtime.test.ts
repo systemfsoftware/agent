@@ -914,36 +914,37 @@ it.effect('Should accept provider usage whose reasoning exceeds the completion t
   }).pipe(Effect.provide(testLayer))
 })
 
-it('Should normalize provider usage only when a component exceeds its total', () => {
-  const normalized = [
-    EngineRuntime.usageWithinTotals({
-      inputTokens: { total: 10, cacheRead: 4, cacheWrite: 2 },
-      outputTokens: { total: 3, reasoning: 5, text: -2 },
-    }),
-    EngineRuntime.usageWithinTotals({
-      inputTokens: { total: 10, cacheRead: 8, cacheWrite: 6, uncached: 4 },
-      outputTokens: { total: 3, reasoning: 5, text: 2 },
-    }),
-    EngineRuntime.usageWithinTotals({
-      inputTokens: { total: 10, cacheRead: 2, cacheWrite: 1, uncached: -4 },
-      outputTokens: { total: 10, reasoning: 2, text: -5 },
-    }),
-  ]
-
-  expect(normalized).toEqual([
+it.effect('Should reject a negative provider usage remainder that has no over-total component', () => {
+  const model = modelFromParts([
+    { type: 'text-start', id: 'answer' },
+    { type: 'text-delta', id: 'answer', delta: '"done"' },
+    { type: 'text-end', id: 'answer' },
     {
-      inputTokens: { total: 10, cacheRead: 4, cacheWrite: 2 },
-      outputTokens: { total: 3, reasoning: 3, text: 0 },
-    },
-    {
-      inputTokens: { total: 10, cacheRead: 8, cacheWrite: 2, uncached: 0 },
-      outputTokens: { total: 3, reasoning: 3, text: 0 },
-    },
-    {
-      inputTokens: { total: 10, cacheRead: 2, cacheWrite: 1, uncached: -4 },
-      outputTokens: { total: 10, reasoning: 2, text: -5 },
+      type: 'finish',
+      reason: 'stop',
+      usage: {
+        inputTokens: { total: 10, cacheRead: 4, cacheWrite: 2 },
+        outputTokens: { total: 10, reasoning: 2, text: -5 },
+      },
     },
   ])
+  const agent = Agent.withModel(
+    Agent.make('model-usage-negative-remainder', {
+      input: Schema.String,
+      output: Schema.String,
+      instructions: 'Answer the question.',
+      toolkit: Toolkit.empty,
+    }),
+    model,
+  )
+
+  return Effect.gen(function*() {
+    const exit = yield* AgentRuntime.run(agent, 'go').pipe(Effect.exit)
+    const failure = failureFrom(exit)
+
+    expect(failure).toBeInstanceOf(ModelProtocolError)
+    expect(failure.message).toContain('non-negative safe integers')
+  }).pipe(Effect.provide(testLayer))
 })
 
 const decodeLogged = <A, I>(schema: Schema.Codec<A, I>, input: I): A =>

@@ -143,6 +143,7 @@ import {
 } from '../../core/Usage'
 import { AssignmentDisposition, FrameworkMessage, type WorkerBudgetScope } from '../../core/Worker'
 import { MessagingHost } from '../MessagingHost'
+import { ProviderUsageFromResponseUsage } from '../provider-usage.schema'
 import {
   type CommandDrainPolicy,
   CurrentToolFailureObserver,
@@ -3524,75 +3525,13 @@ const isWebSearchAction = Schema.is(
   }),
 )
 
-const ProviderUsage = Schema.Struct({
-  inputTokens: Schema.Struct({
-    uncached: Schema.optional(Schema.Natural),
-    total: Schema.optional(Schema.Natural),
-    cacheRead: Schema.optional(Schema.Natural),
-    cacheWrite: Schema.optional(Schema.Natural),
-  }),
-  outputTokens: Schema.Struct({
-    total: Schema.optional(Schema.Natural),
-    text: Schema.optional(Schema.Natural),
-    reasoning: Schema.optional(Schema.Natural),
-  }),
-})
-
 const invalidProviderUsage = () =>
   ModelProtocolError.make({
     message: 'Model response usage fields and derived totals must be non-negative safe integers',
   })
 
 const decodeUsageTotal = Schema.decodeEffect(Schema.Natural)
-const decodeProviderUsage = Schema.decodeEffect(ProviderUsage)
-
-const isCount = (value: number | undefined): value is number =>
-  value !== undefined && Number.isSafeInteger(value) && value >= 0
-const isWhole = (value: number | undefined): value is number => value !== undefined && Number.isSafeInteger(value)
-
-const countOf = (value: number | undefined): number => isCount(value) ? value : 0
-
-const cappedAt = (total: number | undefined, part: number | undefined): number | undefined =>
-  isCount(total) && isCount(part) && part > total ? total : part
-
-const remainderOf = (
-  total: number | undefined,
-  parts: number,
-  rest: number | undefined,
-  capped: boolean,
-): number | undefined => {
-  if (!capped || !isCount(total) || !isWhole(rest)) return rest
-  const remaining = total - parts
-  return rest < 0 || rest > remaining ? remaining : rest
-}
-
-export const usageWithinTotals = (usage: Response.Usage): Response.Usage => {
-  const input = usage.inputTokens
-  const output = usage.outputTokens
-  const cacheRead = cappedAt(input.total, input.cacheRead)
-  const cacheWrite = cappedAt(
-    input.total === undefined ? undefined : input.total - countOf(cacheRead),
-    input.cacheWrite,
-  )
-  const inputCapped = cacheRead !== input.cacheRead || cacheWrite !== input.cacheWrite
-  const reasoning = cappedAt(output.total, output.reasoning)
-  const outputCapped = reasoning !== output.reasoning
-  const uncached = remainderOf(input.total, countOf(cacheRead) + countOf(cacheWrite), input.uncached, inputCapped)
-  const text = remainderOf(output.total, countOf(reasoning), output.text, outputCapped)
-  return Response.Usage.make({
-    inputTokens: {
-      ...input,
-      ...(cacheRead === undefined ? {} : { cacheRead }),
-      ...(cacheWrite === undefined ? {} : { cacheWrite }),
-      ...(uncached === undefined ? {} : { uncached }),
-    },
-    outputTokens: {
-      ...output,
-      ...(reasoning === undefined ? {} : { reasoning }),
-      ...(text === undefined ? {} : { text }),
-    },
-  })
-}
+const decodeProviderUsage = Schema.decodeEffect(ProviderUsageFromResponseUsage)
 
 const decodeProviderUsageTotal = (value: number): Effect.Effect<number, ModelProtocolError> =>
   decodeUsageTotal(value).pipe(Effect.mapErrorEager(() => invalidProviderUsage()))
@@ -3626,7 +3565,7 @@ const consumeUsage = Effect.fnUntracedEager(function*<
 
   const webSearchCalls = yield* decodeProviderUsageTotal(response.webSearchCalls ?? 0)
 
-  const providerUsage = yield* decodeProviderUsage(usageWithinTotals(usage)).pipe(
+  const providerUsage = yield* decodeProviderUsage(usage).pipe(
     Effect.mapErrorEager(() => invalidProviderUsage()),
   )
 
