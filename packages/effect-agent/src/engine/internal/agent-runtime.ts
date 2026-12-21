@@ -3546,6 +3546,43 @@ const invalidProviderUsage = () =>
 const decodeUsageTotal = Schema.decodeEffect(Schema.Natural)
 const decodeProviderUsage = Schema.decodeEffect(ProviderUsage)
 
+const countOf = (value: number | undefined): number => value ?? 0
+
+const cappedAt = (total: number | undefined, part: number | undefined): number | undefined =>
+  total !== undefined && part !== undefined && part > total ? total : part
+
+const restOf = (
+  total: number | undefined,
+  parts: number,
+  rest: number | undefined,
+): number | undefined => total !== undefined && rest !== undefined && rest < 0 ? total - parts : rest
+
+const usageWithinTotals = (usage: Response.Usage): Response.Usage => {
+  const input = usage.inputTokens
+  const output = usage.outputTokens
+  const cacheRead = cappedAt(input.total, input.cacheRead)
+  const cacheWrite = cappedAt(
+    input.total === undefined ? undefined : input.total - countOf(cacheRead),
+    input.cacheWrite,
+  )
+  const reasoning = cappedAt(output.total, output.reasoning)
+  const uncached = restOf(input.total, countOf(cacheRead) + countOf(cacheWrite), input.uncached)
+  const text = restOf(output.total, countOf(reasoning), output.text)
+  return Response.Usage.make({
+    inputTokens: {
+      ...input,
+      ...(cacheRead === undefined ? {} : { cacheRead }),
+      ...(cacheWrite === undefined ? {} : { cacheWrite }),
+      ...(uncached === undefined ? {} : { uncached }),
+    },
+    outputTokens: {
+      ...output,
+      ...(reasoning === undefined ? {} : { reasoning }),
+      ...(text === undefined ? {} : { text }),
+    },
+  })
+}
+
 const decodeProviderUsageTotal = (value: number): Effect.Effect<number, ModelProtocolError> =>
   decodeUsageTotal(value).pipe(Effect.mapErrorEager(() => invalidProviderUsage()))
 
@@ -3578,7 +3615,7 @@ const consumeUsage = Effect.fnUntracedEager(function*<
 
   const webSearchCalls = yield* decodeProviderUsageTotal(response.webSearchCalls ?? 0)
 
-  const providerUsage = yield* decodeProviderUsage(usage).pipe(
+  const providerUsage = yield* decodeProviderUsage(usageWithinTotals(usage)).pipe(
     Effect.mapErrorEager(() => invalidProviderUsage()),
   )
 
