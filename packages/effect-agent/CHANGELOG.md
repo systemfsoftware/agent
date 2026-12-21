@@ -1,5 +1,11 @@
 # @systemfsoftware/agent
 
+## 0.13.0
+
+Page capture and inspection targets now accept credential-free `http://` URLs as well as `https://`.
+
+Cap provider usage components that exceed their reported totals and rebuild negative remainders from those totals, so a completed model response with contradictory usage does not fail the Run.
+
 ## 0.12.0
 
 Forward `RunSettings.updates` to the durable run's accepted-update store and engine emitter, so a submission can bound or widen the per-Run accepted-update limits instead of always keeping the defaults.
