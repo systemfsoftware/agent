@@ -351,6 +351,7 @@ import {
 } from '../ToolBroker'
 import {
   buildCompactedView,
+  CLEARED_TOOL_RESULT,
   collectCoveredMessages,
   type ContextCompactionState,
   contextWindowId,
@@ -3364,6 +3365,22 @@ const encodedResultBytes = (encodedResult: unknown): number | undefined => {
   }
 }
 
+const clearedToolThrough = (messages: ReadonlyArray<Prompt.Message>): number => {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+
+    if (message?.role !== 'tool') continue
+    const content = message.content
+    const cleared = typeof content === 'string'
+      ? content === CLEARED_TOOL_RESULT
+      : content.some((part) => part.type === 'tool-result' && part.result === CLEARED_TOOL_RESULT)
+
+    if (cleared) return index + 1
+  }
+
+  return 0
+}
+
 const recentToolResultHeadroom = (prompt: Prompt.Prompt): number => {
   let largest = 0
   let inBatch = false
@@ -4218,6 +4235,18 @@ const compactContext = <AgentValue extends Agent.Any, HookError, HookRequirement
     const messages = source.content
     const allowance = context.compactionTurn
     const preparedSource = context.preparedCompactionSource
+
+    // A resumed Attempt projects committed cleared results as markers. Restore
+    // the prune boundary so the default compactor does not choose that clear again.
+    if (
+      options.resumedCompaction?.turn === turn &&
+      options.resumedCompaction.kinds.includes('clear-tool-results') &&
+      state.clearedThrough === 0
+    ) {
+      const through = clearedToolThrough(messages)
+
+      if (through > state.clearedThrough) state.clearedThrough = through
+    }
 
     const preparedSnapshot = preparedSource === undefined ? undefined : yield* snapshotCompactionMessages(messages)
 
@@ -6122,9 +6151,22 @@ const makeTurn = <
         sourceTokens = undefined
       }
 
-      let preEvents: ReadonlyArray<RunEvent> = noEvents
+      const canCompactThisTurn = (tokenPressure: boolean): boolean => {
+        const applied = context.compactionTurn.turn === turn ? context.compactionTurn.applied : undefined
 
-      if (modelContext.rollover !== undefined) {
+        if (applied === undefined) return true
+        if (applied.has('summarize') || applied.has('rollover')) return false
+        return !applied.has('clear-tool-results') ||
+          (!tokenPressure && policy.compaction.mode !== 'prune')
+      }
+
+      let preEvents: ReadonlyArray<RunEvent> = noEvents
+      // Match compactContext: summarize and rollover both replace context for the Turn.
+      const replacementAppliedForTurn = context.compactionTurn.turn === turn &&
+        (context.compactionTurn.applied.has('summarize') ||
+          context.compactionTurn.applied.has('rollover'))
+
+      if (modelContext.rollover !== undefined && !replacementAppliedForTurn) {
         if (context.pendingContextToolCallId !== undefined) {
           return yield* CompactionError.make({
             message: 'Host and Tool rollover requests cannot share a Turn',
@@ -6183,7 +6225,11 @@ const makeTurn = <
           message: 'Prepared context changed the pending context Tool batch',
         })
       }
-      if (lastTool?.role === 'tool' && lastTool.content.length === 1) {
+      if (
+        !replacementAppliedForTurn &&
+        lastTool?.role === 'tool' &&
+        lastTool.content.length === 1
+      ) {
         const result = lastTool.content[0]
 
         if (
@@ -6248,12 +6294,17 @@ const makeTurn = <
         const contextPressure = contextCallTarget !== undefined &&
           estimate + recentToolResultHeadroom(modelContext.prompt) > contextCallTarget
         const tokenPressure = tokenCallTarget !== undefined && estimate > tokenCallTarget
+        // A resumed Turn with committed compaction may still be over the actual target.
+        // Allow one different-kind pass only when the turn's applied kinds allow it; it
+        // cannot loop because the usual threshold guard and admission check bound this Attempt.
+        const resumedCompactionCanRetry = options.resumedCompaction?.turn === turn &&
+          canCompactThisTurn(tokenPressure)
 
         if (
           (contextPressure || tokenPressure) &&
           sourceTarget !== undefined &&
           sourceTarget > 0 &&
-          context.compaction.lastCompactionTurn !== turn
+          (context.compaction.lastCompactionTurn !== turn || resumedCompactionCanRetry)
         ) {
           // Loop guard: at most one threshold compaction per Turn. The target
           // is checked below before provider I/O, so a non-progressing pass
@@ -6381,22 +6432,12 @@ const makeTurn = <
           preparedEstimate + recentToolResultHeadroom(modelContext.prompt) > contextTokenLimit
 
         const tokenPressure = tokenCallTarget !== undefined && preparedEstimate > tokenCallTarget
-        const currentCompactionAllowance = context.compactionTurn.turn === turn
-
-        const summarizedThisTurn = currentCompactionAllowance &&
-          (context.compactionTurn.applied.has('summarize') ||
-            context.compactionTurn.applied.has('rollover'))
-
-        const prunedThisTurn = currentCompactionAllowance && context.compactionTurn.applied.has('clear-tool-results')
-
-        const canCompact = !summarizedThisTurn &&
-          (!prunedThisTurn || (!tokenPressure && policy.compaction.mode !== 'prune'))
 
         if (
           (contextPressure || tokenPressure) &&
           sourceTarget !== undefined &&
           sourceTarget > 0 &&
-          canCompact
+          canCompactThisTurn(tokenPressure)
         ) {
           context.compaction.lastCompactionTurn = turn
 
@@ -8845,6 +8886,17 @@ function executeWithCompletion<
               agent.definition.completion === undefined ? undefined : agent.definition.policy.missingCompletion,
             )
 
+          const firstTurn = resumed !== undefined
+            ? resumed.batch.turn
+            : (resumeUsage?.committedTurns ?? 0) + 1
+          const resumedCompaction = options.resumedCompaction?.turn === firstTurn
+            ? options.resumedCompaction
+            : undefined
+          const resumedCompactionKinds = new Set<CompactionDecision['kind']>(
+            resumedCompaction?.kinds ?? [],
+          )
+          const initialCompaction = initialCompactionState()
+
           const context: RunContext = {
             publish,
             progressFailure: yield* Deferred.make<never, ModelProtocolError | AgentPolicyError>(),
@@ -8901,9 +8953,23 @@ function executeWithCompletion<
             finalizing: false,
             tokenExhausted: false,
             exhaustedDimension: undefined,
-            compaction: initialCompactionState(),
+            compaction: resumedCompaction === undefined
+              ? initialCompaction
+              : {
+                ...initialCompaction,
+                lastCompactionTurn: firstTurn,
+                overflowRetryTurn: resumedCompactionKinds.has('summarize')
+                  ? firstTurn
+                  : initialCompaction.overflowRetryTurn,
+              },
             preparedCompactionSource: undefined,
-            compactionTurn: { turn: 0, summaryCalls: 0, applied: new Set() },
+            compactionTurn: resumedCompaction === undefined
+              ? { turn: 0, summaryCalls: 0, applied: new Set() }
+              : {
+                turn: firstTurn,
+                summaryCalls: resumedCompactionKinds.has('summarize') ? 1 : 0,
+                applied: resumedCompactionKinds,
+              },
             windowId: options.initialContextWindowId ?? contextWindowId(runId, 0),
             windowTokens: resumeUsage?.lastInputTokens ?? 0,
             windowContextTokenLimit: agent.definition.policy.contextTokenLimit,

@@ -7950,6 +7950,30 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
       const initialToolSelection = journal.toolSelection ?? runSettings?.toolSelection
       const exemptToolResult = runHostControl.exemptToolResult
 
+      // A pending Tool batch resumes without a model call or compaction decision for
+      // that Turn: its model call already happened. Its following Turn cannot have a
+      // committed compaction before the batch settles, so leaving the kinds out here
+      // cannot decide a kind twice on this path.
+      const resumedCompactionTurn = journal.committedTurns + 1
+      const resumedCompaction = pending === undefined
+        ? (() => {
+          const kinds: Array<'clear-tool-results' | 'summarize' | 'rollover'> = []
+
+          for (const { record: { payload } } of records) {
+            if (
+              payload._tag === 'CompactionCreated' &&
+              payload.runId === runId &&
+              payload.turn === resumedCompactionTurn &&
+              !kinds.includes(payload.kind)
+            ) {
+              kinds.push(payload.kind)
+            }
+          }
+
+          return kinds.length === 0 ? undefined : { turn: resumedCompactionTurn, kinds }
+        })()
+        : undefined
+
       const options: RunOptions<
         | CoordinatorHalt
         | AgentRunStopped
@@ -8012,6 +8036,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
           ? {}
           : { contextTokenLimit: runSettings.contextTokenLimit }),
         ...(runSettings?.updates === undefined ? {} : { updates: runSettings.updates }),
+        ...(resumedCompaction === undefined ? {} : { resumedCompaction }),
         ...(pending === undefined
           ? {}
           : {

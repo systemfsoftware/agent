@@ -123,6 +123,12 @@ export interface RunTurnUsage {
   readonly usage: ModelCallUsage
 }
 
+/** Compaction record(s) already committed before a resumed Attempt's first Turn. */
+export interface RunCommittedCompaction {
+  readonly turn: number
+  readonly kinds: ReadonlyArray<RunCompactionCommit['kind']>
+}
+
 /**
  * Attempt-local accounting for provider invocations without retained usage.
  * Staging is infallible and does not itself persist records. Durable runtime
@@ -556,6 +562,12 @@ export interface InterpreterOptions<HookError = never, HookRequirements = never>
    * `ModelProtocolError` before input, model, or Tool execution.
    */
   readonly resume?: RunTurnResume | undefined
+  /**
+   * Canonical compaction record(s) already committed for the resumed Attempt's first Turn.
+   * The journal projection already carries their view; the engine uses it and does not
+   * decide or commit another compaction for that Turn.
+   */
+  readonly resumedCompaction?: RunCommittedCompaction | undefined
   /**
    * Cumulative usage and Stop Policy accounting of the Run's prior Attempts,
    * projected from canonical records. A fresh continuation starts at
