@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-testing
 
+## 0.2.15
+
+Updated dependency @systemfsoftware/agent to 0.13.1
+
 ## 0.2.14
 
 Updated dependency @systemfsoftware/agent to 0.13.0
