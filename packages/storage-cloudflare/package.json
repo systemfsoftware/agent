@@ -1,6 +1,6 @@
 {
   "name": "@systemfsoftware/agent-storage-cloudflare",
-  "version": "0.2.15",
+  "version": "0.2.16",
   "description": "Durable Object SQLite storage adapters and the routed port protocol for Effect Agent on Cloudflare.",
   "license": "MIT",
   "repository": {

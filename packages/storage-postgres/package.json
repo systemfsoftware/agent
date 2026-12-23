@@ -1,6 +1,6 @@
 {
   "name": "@systemfsoftware/agent-storage-postgres",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "description": "Postgres persistence adapters for the Effect Agent durable runtime.",
   "license": "MIT",
   "repository": {

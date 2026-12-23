@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-storage-memory
 
+## 0.2.16
+
+Updated dependency @systemfsoftware/agent to 0.13.1
+
 ## 0.2.15
 
 Updated dependency @systemfsoftware/agent to 0.13.0
