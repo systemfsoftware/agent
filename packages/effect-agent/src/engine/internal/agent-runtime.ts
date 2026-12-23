@@ -6123,8 +6123,10 @@ const makeTurn = <
       }
 
       let preEvents: ReadonlyArray<RunEvent> = noEvents
+      const compactionAppliedForTurn = context.compactionTurn.turn === turn &&
+        context.compactionTurn.applied.size > 0
 
-      if (modelContext.rollover !== undefined) {
+      if (modelContext.rollover !== undefined && !compactionAppliedForTurn) {
         if (context.pendingContextToolCallId !== undefined) {
           return yield* CompactionError.make({
             message: 'Host and Tool rollover requests cannot share a Turn',
@@ -6183,7 +6185,11 @@ const makeTurn = <
           message: 'Prepared context changed the pending context Tool batch',
         })
       }
-      if (lastTool?.role === 'tool' && lastTool.content.length === 1) {
+      if (
+        !compactionAppliedForTurn &&
+        lastTool?.role === 'tool' &&
+        lastTool.content.length === 1
+      ) {
         const result = lastTool.content[0]
 
         if (
@@ -8845,6 +8851,17 @@ function executeWithCompletion<
               agent.definition.completion === undefined ? undefined : agent.definition.policy.missingCompletion,
             )
 
+          const firstTurn = resumed !== undefined
+            ? resumed.batch.turn
+            : (resumeUsage?.committedTurns ?? 0) + 1
+          const resumedCompaction = options.resumedCompaction?.turn === firstTurn
+            ? options.resumedCompaction
+            : undefined
+          const resumedCompactionKinds = new Set<CompactionDecision['kind']>(
+            resumedCompaction?.kinds ?? [],
+          )
+          const initialCompaction = initialCompactionState()
+
           const context: RunContext = {
             publish,
             progressFailure: yield* Deferred.make<never, ModelProtocolError | AgentPolicyError>(),
@@ -8901,9 +8918,23 @@ function executeWithCompletion<
             finalizing: false,
             tokenExhausted: false,
             exhaustedDimension: undefined,
-            compaction: initialCompactionState(),
+            compaction: resumedCompaction === undefined
+              ? initialCompaction
+              : {
+                ...initialCompaction,
+                lastCompactionTurn: firstTurn,
+                overflowRetryTurn: resumedCompactionKinds.has('summarize')
+                  ? firstTurn
+                  : initialCompaction.overflowRetryTurn,
+              },
             preparedCompactionSource: undefined,
-            compactionTurn: { turn: 0, summaryCalls: 0, applied: new Set() },
+            compactionTurn: resumedCompaction === undefined
+              ? { turn: 0, summaryCalls: 0, applied: new Set() }
+              : {
+                turn: firstTurn,
+                summaryCalls: resumedCompactionKinds.has('summarize') ? 1 : 0,
+                applied: resumedCompactionKinds,
+              },
             windowId: options.initialContextWindowId ?? contextWindowId(runId, 0),
             windowTokens: resumeUsage?.lastInputTokens ?? 0,
             windowContextTokenLimit: agent.definition.policy.contextTokenLimit,

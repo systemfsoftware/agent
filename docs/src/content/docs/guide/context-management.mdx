@@ -78,7 +78,9 @@ initial read.
 
 The default `ContextCompactor.layer` first prunes older application tool results, then makes a
 metered summary call if needed. It keeps protected instructions/input and complete tool pairs.
-Summary work consumes the Run's budget. Durable compaction boundaries survive restart.
+Summary work consumes the Run's budget. Durable compaction boundaries survive restart; a resumed
+Attempt reuses the boundary committed for its Turn instead of deciding or charging another
+compaction.
 
 Install `ContextCompactor.layerWithModel` for a separate summarizer, or `layerRollover` to start
 fresh windows without a summary model call. Rollover retains original instructions and input

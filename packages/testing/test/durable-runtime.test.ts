@@ -13,6 +13,7 @@ import {
   type ResolvedBinding,
 } from '@systemfsoftware/agent/agent-registration'
 import {
+  CLEARED_TOOL_RESULT,
   COMPACTION_SUMMARY_PREFIX,
   CONTEXT_ROLLOVER_PREFIX,
   estimatePromptTokens,
@@ -1783,6 +1784,456 @@ layer(testLayer)('RUN-026 durable compaction and usage re-seed', (it) => {
         // The canonical cutoff is the actual covered prefix, so recovery does not summarize it again.
         expect(second.prompts).toHaveLength(2)
       }),
+  )
+
+  it.effect(
+    'reuses a committed clear-tool-results compaction after connection loss before the model call',
+    () =>
+      Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const thread = 'thread-compaction-clear-resume'
+
+        const payloadTool = Tool.make('payload', {
+          parameters: Schema.Struct({ id: Schema.String }),
+          success: Schema.String,
+        })
+        const toolkit = Toolkit.make(payloadTool)
+        const definition = Agent.make('durable-clear-resume', {
+          input: Schema.String,
+          output: Schema.String,
+          instructions: 'Read both payloads, then answer.',
+          toolkit,
+          policy: AgentPolicy.make({
+            maxTurns: 5,
+            maxToolCalls: 3,
+            maxDuration: '30 seconds',
+            toolConcurrency: 1,
+            contextTokenLimit: 2_000,
+            compaction: CompactionPolicy.make({ mode: 'prune', keepRecentTokens: 1 }),
+          }),
+        })
+
+        const firstPayload = `FIRST-${'A'.repeat(6_000)}`
+        const secondPayload = `SECOND-${'B'.repeat(6_000)}`
+        const results: Record<string, string> = {
+          first: firstPayload,
+          second: secondPayload,
+        }
+        const scripted = yield* makeScriptedModel((call) =>
+          call === 0
+            ? [
+              {
+                type: 'tool-call',
+                id: 'payload-first',
+                name: 'payload',
+                params: { id: 'first' },
+                providerExecuted: false,
+              },
+              { type: 'finish', reason: 'tool-calls', usage },
+            ]
+            : call === 1
+            ? [
+              {
+                type: 'tool-call',
+                id: 'payload-second',
+                name: 'payload',
+                params: { id: 'second' },
+                providerExecuted: false,
+              },
+              { type: 'finish', reason: 'tool-calls', usage },
+            ]
+            : finalParts('"done"')
+        )
+        const agent = Agent.withModel(definition, scripted.model)
+        const handlers = toolkit.toLayer({
+          payload: ({ id }) => Effect.succeed(results[id] ?? 'missing'),
+        })
+
+        const receipt = yield* runtime.submit(
+          agent,
+          'read both payloads',
+          submitOptions(thread, 'clear-resume'),
+        )
+        const run = runtime.processThread(agent, receipt.threadId).pipe(Effect.provide(handlers))
+
+        yield* armFailpoint('compaction:after-canonical-append')
+        const crashed = yield* run.pipe(Effect.exit, Effect.ensuring(clearFailpoint))
+
+        expect(failureTag(crashed)).toBe('DurableRuntimeFailpointError')
+        expect(scripted.prompts).toHaveLength(2)
+        const interrupted = yield* readLog(thread)
+        const committed = interrupted.filter(
+          (entry) => entry.record.payload._tag === 'CompactionCreated',
+        )
+
+        expect(committed).toHaveLength(1)
+        expect(committed[0]?.record.payload).toMatchObject({
+          kind: 'clear-tool-results',
+          turn: 3,
+        })
+
+        const settled = yield* run
+
+        expect(settled).toHaveLength(1)
+        expect(settled[0]?.outcome).toBe('completed')
+        expect(scripted.prompts).toHaveLength(3)
+        const resumedPrompt = scripted.prompts[2] ?? Prompt.empty
+        const resumedText = JSON.stringify(resumedPrompt)
+
+        expect(resumedText).toContain(CLEARED_TOOL_RESULT)
+        expect(resumedText).not.toContain(firstPayload)
+        expect(resumedText).toContain(secondPayload)
+
+        const records = yield* readLog(thread)
+        const compactions = records.filter(
+          (entry) => entry.record.payload._tag === 'CompactionCreated',
+        )
+
+        expect(compactions).toHaveLength(1)
+        expect(compactions[0]?.record.recordId).toBe(committed[0]?.record.recordId)
+        expect(
+          records.filter((entry) => entry.record.payload._tag === 'ToolCallSettled'),
+        ).toHaveLength(2)
+        expect(settled[0]?.usageSummary).toMatchObject({ modelCalls: 3 })
+      }),
+  )
+
+  it.effect(
+    'reuses a committed summarize compaction without a second summary call or record',
+    () => {
+      let requestRollover = false
+      const preparation: RunContextPreparation['Service'] = {
+        hook: {
+          prepare: ({ source }) =>
+            Effect.succeed({
+              prompt: source,
+              ...(requestRollover ? { rollover: {} } : {}),
+            }),
+        },
+      }
+
+      return Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const thread = 'thread-compaction-summarize-resume'
+
+        const prior = yield* makeScriptedModel(() =>
+          finalParts(JSON.stringify({ answer: `PRIOR-${'P'.repeat(3_000)}` }))
+        )
+        const priorAgent = Agent.withModel(plannerDefinition, prior.model)
+
+        yield* runtime.submit(
+          priorAgent,
+          { question: 'seed prior history' },
+          submitOptions(thread, 'summarize-seed'),
+        )
+        expect(
+          (yield* runtime.processThread(priorAgent, decodeThreadId(thread)))[0]?.outcome,
+        ).toBe('completed')
+
+        const definition = Agent.make('durable-summarize-resume', {
+          input: Schema.String,
+          output: Schema.String,
+          instructions: 'Answer the new question.',
+          toolkit: Toolkit.empty,
+          policy: AgentPolicy.make({
+            maxTurns: 2,
+            maxToolCalls: 1,
+            maxDuration: '30 seconds',
+            toolConcurrency: 1,
+            contextTokenLimit: 600,
+            compaction: CompactionPolicy.make({ mode: 'summarize', keepRecentTokens: 1 }),
+          }),
+        })
+        const scripted = yield* makeScriptedModel((call) =>
+          call === 0 ? finalParts('Goal: prior history retained') : finalParts('"done"')
+        )
+        const agent = Agent.withModel(definition, scripted.model)
+        const receipt = yield* runtime.submit(
+          agent,
+          'current question',
+          submitOptions(thread, 'summarize-resume'),
+        )
+        const run = runtime.processThread(agent, receipt.threadId)
+
+        yield* armFailpoint('compaction:after-canonical-append')
+        const crashed = yield* run.pipe(Effect.exit, Effect.ensuring(clearFailpoint))
+
+        expect(failureTag(crashed)).toBe('DurableRuntimeFailpointError')
+        expect(scripted.prompts).toHaveLength(1)
+        const interrupted = yield* readLog(thread)
+        const committed = interrupted.filter(
+          (entry) => entry.record.payload._tag === 'CompactionCreated',
+        )
+
+        expect(committed).toHaveLength(1)
+        expect(committed[0]?.record.payload).toMatchObject({ kind: 'summarize', turn: 1 })
+
+        requestRollover = true
+        const settled = yield* run
+
+        expect(settled).toHaveLength(1)
+        expect(settled[0]?.outcome).toBe('completed')
+        expect(scripted.prompts).toHaveLength(2)
+        expect(
+          scripted.prompts.filter((prompt) => promptTexts(prompt).includes('<transcript>')),
+        ).toHaveLength(1)
+        const finalPrompt = scripted.prompts[1] ?? Prompt.empty
+
+        expect(promptTexts(finalPrompt)).toContain(COMPACTION_SUMMARY_PREFIX)
+        expect(promptTexts(finalPrompt)).toContain('current question')
+        expect(promptTexts(finalPrompt)).not.toContain(CONTEXT_ROLLOVER_PREFIX)
+
+        const records = yield* readLog(thread)
+        const compactions = records.filter(
+          (entry) => entry.record.payload._tag === 'CompactionCreated',
+        )
+
+        expect(compactions).toHaveLength(1)
+        expect(compactions[0]?.record.recordId).toBe(committed[0]?.record.recordId)
+      }).pipe(
+        Effect.provide(
+          Layer.fresh(
+            DurableAgentRuntime.layerWithServices.pipe(Layer.provide(runStorageLayer)),
+          ).pipe(
+            Layer.provide(ContextCompactor.layer),
+            Layer.provide(Layer.succeed(RunContextPreparation, preparation)),
+            Layer.provideMerge(baseLayer),
+          ),
+        ),
+      )
+    },
+  )
+
+  it.effect(
+    'still rejects a duplicate compaction decision inside one Attempt',
+    () => {
+      const compactor: ContextCompactor['Service'] = {
+        estimate: estimatePromptTokens,
+        compact: (request) => {
+          const through = request.source.content.findIndex((message) => message.role === 'assistant') + 1
+          const decision = { kind: 'summarize' as const, through, summary: 'prior history' }
+
+          return Stream.fromIterable([decision, decision])
+        },
+      }
+
+      return Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const thread = 'thread-compaction-duplicate'
+
+        const prior = yield* makeScriptedModel(() =>
+          finalParts(JSON.stringify({ answer: `PRIOR-${'P'.repeat(3_000)}` }))
+        )
+        const priorAgent = Agent.withModel(plannerDefinition, prior.model)
+
+        yield* runtime.submit(
+          priorAgent,
+          { question: 'seed prior history' },
+          submitOptions(thread, 'duplicate-seed'),
+        )
+        expect(
+          (yield* runtime.processThread(priorAgent, decodeThreadId(thread)))[0]?.outcome,
+        ).toBe('completed')
+
+        const definition = Agent.make('durable-compaction-duplicate', {
+          input: Schema.String,
+          output: Schema.String,
+          instructions: 'Answer the new question.',
+          toolkit: Toolkit.empty,
+          policy: AgentPolicy.make({
+            maxTurns: 2,
+            maxToolCalls: 1,
+            maxDuration: '30 seconds',
+            toolConcurrency: 1,
+            contextTokenLimit: 600,
+            compaction: CompactionPolicy.make({ mode: 'summarize', keepRecentTokens: 1 }),
+          }),
+        })
+        const scripted = yield* makeScriptedModel(() => finalParts('"unexpected"'))
+        const agent = Agent.withModel(definition, scripted.model)
+
+        yield* runtime.submit(
+          agent,
+          'current question',
+          submitOptions(thread, 'duplicate'),
+        )
+        const settlements = yield* runtime.processThread(agent, decodeThreadId(thread))
+
+        expect(settlements).toHaveLength(1)
+        expect(settlements[0]).toMatchObject({
+          outcome: 'failed',
+          failure: { errorTag: 'CompactionError' },
+        })
+        expect(scripted.prompts).toHaveLength(0)
+        const records = yield* readLog(thread)
+
+        expect(
+          records.filter((entry) => entry.record.payload._tag === 'CompactionCreated'),
+        ).toHaveLength(1)
+      }).pipe(
+        Effect.provide(
+          Layer.fresh(
+            DurableAgentRuntime.layerWithServices.pipe(Layer.provide(runStorageLayer)),
+          ).pipe(
+            Layer.provide(Layer.succeed(ContextCompactor, compactor)),
+            Layer.provide(Layer.succeed(RunContextPreparation, {})),
+            Layer.provideMerge(baseLayer),
+          ),
+        ),
+      )
+    },
+  )
+
+  it.effect(
+    'reuses a committed rollover compaction when the resumed Turn would choose another kind',
+    () => {
+      let requestRollover = false
+      let compactorCalls = 0
+      const compactor: ContextCompactor['Service'] = {
+        estimate: estimatePromptTokens,
+        compact: (request) => {
+          if (request.requested !== undefined) {
+            compactorCalls += 1
+
+            return Stream.succeed({ kind: 'rollover', ...request.requested })
+          }
+
+          compactorCalls += 1
+
+          return Stream.succeed({
+            kind: 'clear-tool-results',
+            through: request.source.content.findLastIndex((message) => message.role === 'tool') + 1,
+          })
+        },
+      }
+      const preparation: RunContextPreparation['Service'] = {
+        hook: {
+          prepare: ({ source, turn }) => {
+            if (!requestRollover || turn !== 3) return Effect.succeed({ prompt: source })
+            const through = source.content.findLastIndex((message) => message.role === 'assistant')
+
+            return Effect.succeed({
+              prompt: source,
+              ...(through > 0 ? { rollover: { through } } : {}),
+            })
+          },
+        },
+      }
+
+      return Effect.gen(function*() {
+        const runtime = yield* DurableAgentRuntime
+        const thread = 'thread-compaction-rollover-resume'
+
+        const payloadTool = Tool.make('payload', {
+          parameters: Schema.Struct({ id: Schema.String }),
+          success: Schema.String,
+        })
+        const toolkit = Toolkit.make(payloadTool)
+        const definition = Agent.make('durable-rollover-resume', {
+          input: Schema.String,
+          output: Schema.String,
+          instructions: 'Read both payloads, then answer.',
+          toolkit,
+          policy: AgentPolicy.make({
+            maxTurns: 5,
+            maxToolCalls: 3,
+            maxDuration: '30 seconds',
+            toolConcurrency: 1,
+            contextTokenLimit: 2_000,
+            compaction: CompactionPolicy.make({ mode: 'summarize', keepRecentTokens: 1 }),
+          }),
+        })
+
+        const firstPayload = `FIRST-${'A'.repeat(200)}`
+        const secondPayload = `SECOND-${'B'.repeat(6_000)}`
+        const results: Record<string, string> = {
+          first: firstPayload,
+          second: secondPayload,
+        }
+        const scripted = yield* makeScriptedModel((call) =>
+          call === 0
+            ? [
+              {
+                type: 'tool-call',
+                id: 'payload-first',
+                name: 'payload',
+                params: { id: 'first' },
+                providerExecuted: false,
+              },
+              { type: 'finish', reason: 'tool-calls', usage },
+            ]
+            : call === 1
+            ? [
+              {
+                type: 'tool-call',
+                id: 'payload-second',
+                name: 'payload',
+                params: { id: 'second' },
+                providerExecuted: false,
+              },
+              { type: 'finish', reason: 'tool-calls', usage },
+            ]
+            : finalParts('"done"')
+        )
+        const agent = Agent.withModel(definition, scripted.model)
+        const handlers = toolkit.toLayer({
+          payload: ({ id }) => Effect.succeed(results[id] ?? 'missing'),
+        })
+
+        requestRollover = true
+        const receipt = yield* runtime.submit(
+          agent,
+          'read both payloads',
+          submitOptions(thread, 'rollover-resume'),
+        )
+        const run = runtime.processThread(agent, receipt.threadId).pipe(Effect.provide(handlers))
+
+        yield* armFailpoint('compaction:after-canonical-append')
+        const crashed = yield* run.pipe(Effect.exit, Effect.ensuring(clearFailpoint))
+
+        expect(failureTag(crashed)).toBe('DurableRuntimeFailpointError')
+        expect(scripted.prompts).toHaveLength(2)
+        const interrupted = yield* readLog(thread)
+        const committed = interrupted.filter(
+          (entry) => entry.record.payload._tag === 'CompactionCreated',
+        )
+
+        expect(committed).toHaveLength(1)
+        expect(committed[0]?.record.payload).toMatchObject({ kind: 'rollover', turn: 3 })
+
+        requestRollover = false
+        const settled = yield* run
+
+        expect(settled).toHaveLength(1)
+        expect(settled[0]?.outcome).toBe('completed')
+        expect(compactorCalls).toBe(1)
+        expect(scripted.prompts).toHaveLength(3)
+        const finalPrompt = scripted.prompts[2] ?? Prompt.empty
+        const finalText = JSON.stringify(finalPrompt)
+
+        expect(promptTexts(finalPrompt)).toContain(CONTEXT_ROLLOVER_PREFIX)
+        expect(finalText).toContain(secondPayload)
+        expect(finalText).not.toContain(firstPayload)
+
+        const records = yield* readLog(thread)
+        const compactions = records.filter(
+          (entry) => entry.record.payload._tag === 'CompactionCreated',
+        )
+
+        expect(compactions).toHaveLength(1)
+        expect(compactions[0]?.record.recordId).toBe(committed[0]?.record.recordId)
+      }).pipe(
+        Effect.provide(
+          Layer.fresh(
+            DurableAgentRuntime.layerWithServices.pipe(Layer.provide(runStorageLayer)),
+          ).pipe(
+            Layer.provide(Layer.succeed(ContextCompactor, compactor)),
+            Layer.provide(Layer.succeed(RunContextPreparation, preparation)),
+            Layer.provideMerge(baseLayer),
+          ),
+        ),
+      )
+    },
   )
 
   it.effect(
