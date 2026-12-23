@@ -155,6 +155,7 @@ import {
   type RunContextPreparationError,
   type RunCostEstimate,
   type RunCostEstimateRequest,
+  type RunModelRequestInfo,
   type RunOptions as ApplicationRunOptions,
   type RunSchedulingHook,
   RunSchedulingOverride,
@@ -873,9 +874,9 @@ const MAX_STAGED_PROVIDER_BYTES = 1024 * 1024
 const MAX_RESUMED_RESULT_BYTES = 1024 * 1024
 
 const DEFAULT_RUN_BUFFER_LIMITS = {
-  maxModelResponseParts: 16_384,
-  maxModelResponseBytes: 8 * 1024 * 1024,
-  maxRunEvents: 65_536,
+  maxModelResponseParts: 131_072,
+  maxModelResponseBytes: 16 * 1024 * 1024,
+  maxRunEvents: 262_144,
   maxToolProgressBytes: 8 * 1024 * 1024,
   maxBufferedEvents: 1_024,
 } as const
@@ -932,6 +933,26 @@ interface ModelResponseBufferUsage {
   responsePartCount: number
   responsePartBytes: number
 }
+
+type ModelResponseRequestKind = RunModelRequestInfo['kind']
+
+const modelResponseBoundError = (
+  bound: 'retained-bytes' | 'parts',
+  request: ModelResponseRequestKind,
+  usage: ModelResponseBufferUsage,
+  limits: EffectiveRunBufferLimits,
+): ModelProtocolError =>
+  ModelProtocolError.make({
+    message: `Model response exceeded the ${
+      bound === 'retained-bytes' ? 'retained-byte' : 'part'
+    } response bound during ${
+      request === 'compaction'
+        ? 'a compaction call'
+        : request === 'overflow-retry'
+        ? 'an overflow retry'
+        : 'a turn'
+    }: ${usage.responsePartCount} parts and ${usage.responsePartBytes} retained bytes (limits: ${limits.maxModelResponseParts} parts, ${limits.maxModelResponseBytes} bytes)`,
+  })
 
 const structuredCloneFunction = Reflect.get(globalThis, 'structuredClone')
 const knownSafeModelResponsePrototypes = new Set<object>([Response.Usage.prototype])
@@ -1017,6 +1038,7 @@ const inspectModelResponsePartCapacity = (
   usage: ModelResponseBufferUsage,
   part: unknown,
   limits: EffectiveRunBufferLimits,
+  request: ModelResponseRequestKind,
   knownSafePrototypes: ReadonlySet<object> = knownSafeModelResponsePrototypes,
 ): number | ModelProtocolError => {
   const bytes = boundedValueFootprint(
@@ -1025,12 +1047,7 @@ const inspectModelResponsePartCapacity = (
     knownSafePrototypes,
   )
 
-  return (
-    bytes ??
-      ModelProtocolError.make({
-        message: `Model response exceeded the ${limits.maxModelResponseBytes}-byte retained response limit`,
-      })
-  )
+  return bytes ?? modelResponseBoundError('retained-bytes', request, usage, limits)
 }
 
 /** Own fresh JSON arguments without accepting them as executable parameters. */
@@ -1087,13 +1104,8 @@ const captureModelResponsePartGeneral = Effect.fnUntracedEager(function*<
   toolkit: Toolkit.Toolkit<Tools>,
   usage: ModelResponseBufferUsage,
   limits: EffectiveRunBufferLimits,
+  request: ModelResponseRequestKind,
 ) {
-  if (usage.responsePartCount >= limits.maxModelResponseParts) {
-    return yield* ModelProtocolError.make({
-      message: `Model response exceeded the ${limits.maxModelResponseParts}-part response limit`,
-    })
-  }
-
   // Reject an oversized provider graph before schema encoding, structured cloning, or decoding
   // can allocate additional full copies. A decoded application Schema class is the sole exception:
   // preflight its enclosing response fields, then measure its complete canonical plain encoding
@@ -1107,9 +1119,12 @@ const captureModelResponsePartGeneral = Effect.fnUntracedEager(function*<
   if (directInputBytes === undefined) {
     const preflight = schemaClassToolPartPreflight(part, toolkit)
 
-    const capacity = inspectModelResponsePartCapacity(usage, preflight ?? part, limits)
+    const capacity = inspectModelResponsePartCapacity(usage, preflight ?? part, limits, request)
 
     if (typeof capacity !== 'number') return yield* capacity
+  }
+  if (usage.responsePartCount >= limits.maxModelResponseParts) {
+    return yield* modelResponseBoundError('parts', request, usage, limits)
   }
   const parsers = modelResponseParsersFor(toolkit)
 
@@ -1119,7 +1134,7 @@ const captureModelResponsePartGeneral = Effect.fnUntracedEager(function*<
       Effect.mapErrorEager(() => ModelProtocolError.make({ message: 'Model response part failed canonical encoding' })),
     )
 
-  const retainedBytes = inspectModelResponsePartCapacity(usage, encoded, limits)
+  const retainedBytes = inspectModelResponsePartCapacity(usage, encoded, limits, request)
 
   if (typeof retainedBytes !== 'number') return yield* retainedBytes
 
@@ -1168,6 +1183,7 @@ const ownModelResponsePart = <Tools extends Record<string, Tool.Any>>(
   usage: ModelResponseBufferUsage,
   limits: EffectiveRunBufferLimits,
   finished: boolean,
+  request: ModelResponseRequestKind,
 ): Effect.Effect<OwnedModelResponsePart, ModelProtocolError> => {
   if (finished) {
     return Effect.fail(
@@ -1192,7 +1208,7 @@ const ownModelResponsePart = <Tools extends Record<string, Tool.Any>>(
 
   // Pending application codecs keep normal Effect execution in this same consumer fiber.
   return Effect.flatMapEager(
-    captureModelResponsePartGeneral(part, toolkit, usage, limits),
+    captureModelResponsePartGeneral(part, toolkit, usage, limits, request),
     (captured) =>
       Effect.mapBothEager(modelResponseParsersFor(toolkit).decode(captured.encodedPart), {
         onFailure: () => ModelProtocolError.make({ message: 'Model response part failed canonical decoding' }),
@@ -4471,6 +4487,7 @@ const compactContext = <AgentValue extends Agent.Any, HookError, HookRequirement
               responseUsage,
               context.bufferLimits,
               summaryFinished,
+              'compaction',
             ).pipe(Effect.flatMap(consumeSummaryPart))
           ),
           Effect.exit,
@@ -6753,6 +6770,7 @@ const makeTurn = <
                               trace,
                               context.bufferLimits,
                               trace.finished,
+                              modelRequestKind,
                             )
 
                             const events = context.publish === undefined ? undefined : []
