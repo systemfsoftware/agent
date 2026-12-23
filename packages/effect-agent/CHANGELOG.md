@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.13.2
+
+Complete legal long model responses streamed one token per part without ending the Run, and report the bound, request kind, retained counts and limits when a response bound fails.
+
 ## 0.13.1
 
 Reuse the compaction already committed for a resumed Turn instead of deciding it again, so recovery writes no duplicate record and does not run or charge a second summary call.
