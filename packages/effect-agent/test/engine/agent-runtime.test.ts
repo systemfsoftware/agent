@@ -1,11 +1,12 @@
 import { expect, it, layer } from '@effect/vitest'
 import * as Agent from '@systemfsoftware/agent/agent'
 import { ModelProtocolError } from '@systemfsoftware/agent/agent-error'
-import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
+import { AgentPolicy, CompactionPolicy } from '@systemfsoftware/agent/agent-policy'
 import * as AgentRuntime from '@systemfsoftware/agent/agent-runtime'
 import { makeUsageBudget, UsageBudgetLimits } from '@systemfsoftware/agent/budget'
 import { CodeExecutionResult, CodeExecutor, CodeSourceError } from '@systemfsoftware/agent/code-executor'
 import * as CodeMode from '@systemfsoftware/agent/code-mode'
+import { ContextCompactor } from '@systemfsoftware/agent/context-compactor'
 import { ToolExecutionClass } from '@systemfsoftware/agent/durable-step'
 import { retryableOf } from '@systemfsoftware/agent/failure-diagnostic'
 import { IdGenerator } from '@systemfsoftware/agent/id-generator'
@@ -91,12 +92,52 @@ const modelFromParts = (parts: ReadonlyArray<Response.StreamPartEncoded>) =>
     ),
   )
 
+const modelFromChunkedParts = (parts: ReadonlyArray<Response.StreamPartEncoded>) =>
+  Model.make(
+    'scripted',
+    'engine-test-chunked',
+    Layer.effect(
+      LanguageModel.LanguageModel,
+      LanguageModel.make({
+        generateText: () => Effect.succeed([]),
+        streamText: () => Stream.fromIterable(parts).pipe(Stream.rechunk(1_024)),
+      }),
+    ),
+  )
+
 const finalParts = (text: string): ReadonlyArray<Response.StreamPartEncoded> => [
   { type: 'text-start', id: 'answer' },
   { type: 'text-delta', id: 'answer', delta: text },
   { type: 'text-end', id: 'answer' },
   { type: 'finish', reason: 'stop', usage },
 ]
+
+const deltaParts = (deltas: ReadonlyArray<string>): ReadonlyArray<Response.StreamPartEncoded> => [
+  { type: 'text-start', id: 'answer' },
+  ...deltas.map((delta): Response.StreamPartEncoded => ({
+    type: 'text-delta',
+    id: 'answer',
+    delta,
+  })),
+  { type: 'text-end', id: 'answer' },
+  { type: 'finish', reason: 'stop', usage },
+]
+
+const boundedResponseAgent = (
+  policy: AgentPolicy = AgentPolicy.make({
+    maxTurns: 2,
+    maxToolCalls: 1,
+    maxDuration: '30 seconds',
+    toolConcurrency: 1,
+  }),
+) =>
+  Agent.make('bounded-response', {
+    input: Schema.String,
+    output: Schema.String,
+    instructions: 'Answer.',
+    toolkit: Toolkit.empty,
+    policy,
+  })
 
 const HostedSearch = Tool.providerDefined({
   id: 'test.web_search',
@@ -129,9 +170,8 @@ const failureFrom = <E>(exit: Exit.Exit<unknown, E>): E => {
 
   const failure = Cause.findErrorOption(exit.cause)
 
-  expect(Option.isSome(failure)).toBe(true)
   if (Option.isNone(failure)) {
-    throw new Error('Expected a typed failure in the Cause')
+    throw new Error(`Expected a typed failure in the Cause: ${Cause.pretty(exit.cause)}`)
   }
 
   return failure.value
@@ -814,6 +854,189 @@ layer(testLayer)('RUN-001 Phase 1 AgentRuntime', (it) => {
       expect(Array.from(events).at(-1)).toMatchObject({ _tag: 'RunCompleted' })
       expect(refusalToolResults(requests[2])[1]).toMatchObject({ result: { ok: true } })
     }))
+
+  it.effect('checks retained bytes before parts and reports turn context without content', () =>
+    Effect.gen(function*() {
+      const agent = boundedResponseAgent()
+      const model = modelFromParts(deltaParts(['SECRET']))
+      const exit = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go', {
+        bufferLimits: { maxModelResponseParts: 1, maxModelResponseBytes: 200 },
+      }).pipe(Effect.exit)
+      const failure = failureFrom(exit)
+
+      expect(failure).toBeInstanceOf(ModelProtocolError)
+      expect(failure.message).toContain('retained-byte response bound')
+      expect(failure.message).not.toContain('part response bound')
+      expect(failure.message).toContain('during a turn')
+      expect(failure.message).toContain('1 parts and 122 retained bytes')
+      expect(failure.message).toContain('limits: 1 parts, 200 bytes')
+      expect(failure.message).not.toContain('SECRET')
+    }))
+
+  it.effect('reports the part bound with counts, bytes, limits and turn context', () =>
+    Effect.gen(function*() {
+      const agent = boundedResponseAgent()
+      const model = modelFromParts(deltaParts(['SECRET', 'SECRET', 'SECRET']))
+      const exit = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go', {
+        bufferLimits: { maxModelResponseParts: 3, maxModelResponseBytes: 10_000 },
+      }).pipe(Effect.exit)
+      const failure = failureFrom(exit)
+
+      expect(failure).toBeInstanceOf(ModelProtocolError)
+      expect(failure.message).toContain('part response bound')
+      expect(failure.message).not.toContain('retained-byte response bound')
+      expect(failure.message).toContain('during a turn')
+      expect(failure.message).toContain('3 parts and 408 retained bytes')
+      expect(failure.message).toContain('limits: 3 parts, 10000 bytes')
+      expect(failure.message).not.toContain('SECRET')
+    }))
+
+  it.effect('reports overflow-retry context when a retried model call exceeds a bound', () =>
+    Effect.gen(function*() {
+      const model = Model.make(
+        'scripted',
+        'overflow-retry-bound',
+        Layer.effect(
+          LanguageModel.LanguageModel,
+          Effect.gen(function*() {
+            const calls = yield* Ref.make(0)
+
+            return yield* LanguageModel.make({
+              generateText: () => Effect.succeed([]),
+              streamText: () =>
+                Stream.unwrap(
+                  Ref.getAndUpdate(calls, (count) => count + 1).pipe(
+                    Effect.map((count) =>
+                      count === 0
+                        ? Stream.fail(
+                          AiError.AiError.make({
+                            module: 'test',
+                            method: 'streamText',
+                            reason: AiError.UnknownError.make({ description: 'context_length_exceeded' }),
+                          }),
+                        )
+                        : Stream.fromIterable(deltaParts(['SECRET']))
+                    ),
+                  ),
+                ),
+            })
+          }),
+        ),
+      )
+      const agent = boundedResponseAgent(
+        AgentPolicy.make({
+          maxTurns: 2,
+          maxToolCalls: 1,
+          maxDuration: '30 seconds',
+          toolConcurrency: 1,
+          contextTokenLimit: 100_000,
+          compaction: CompactionPolicy.make({ keepRecentTokens: 300, mode: 'summarize' }),
+        }),
+      )
+      const exit = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go', {
+        bufferLimits: { maxModelResponseBytes: 200 },
+      }).pipe(
+        Effect.provide(ContextCompactor.layerRollover),
+        Effect.exit,
+      )
+      const failure = failureFrom(exit)
+
+      expect(failure).toBeInstanceOf(ModelProtocolError)
+      expect(failure.message).toContain('retained-byte response bound')
+      expect(failure.message).toContain('during an overflow retry')
+      expect(failure.message).toContain('1 parts and 122 retained bytes')
+      expect(failure.message).toContain('limits: 131072 parts, 200 bytes')
+      expect(failure.message).not.toContain('SECRET')
+    }))
+
+  it.effect('keeps headless runs free of the observed-run event cap', () =>
+    Effect.gen(function*() {
+      const agent = boundedResponseAgent()
+      const model = modelFromParts(deltaParts(['"done"']))
+      const headless = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go', {
+        bufferLimits: { maxRunEvents: 2 },
+      })
+
+      expect(headless.output).toBe('done')
+
+      const observedExit = yield* AgentRuntime.stream(Agent.withModel(agent, model), 'go', {
+        bufferLimits: { maxRunEvents: 2 },
+      }).pipe(Stream.runDrain, Effect.exit)
+      const failure = failureFrom(observedExit)
+
+      expect(failure).toBeInstanceOf(ModelProtocolError)
+      expect(failure.message).toContain('2-event buffer limit')
+    }))
+
+  it.effect('completes 65536 one-token deltas in an ordinary Turn', () =>
+    Effect.gen(function*() {
+      const agent = boundedResponseAgent()
+      const model = modelFromChunkedParts(
+        deltaParts(['"', ...Array.from({ length: 65_534 }, () => 'a'), '"']),
+      )
+      const result = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go')
+
+      expect(result.output).toBe('a'.repeat(65_534))
+    }), 30_000)
+
+  it.effect('completes 65536 one-token deltas in an observed Run', () =>
+    Effect.gen(function*() {
+      const agent = boundedResponseAgent()
+      const model = modelFromChunkedParts(
+        deltaParts(['"', ...Array.from({ length: 65_534 }, () => 'a'), '"']),
+      )
+      let events = 0
+
+      yield* AgentRuntime.stream(Agent.withModel(agent, model), 'go').pipe(
+        Stream.runForEach(() => Effect.sync(() => void (events += 1))),
+      )
+
+      expect(events).toBe(65_541)
+    }), 30_000)
+
+  it.effect('ends a stream of empty deltas at the retained-byte bound', () =>
+    Effect.gen(function*() {
+      const agent = boundedResponseAgent()
+      const model = modelFromChunkedParts(deltaParts(Array.from({ length: 131_072 }, () => '')))
+      const exit = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go').pipe(Effect.exit)
+      const failure = failureFrom(exit)
+
+      expect(failure).toBeInstanceOf(ModelProtocolError)
+      expect(failure.message).toContain('retained-byte response bound')
+      expect(failure.message).toContain('during a turn')
+      expect(failure.message).toContain('122461 parts and 16777142 retained bytes')
+      expect(failure.message).toContain('limits: 131072 parts, 16777216 bytes')
+    }), 30_000)
+
+  it.effect(
+    'keeps the part ceiling at 131072 for cheaper parts and clamps caller raises',
+    () =>
+      Effect.gen(function*() {
+        const agent = boundedResponseAgent()
+        const parts: Array<Response.StreamPartEncoded> = []
+
+        for (let index = 0; index < 65_536; index += 1) {
+          const id = index.toString(16).padStart(4, '0')
+          parts.push({ type: 'text-start', id }, { type: 'text-end', id })
+        }
+        parts.push({ type: 'text-start', id: 'overflow' })
+        parts.push({ type: 'text-end', id: 'overflow' })
+        parts.push({ type: 'finish', reason: 'stop', usage })
+
+        const model = modelFromChunkedParts(parts)
+        const exit = yield* AgentRuntime.run(Agent.withModel(agent, model), 'go', {
+          bufferLimits: { maxModelResponseParts: 999_999, maxModelResponseBytes: 999_999_999 },
+        }).pipe(Effect.exit)
+        const failure = failureFrom(exit)
+
+        expect(failure).toBeInstanceOf(ModelProtocolError)
+        expect(failure.message).toContain('part response bound')
+        expect(failure.message).toContain('during a turn')
+        expect(failure.message).toContain('131072 parts and 15597568 retained bytes')
+        expect(failure.message).toContain('limits: 131072 parts, 16777216 bytes')
+      }),
+    30_000,
+  )
 })
 
 it.effect('Should write generic usage and cache-token attributes on the model span', () => {

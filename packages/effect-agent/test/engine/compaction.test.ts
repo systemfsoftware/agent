@@ -1,11 +1,12 @@
 import { expect, layer } from '@effect/vitest'
 import * as Agent from '@systemfsoftware/agent/agent'
+import { ModelProtocolError } from '@systemfsoftware/agent/agent-error'
 import { AgentPolicy, CompactionPolicy } from '@systemfsoftware/agent/agent-policy'
 import { type CompactionDecision, CompactionError, ContextCompactor } from '@systemfsoftware/agent/context-compactor'
 import { IdGenerator } from '@systemfsoftware/agent/id-generator'
 import { RunId, ThreadId, TurnId } from '@systemfsoftware/agent/identifiers'
 import { type RunEvent } from '@systemfsoftware/agent/run-event'
-import { type RunContextHook } from '@systemfsoftware/agent/run-options'
+import { type RunBufferLimits, type RunContextHook } from '@systemfsoftware/agent/run-options'
 import * as AiError from 'effect/ai/AiError'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Model from 'effect/ai/Model'
@@ -64,6 +65,20 @@ const toolCallParts = (
   { type: 'finish', reason: 'tool-calls', usage },
 ]
 
+const longSummaryParts = (
+  text: string,
+  usage: typeof emptyUsage | ReturnType<typeof usageOf> = emptyUsage,
+): ReadonlyArray<Response.StreamPartEncoded> => [
+  { type: 'text-start', id: 'answer' },
+  ...Array.from(text, (delta): Response.StreamPartEncoded => ({
+    type: 'text-delta',
+    id: 'answer',
+    delta,
+  })),
+  { type: 'text-end', id: 'answer' },
+  { type: 'finish', reason: 'stop', usage },
+]
+
 interface CapturedRequest {
   readonly prompt: Prompt.Prompt
   readonly toolCount: number
@@ -103,7 +118,7 @@ const scriptedModel = (script: ReadonlyArray<ScriptEntry>, name = 'compaction') 
           if (entry === undefined) return Stream.empty
           if ('fail' in entry) return Stream.fail(overflowFailure(entry.fail))
 
-          return Stream.fromIterable(entry)
+          return Stream.fromIterable(entry).pipe(Stream.rechunk(1_024))
         },
       }),
     ),
@@ -164,6 +179,7 @@ interface RunSetup {
   readonly results: ReadonlyArray<string>
   readonly commitCompaction?: (commit: RunCompactionCommit) => Effect.Effect<void>
   readonly context?: RunContextHook | undefined
+  readonly bufferLimits?: RunBufferLimits | undefined
 }
 
 const basePolicy = {
@@ -221,6 +237,7 @@ const driveRun = Effect.fnUntraced(function*(setup: RunSetup) {
     {
       context: setup.context,
       onHistory: (history) => Effect.sync(() => void histories.push(history)),
+      ...(setup.bufferLimits === undefined ? {} : { bufferLimits: setup.bufferLimits }),
       ...(durability === undefined ? {} : { durability }),
     },
   ).pipe(
@@ -335,6 +352,95 @@ layer(testLayer)('engine compaction and overflow recovery', (it) => {
         ),
       ).toBe(true)
     }))
+
+  // ------------------------------------------------------- response bounds
+
+  it.effect('reports compaction context when a summary call exceeds a response bound', () =>
+    Effect.gen(function*() {
+      const policy = AgentPolicy.make({
+        ...basePolicy,
+        tokenBudget: 12_000,
+        completionReserveTokens: 1_000,
+        contextTokenLimit: 2_000,
+        compaction: CompactionPolicy.make({ keepRecentTokens: 300, mode: 'summarize' }),
+      })
+
+      const result = yield* driveRun({
+        policy,
+        script: [
+          toolCallParts('s1', 'search', {}, usageOf(100, 5)),
+          toolCallParts('s2', 'search', {}, usageOf(1_300, 5)),
+          finalParts('SECRET_SUMMARY', usageOf(9_600, 100)),
+          finalParts('{"answer":"never"}', usageOf(50, 10)),
+        ],
+        results: ['a'.repeat(4_000), 'b'.repeat(4_000)],
+        commitCompaction: () => Effect.void,
+        bufferLimits: { maxModelResponseParts: 2, maxModelResponseBytes: 1_000_000 },
+      })
+
+      const failure = failureFrom(result.exit)
+
+      expect(failure).toBeInstanceOf(ModelProtocolError)
+      expect(failure.message).toContain('part response bound')
+      expect(failure.message).toContain('during a compaction call')
+      expect(failure.message).toContain('2 parts and 273 retained bytes')
+      expect(failure.message).toContain('limits: 2 parts, 1000000 bytes')
+      expect(failure.message).not.toContain('SECRET_SUMMARY')
+      expect(result.requests).toHaveLength(3)
+    }))
+
+  it.effect('completes a 65536 one-token delta compaction summary call', () =>
+    Effect.gen(function*() {
+      const policy = AgentPolicy.make({
+        ...basePolicy,
+        tokenBudget: 12_000,
+        completionReserveTokens: 1_000,
+        contextTokenLimit: 2_000,
+        compaction: CompactionPolicy.make({ keepRecentTokens: 300, mode: 'summarize' }),
+      })
+      const summaryText = 'a'.repeat(65_536)
+      const summaries: Array<string> = []
+
+      const result = yield* driveRun({
+        policy,
+        script: [
+          toolCallParts('s1', 'search', {}, usageOf(100, 5)),
+          toolCallParts('s2', 'search', {}, usageOf(1_300, 5)),
+          longSummaryParts(summaryText, usageOf(50, 65_536)),
+          finalParts('{"answer":"done"}', usageOf(50, 10)),
+        ],
+        results: ['a'.repeat(4_000), 'b'.repeat(4_000)],
+        commitCompaction: () => Effect.void,
+      }).pipe(
+        Effect.provideService(ContextCompactor, {
+          estimate: estimatePromptTokens,
+          compact: (request) =>
+            request.source.content.filter((message) => message.role === 'tool').length < 2
+              ? Stream.empty
+              : Stream.fromEffect(
+                request.summarize(
+                  Prompt.fromMessages([
+                    Prompt.userMessage({
+                      content: [Prompt.textPart({ text: 'Summarize requested coverage.' })],
+                    }),
+                  ]),
+                ),
+              ).pipe(
+                Stream.map((summary): CompactionDecision => {
+                  summaries.push(summary)
+
+                  return { kind: 'summarize', through: 4, summary: 'short summary' }
+                }),
+              ),
+        }),
+      )
+
+      if (Exit.isFailure(result.exit)) return yield* Effect.failCause(result.exit.cause)
+      expect(summaries).toEqual([summaryText])
+      expect(result.requests).toHaveLength(4)
+      expect(promptText(result.requests[3]?.prompt ?? Prompt.empty)).toContain('short summary')
+      expect(result.events.at(-1)).toMatchObject({ _tag: 'RunCompleted' })
+    }), 30_000)
 
   // ------------------------------------------------------------ RUN-027 flows
 
