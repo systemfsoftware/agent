@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-storage-postgres
 
+## 0.3.15
+
+Updated dependency @systemfsoftware/agent to 0.13.1
+
 ## 0.3.14
 
 Updated dependency @systemfsoftware/agent to 0.13.0
