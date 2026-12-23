@@ -7950,6 +7950,10 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
       const initialToolSelection = journal.toolSelection ?? runSettings?.toolSelection
       const exemptToolResult = runHostControl.exemptToolResult
 
+      // A pending Tool batch resumes without a model call or compaction decision for
+      // that Turn: its model call already happened. Its following Turn cannot have a
+      // committed compaction before the batch settles, so leaving the kinds out here
+      // cannot decide a kind twice on this path.
       const resumedCompactionTurn = journal.committedTurns + 1
       const resumedCompaction = pending === undefined
         ? (() => {

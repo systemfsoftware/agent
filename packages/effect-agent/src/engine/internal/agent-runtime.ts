@@ -6123,10 +6123,12 @@ const makeTurn = <
       }
 
       let preEvents: ReadonlyArray<RunEvent> = noEvents
-      const compactionAppliedForTurn = context.compactionTurn.turn === turn &&
-        context.compactionTurn.applied.size > 0
+      // Match compactContext: summarize and rollover both replace context for the Turn.
+      const replacementAppliedForTurn = context.compactionTurn.turn === turn &&
+        (context.compactionTurn.applied.has('summarize') ||
+          context.compactionTurn.applied.has('rollover'))
 
-      if (modelContext.rollover !== undefined && !compactionAppliedForTurn) {
+      if (modelContext.rollover !== undefined && !replacementAppliedForTurn) {
         if (context.pendingContextToolCallId !== undefined) {
           return yield* CompactionError.make({
             message: 'Host and Tool rollover requests cannot share a Turn',
@@ -6186,7 +6188,7 @@ const makeTurn = <
         })
       }
       if (
-        !compactionAppliedForTurn &&
+        !replacementAppliedForTurn &&
         lastTool?.role === 'tool' &&
         lastTool.content.length === 1
       ) {
@@ -6254,12 +6256,19 @@ const makeTurn = <
         const contextPressure = contextCallTarget !== undefined &&
           estimate + recentToolResultHeadroom(modelContext.prompt) > contextCallTarget
         const tokenPressure = tokenCallTarget !== undefined && estimate > tokenCallTarget
+        // A resumed Turn with committed compaction may still be over the actual target.
+        // Allow one different-kind pass when compactContext accepts it; it cannot loop
+        // because the usual threshold guard and admission check bound this Attempt.
+        const resumedCompactionCanRetry = options.resumedCompaction?.turn === turn &&
+          !context.compactionTurn.applied.has('summarize') &&
+          !context.compactionTurn.applied.has('rollover') &&
+          (tokenPressure || (contextCallTarget !== undefined && estimate > contextCallTarget))
 
         if (
           (contextPressure || tokenPressure) &&
           sourceTarget !== undefined &&
           sourceTarget > 0 &&
-          context.compaction.lastCompactionTurn !== turn
+          (context.compaction.lastCompactionTurn !== turn || resumedCompactionCanRetry)
         ) {
           // Loop guard: at most one threshold compaction per Turn. The target
           // is checked below before provider I/O, so a non-progressing pass

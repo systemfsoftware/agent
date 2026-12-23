@@ -115,9 +115,9 @@ export const toolCallResultBatchId = (
 /**
  * Deterministic identity of one pre-Turn compaction record (RUN-026,
  * RUN-026). Keyed by Run, Turn, and kind — the engine performs at most one
- * threshold compaction per Turn plus at most one overflow-forced summarize,
- * so a superseding Attempt that re-decides the same compaction replays the
- * batch identity instead of duplicating the record.
+ * threshold compaction per Turn plus at most one overflow-forced summarize.
+ * A resumed Attempt takes the committed compaction from the journal, and
+ * commitCompaction refuses a second record of the same kind.
  */
 export const compactionRecordId = (
   runId: RunId,
