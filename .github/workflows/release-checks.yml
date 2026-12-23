@@ -111,7 +111,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          pr=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[0] // empty')
+          pr=$(gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f per_page=100 \
+            --jq '.[] | select(.head.ref == env.GITHUB_REF_NAME and .head.repo.full_name == env.GITHUB_REPOSITORY)')
           if [ -z "$pr" ]; then
             echo "::error::no open pull request for $GITHUB_REF_NAME, so there is no squash message to lint"
             exit 1
