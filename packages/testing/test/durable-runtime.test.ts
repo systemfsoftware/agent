@@ -12,6 +12,7 @@ import {
   DurableWorkerBinding,
   type ResolvedBinding,
 } from '@systemfsoftware/agent/agent-registration'
+import { CodeModeFailure } from '@systemfsoftware/agent/code-mode'
 import {
   CLEARED_TOOL_RESULT,
   COMPACTION_SUMMARY_PREFIX,
@@ -1553,6 +1554,84 @@ layer(testLayer)('RUN-026 durable compaction and usage re-seed', (it) => {
           policyLimit: limit,
         })
       }
+    }))
+
+  it.effect('a refused Code Mode program returns its Tool Call and shows the model its error', () =>
+    Effect.gen(function*() {
+      const runtime = yield* DurableAgentRuntime
+
+      yield* clearFailpoint
+
+      const refusal = {
+        _tag: 'CodeModeFailure' as const,
+        errorTag: 'CodeSourceError',
+        message: 'SyntaxError: Unexpected token (line 3, column 7)',
+        logs: [],
+        boundaryRefusal: true as const,
+      }
+
+      const tool = Tool.make('code', {
+        parameters: Schema.Struct({ code: Schema.String }),
+        success: Schema.String,
+        failure: CodeModeFailure,
+        failureMode: 'return',
+      })
+
+      const toolkit = Toolkit.make(tool)
+
+      const definition = Agent.make('refused-program', {
+        input: Schema.String,
+        output: Schema.String,
+        instructions: 'Run one program, then answer.',
+        toolkit,
+        policy: AgentPolicy.make({
+          maxTurns: 4,
+          maxToolCalls: 1,
+          onExhaustion: 'fail',
+          maxDuration: '30 seconds',
+          toolConcurrency: 1,
+        }),
+      })
+
+      const programs = ['malformed', 'valid'] as const
+
+      const scripted = yield* makeScriptedModel((call) => {
+        const code = programs[call]
+
+        return code === undefined ? finalParts('"done"') : [
+          {
+            type: 'tool-call',
+            id: `code-${call}`,
+            name: 'code',
+            params: { code },
+            providerExecuted: false,
+          },
+          { type: 'finish', reason: 'tool-calls', usage },
+        ]
+      })
+
+      const agent = Agent.withModel(definition, scripted.model)
+
+      const handlers = toolkit.toLayer({
+        code: ({ code }) => code === 'malformed' ? Effect.fail(CodeModeFailure.make(refusal)) : Effect.succeed('ran'),
+      })
+
+      const receipt = yield* runtime.submit(
+        agent,
+        'run it',
+        submitOptions('refused-program', 'refused-program'),
+      )
+
+      const settlements = yield* runtime.processThread(agent, receipt.threadId).pipe(
+        Effect.provide(handlers),
+      )
+
+      expect(settlements[0]?.outcome).toBe('completed')
+      expect(scripted.prompts).toHaveLength(3)
+      expect(JSON.stringify(scripted.prompts[1])).toContain(refusal.message)
+      const log = yield* readLog('refused-program')
+
+      expect(log.filter(({ record }) => record.payload._tag === 'ModelResponseInterrupted')).toEqual([])
     }))
 
   const usageOf = (input: number, output: number) => ({
