@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.13.3
+
+Keep a durable Run going when Code Mode refuses a program. The refusal now reaches the model with its syntax error instead of ending the Attempt with `OwnershipLost`.
+
 ## 0.13.2
 
 Complete legal long model responses streamed one token per part without ending the Run, and report the bound, request kind, retained counts and limits when a response bound fails.
