@@ -547,7 +547,6 @@ export const validateProgressAppend = Effect.fnUntraced(function*(
         (
           [
             'committedTurns',
-            'toolCalls',
             'programmaticToolCalls',
             'modelRestarts',
             'modelCalls',
@@ -558,6 +557,10 @@ export const validateProgressAppend = Effect.fnUntraced(function*(
             'accountedToolTurn',
           ] satisfies ReadonlyArray<keyof ContinuationAccounting>
         ).some((field) => next.accounting[field] < prior.accounting[field])) ||
+      // Accounting a Turn's results returns the Tool Calls of its refused programs, once.
+      (prior !== undefined &&
+        next.accounting.toolCalls < prior.accounting.toolCalls &&
+        next.accounting.accountedToolTurn === prior.accounting.accountedToolTurn) ||
       (prior?.accounting.finalizationUsed === true && !next.accounting.finalizationUsed)
     ) {
       return yield* failure('Run continuation conflicts with its canonical frontier or revision')
