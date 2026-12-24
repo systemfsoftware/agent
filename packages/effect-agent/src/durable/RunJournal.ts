@@ -1192,7 +1192,8 @@ export const projectRunJournalStream = Effect.fnUntraced(function*<
       ? candidate.id
       : undefined
 
-    const refusals = calls.filter((call) =>
+    // The resumed batch returns its own refused Tool Calls once every result has settled.
+    const refusals = incomplete ? 0 : calls.filter((call) =>
       !call.providerExecuted &&
       settledById.get(`tool-settled:${ownerRunId}:${payload.turn}:${call.id}`)?.boundaryRefusal ===
         true

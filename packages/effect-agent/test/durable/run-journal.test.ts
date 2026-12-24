@@ -311,6 +311,47 @@ describe('run journal batch split (plan §2.1)', () => {
         ).toBe(0)
       }))
 
+    it.effect('returns a refused Tool Call only once its whole Turn has settled', () =>
+      Effect.gen(function*() {
+        const refusal = {
+          _tag: 'CodeModeFailure',
+          errorTag: 'CodeSourceError',
+          boundaryRefusal: true,
+          message: 'SyntaxError: Unexpected token',
+        }
+        const settled = (id: string, result: Schema.Json, isFailure: boolean) =>
+          Prompt.makeMessage('tool', {
+            content: [
+              Prompt.makePart('tool-result', {
+                id,
+                name: 'run_program',
+                result,
+                isFailure,
+                providerExecuted: false,
+              }),
+            ],
+          })
+        const declared = Prompt.makeMessage('assistant', {
+          content: ['call-1', 'call-2'].map((id) =>
+            Prompt.makePart('tool-call', {
+              id,
+              name: 'run_program',
+              params: { code: id },
+              providerExecuted: false,
+            })
+          ),
+        })
+        const chargedAfter = Effect.fnUntraced(function*(messages: ReadonlyArray<Prompt.Message>) {
+          const batch = yield* turnCanonicalBatch(turnInput(messages))
+
+          return (yield* projectRunJournal(envelopesOf([batch]), RUN_ID)).policyUsage.toolCalls
+        })
+        const refused = settled('call-1', refusal, true)
+
+        expect(yield* chargedAfter([declared, refused])).toBe(2)
+        expect(yield* chargedAfter([declared, refused, settled('call-2', { ok: true }, false)])).toBe(1)
+      }))
+
     it.effect(
       'journals native provider results after the engine freezes snapshot array prototypes',
       () =>
