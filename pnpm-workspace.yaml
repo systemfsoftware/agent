@@ -65,6 +65,7 @@ catalog:
   "microsandbox": "^0.7.8"
   "miniflare": "5.20260811.1-alpha"
   "puppeteer-core": "25.18.1"
+  "quickjs-wasi": "3.10.0"
   "streamdown": "2.5.0"
   "tailwind-merge": "3.6.0"
   "tailwindcss": "4.3.3"

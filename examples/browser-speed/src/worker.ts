@@ -334,7 +334,10 @@ export class BrowserLab extends DurableObject<Env> {
                   openai: headers['x-lab-openai-key'] ??
                     (funded ? this.env.FUNDED_OPENAI_API_KEY : undefined),
                 })
-                .pipe(Effect.provide(dynamicWorkerCodeExecutorLayer({ loader: this.env.LOADER }))),
+                .pipe(Effect.provide(dynamicWorkerCodeExecutorLayer({
+                  loader: this.env.LOADER,
+                  owner: this.ctx.id.toString(),
+                }))),
             )
           }))
         .handle('stop', () => this.owner.stop())

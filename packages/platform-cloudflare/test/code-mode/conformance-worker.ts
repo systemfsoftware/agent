@@ -1,3 +1,4 @@
+import { codeExecutorConformanceCases } from '@systemfsoftware/agent-testing/code-executor-conformance'
 import {
   type CodeExecutionError,
   CodeExecutionHost,
@@ -10,13 +11,35 @@ import {
 } from '@systemfsoftware/agent/code-executor'
 import { NetworkDisabled } from '@systemfsoftware/agent/sandbox'
 import { DurableObject } from 'cloudflare:workers'
+import * as Deferred from 'effect/Deferred'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import type * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import * as Predicate from 'effect/Predicate'
 
-import { dynamicWorkerCodeExecutorLayer } from '../../src/CloudflareCodeMode'
+import { dynamicWorkerCodeExecutorLayer, dynamicWorkerImplementation } from '../../src/CloudflareCodeMode'
+
+interface CountedLoader extends WorkerLoader {
+  readonly ids: Array<string>
+}
+
+const countLoads = (loader: WorkerLoader): CountedLoader => {
+  const ids: Array<string> = []
+
+  return {
+    ids,
+    get: (id, getCode) =>
+      loader.get(id, () => {
+        ids.push(String(id))
+
+        return getCode()
+      }),
+    load: () => {
+      throw new Error('a program loaded a Worker of its own')
+    },
+  }
+}
 
 interface WorkerEnv {
   readonly LOADER: WorkerLoader
@@ -24,7 +47,7 @@ interface WorkerEnv {
 }
 
 const executorLayerFor = (env: WorkerEnv): Layer.Layer<CodeExecutor> =>
-  dynamicWorkerCodeExecutorLayer({ loader: env.LOADER })
+  dynamicWorkerCodeExecutorLayer({ loader: env.LOADER, owner: 'conformance' })
 
 const baseLimits = CodeExecutionLimits.make({
   maxSourceBytes: 64 * 1024,
@@ -287,6 +310,123 @@ const runAllChecks = (env: WorkerEnv): Effect.Effect<ReadonlyArray<string>> =>
     return failures
   })
 
+const outcomeOf = (
+  loader: WorkerLoader,
+  owner: string,
+  source: string,
+  options: {
+    readonly limits?: Partial<CodeExecutionLimits>
+    readonly host?: CodeExecutionHost['Service']
+  } = {},
+) =>
+  runOutcome(
+    request(source, {
+      namespaces: [CodeExecutionNamespace.make({ name: 'warehouse', methods: ['query', 'slow'] })],
+      limits: CodeExecutionLimits.make({ ...baseLimits, ...options.limits }),
+    }),
+    dynamicWorkerCodeExecutorLayer({ loader, owner }),
+    options.host ?? unusedHost,
+  )
+
+const runInterpreterScenarios = Effect.fnUntraced(
+  function*(env: WorkerEnv) {
+    const loader = countLoads(env.LOADER)
+    const order: Array<string> = []
+    const release = yield* Deferred.make<void>()
+
+    const host: CodeExecutionHost['Service'] = {
+      call: Effect.fnUntraced(function*({ method, argument }) {
+        if (method === 'slow') yield* Deferred.await(release)
+        order.push(`${method}:${JSON.stringify(argument)}`)
+        if (argument === 'after') yield* Deferred.succeed(release, undefined)
+
+        return CodeHostCallSuccess.make({ value: argument })
+      }),
+    }
+
+    for (let index = 0; index < 14; index += 1) {
+      yield* outcomeOf(loader, 'ann', `async () => ${index}`)
+    }
+    const loadsForFourteenPrograms = loader.ids.length
+
+    yield* outcomeOf(loader, 'bob', 'async () => 1')
+    const loadsForTwoOwners = new Set(loader.ids).size
+
+    return {
+      loadsForFourteenPrograms,
+      loadsForTwoOwners,
+      fastCallWakesProgramWhileSlowOneRuns: yield* outcomeOf(
+        loader,
+        'ann',
+        `async () => {
+          const slow = warehouse.slow('slow');
+          const kept = Array.from({ length: 2000 }, (_, id) => ({ id }));
+          const first = await warehouse.query('first');
+          const after = await warehouse.query('after');
+          return [first, after, await slow, kept.length];
+        }`,
+        { host },
+      ),
+      order: [...order],
+      globalsOfOneProgramReachTheNext: [
+        yield* outcomeOf(
+          loader,
+          'ann',
+          `async () => { globalThis.leak = 'secret'; Array.prototype.map = null; return 1 }`,
+        ),
+        yield* outcomeOf(loader, 'ann', `async () => [typeof globalThis.leak, [1].map((n) => n + 1)]`),
+      ],
+      reach: yield* outcomeOf(
+        loader,
+        'ann',
+        `async () => {
+          const names = ['fetch', 'connect', 'process', 'require', 'WebAssembly', 'caches', 'WebSocket', 'navigator', 'Worker'];
+          const make = (async () => {}).constructor;
+          return [...names.map((name) => typeof globalThis[name]), await make('return typeof fetch')()];
+        }`,
+      ),
+      failingLine: yield* outcomeOf(
+        loader,
+        'ann',
+        `async () => {
+        const hits = { items: [] }
+        await null
+        return hits.slice(0, 2)
+      }`,
+      ),
+      forgedSettlement: yield* outcomeOf(
+        loader,
+        'ann',
+        `async () => {
+          const key = Symbol.for('codeMode');
+          const seen = [typeof globalThis[key]];
+          try { Object.defineProperty(globalThis, key, { value: 1 }); seen.push('replaced') } catch { seen.push('refused') }
+          Map.prototype.get = () => { throw new Error('taken') };
+          return [...seen, await warehouse.query('real')];
+        }`,
+        { host },
+      ),
+      forgotToAwait: yield* outcomeOf(loader, 'ann', `async () => { warehouse.query('lost'); return 'done' }`, {
+        host,
+      }),
+      endlessLoop: yield* outcomeOf(loader, 'ann', 'async () => { for (;;) {} }', { limits: { cpuMillis: 200 } }),
+      memory: yield* outcomeOf(
+        loader,
+        'ann',
+        `async () => { const a = []; for (;;) a.push('y'.repeat(100000) + a.length) }`,
+      ),
+      afterTheLimits: yield* outcomeOf(loader, 'ann', `async () => 'still here'`),
+      caughtLogLimit: yield* outcomeOf(
+        loader,
+        'ann',
+        `async () => { try { console.log('x'.repeat(4096)) } catch {} return 'hidden' }`,
+        { limits: { maxLogBytes: 1024 } },
+      ),
+      settledNever: yield* outcomeOf(loader, 'ann', 'async () => { await new Promise(() => {}) }'),
+    }
+  },
+)
+
 export class CodeModeExecutorObject extends DurableObject<WorkerEnv> {
   readonly #runtime: ManagedRuntime.ManagedRuntime<CodeExecutor, never>
 
@@ -354,6 +494,23 @@ export default {
         const outcomes = [await second.run(), await first.run()]
 
         return Response.json({ outcomes })
+      }
+      if (new URL(request.url).pathname === '/conformance') {
+        const results = await Effect.runPromise(
+          Effect.forEach(
+            codeExecutorConformanceCases({ implementation: dynamicWorkerImplementation }),
+            ({ name, run }) =>
+              run.pipe(
+                Effect.provide(executorLayerFor(env)),
+                Effect.match({ onSuccess: () => `${name}: passed`, onFailure: ({ message }) => `${name}: ${message}` }),
+              ),
+          ),
+        )
+
+        return Response.json(results)
+      }
+      if (new URL(request.url).pathname === '/interpreter') {
+        return Response.json(await Effect.runPromise(runInterpreterScenarios(env)))
       }
       if (new URL(request.url).pathname === '/program-corpus') {
         const outcomes = await Effect.runPromise(runProgramCorpus(env))

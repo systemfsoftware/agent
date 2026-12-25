@@ -58,9 +58,31 @@ Host `onPassExit` reports are ephemeral and do not survive process loss.
 
 ## Run generated code on Cloudflare
 
-`CloudflareCodeMode.layer` supplies an executor through a Worker Loader binding. Each pass runs
-in a fresh Dynamic Worker with ambient network disabled and no application bindings, secrets,
-filesystem, or environment. Its authority is the scoped callback for allowlisted tools.
+`dynamicWorkerCodeExecutorLayer` supplies an executor through a Worker Loader binding:
+
+```ts
+import { dynamicWorkerCodeExecutorLayer } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-code-mode'
+
+const executor = dynamicWorkerCodeExecutorLayer({ loader: env.LOADER, owner: tenantId })
+```
+
+Programs run in QuickJS inside one Dynamic Worker per `owner`. Cloudflare bills each distinct
+Dynamic Worker once a day, so an owner's programs share one charge however many there are. Set
+`owner` to the user or tenant the programs act for: programs of different owners never share a
+Worker. The Worker has ambient network disabled and no application bindings, secrets, filesystem,
+or environment, and each program gets a new QuickJS machine. A program's only authority is its
+allowlisted tools.
+
+When a program waits for its tools, the interpreter returns the saved program and the calls it
+waits for. No Worker request stays open while a tool runs, and the program continues as soon as one
+of its calls settles. A program that returns without awaiting a call fails, because that call never
+ran.
+
+Programs have the standard ECMAScript built-ins and `console`. They do not have `setTimeout`,
+`fetch`, `URL`, `TextEncoder`, `structuredClone`, or `Intl`. QuickJS interprets code, so a long
+calculation runs roughly ten times slower than in V8; do heavy computation in a tool. A program may
+use 24 MiB of memory. `cpuMillis` in the request's limits is measured by counting work, so treat it
+as approximate; `cpuMillis` in the layer options is the platform's own hard limit for one step.
 
 The [Cloudflare application](https://github.com/systemfsoftware/agent/tree/main/examples/travel-planner)
 provides runnable deployment setup; Code Mode additionally needs a Worker Loader binding.
