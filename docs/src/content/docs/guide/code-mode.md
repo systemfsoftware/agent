@@ -31,7 +31,8 @@ services. Handlers still authorize the specific account or dataset being accesse
 
 ## Program results and limits
 
-The program is one async function expression returning JSON. Namespace methods return Promises;
+The program is one async function expression. It returns JSON, or `null` when it returns nothing.
+Namespace methods return Promises;
 use `await` for dependencies and bounded executor concurrency for independent calls. Logs and the
 result share a model-visible byte budget. Source, time, host-call count, concurrency, and payloads
 have separate limits. Inner calls also count toward the Agent's tool-call budget.
