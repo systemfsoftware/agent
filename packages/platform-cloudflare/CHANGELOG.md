@@ -1,5 +1,12 @@
 # @systemfsoftware/agent-platform-cloudflare
 
+## 0.6.1
+
+Complete a Code Mode program that returns nothing with `null`, and keep its logs.
+
+BEHAVIOR CHANGE: such a program no longer fails with `non-json-result`. A host that must have a value
+should check for `null`.
+
 ## 0.6.0
 
 Run Code Mode programs in QuickJS inside one Dynamic Worker per owner, so new programs no longer load new billed Workers. `dynamicWorkerCodeExecutorLayer` now requires `owner`, and programs no longer have V8-only globals such as `setTimeout`, `URL`, and `Intl`.

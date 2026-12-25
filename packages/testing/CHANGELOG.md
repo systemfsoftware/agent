@@ -1,5 +1,12 @@
 # @systemfsoftware/agent-testing
 
+## 0.2.18
+
+Complete a Code Mode program that returns nothing with `null`, and keep its logs.
+
+BEHAVIOR CHANGE: such a program no longer fails with `non-json-result`. A host that must have a value
+should check for `null`.
+
 ## 0.2.17
 
 Updated dependency @systemfsoftware/agent to 0.13.3
