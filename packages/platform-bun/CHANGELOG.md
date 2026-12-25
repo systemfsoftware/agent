@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-bun
 
+## 0.1.13
+
+Updated dependency @systemfsoftware/agent to 0.14.0
+
 ## 0.1.12
 
 Complete a Code Mode program that returns nothing with `null`, and keep its logs.

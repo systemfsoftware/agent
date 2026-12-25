@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-storage-cloudflare
 
+## 0.2.19
+
+Updated dependency @systemfsoftware/agent to 0.14.0
+
 ## 0.2.18
 
 Updated dependency @systemfsoftware/agent to 0.13.3
