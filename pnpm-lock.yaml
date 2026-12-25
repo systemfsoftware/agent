@@ -329,6 +329,9 @@ catalogs:
     puppeteer-core:
       specifier: 25.18.1
       version: 25.18.1
+    quickjs-wasi:
+      specifier: 3.10.0
+      version: 3.10.0
     react:
       specifier: 19.2.8
       version: 19.2.8
@@ -1103,6 +1106,9 @@ importers:
       miniflare:
         specifier: 'catalog:'
         version: 5.20260811.1-alpha
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.10.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vue/language-core@3.3.14)(tsrs@0.18.0-ts7.1.0-dev.20260929)(typescript@7.0.2)
@@ -8707,6 +8713,10 @@ packages:
 
   quansync@1.0.0:
     resolution: {integrity: sha512-5xZacEEufv3HSTPQuchrvV6soaiACMFnq1H8wkVioctoH3TRha9Sz66lOxRwPK/qZj7HPiSveih9yAyh98gvqA==}
+
+  quickjs-wasi@3.10.0:
+    resolution: {integrity: sha512-+qCDxjbYcxIuIeIv0M/LTL7tePYFwvEhmuhZzhAzjLUtWQLkNE+UVOC+rBQXUXiK0hl4E8gAYk9UjWYSWk8Vqw==}
+    engines: {node: '>=20'}
 
   radix3@1.1.2:
     resolution: {integrity: sha512-b484I/7b8rDEdSDKckSSBA8knMpcdsXudlE/LNL639wFoHKwLbEkQFZHWEYwDC0wa0FKUcCY+GAF73Z7wxNVFA==}
@@ -16621,6 +16631,8 @@ snapshots:
       hookified: 2.2.0
 
   quansync@1.0.0: {}
+
+  quickjs-wasi@3.10.0: {}
 
   radix3@1.1.2: {}
 

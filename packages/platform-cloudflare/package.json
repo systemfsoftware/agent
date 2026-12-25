@@ -131,6 +131,7 @@
     "build": "tsdown",
     "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
+    "generate": "esbuild scripts/generate-code-interpreter.ts --bundle --platform=node --format=esm --packages=external --log-level=warning --outfile=.scripts/generate-code-interpreter.mjs && node .scripts/generate-code-interpreter.mjs",
     "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
   },
   "dependencies": {
@@ -156,6 +157,7 @@
     "@systemfsoftware/effect-cf": "catalog:",
     "esbuild": "catalog:",
     "miniflare": "catalog:",
+    "quickjs-wasi": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

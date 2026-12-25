@@ -5,6 +5,8 @@ import { build } from 'esbuild'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { generatedInterpreterIsCurrent } from '../../scripts/generate-code-interpreter'
+
 /**
  * The Cloudflare Dynamic Worker `CodeExecutor` lane (C4 of ADR-0017,
  * DEPLOY-011). The real adapter runs inside a bundled worker under
@@ -81,7 +83,57 @@ describe('DEPLOY-011 Cloudflare Dynamic Worker CodeExecutor', () => {
     expect(payload.failures).toEqual([])
   }, 120_000)
 
-  it('normalizes model-authored program shapes before the Worker Loader compiles them', async () => {
+  it(
+    'passes the shared CodeExecutor conformance cases, except that it wraps bare statements into a program',
+    async () => {
+      const response = await runtime.dispatchFetch('http://placeholder/conformance')
+      const results = (await response.json()) as ReadonlyArray<string>
+
+      expect(results.length).toBeGreaterThan(10)
+      expect(results.filter((result) => !result.endsWith(': passed'))).toEqual([
+        'TEST-015 fails typed when the expression is not one async function: expected CodeSourceError, but the pass succeeded with 2',
+      ])
+    },
+    120_000,
+  )
+
+  it('runs every program of one owner in one Worker that programs cannot escape or exhaust', async () => {
+    const response = await runtime.dispatchFetch('http://placeholder/interpreter')
+
+    expect(await response.json()).toMatchObject({
+      loadsForFourteenPrograms: 1,
+      loadsForTwoOwners: 2,
+      fastCallWakesProgramWhileSlowOneRuns: {
+        tag: 'success',
+        detail: { value: ['first', 'after', 'slow', 2000] },
+      },
+      order: ['query:"first"', 'query:"after"', 'slow:"slow"'],
+      globalsOfOneProgramReachTheNext: [{ tag: 'success' }, { tag: 'success', detail: { value: ['undefined', [2]] } }],
+      reach: { tag: 'success', detail: { value: Array.from({ length: 10 }, () => 'undefined') } },
+      failingLine: {
+        tag: 'CodeProgramFailedError',
+        detail: { message: 'TypeError: not a function\n  at line 4: return hits.slice(0, 2)' },
+      },
+      forgedSettlement: { tag: 'success', detail: { value: ['undefined', 'refused', 'real'] } },
+      forgotToAwait: {
+        tag: 'CodeProgramFailedError',
+        detail: {
+          message: 'The program returned without awaiting warehouse.query, so it did not run. Await every call.',
+        },
+      },
+      endlessLoop: { tag: 'CodeExecutionTimeoutError', detail: { kind: 'cpu' } },
+      memory: { tag: 'CodeProgramFailedError' },
+      afterTheLimits: { tag: 'success', detail: { value: 'still here' } },
+      caughtLogLimit: { tag: 'CodeOutputLimitError', detail: { surface: 'logs' } },
+      settledNever: { tag: 'CodeExecutionTimeoutError' },
+    })
+  }, 120_000)
+
+  it('ships the interpreter built from its current source', async () => {
+    expect(await generatedInterpreterIsCurrent()).toBe(true)
+  })
+
+  it('normalizes model-authored program shapes before the interpreter runs them', async () => {
     const response = await runtime.dispatchFetch('http://placeholder/program-corpus')
 
     expect(response.ok).toBe(true)
