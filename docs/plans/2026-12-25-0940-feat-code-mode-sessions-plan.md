@@ -38,7 +38,9 @@ Durable Object (owns all state)             Interpreter Worker (one per owner, k
 6. **A tool can end the run.** `ends` names one method. When it succeeds the host stops the program
    and marks the result, and the Agent's `completion` accepts only that result through `completes`.
    A program that ends nothing returns to the model. When the method refuses, the program receives
-   the reasons and continues. It runs alone, so no other change is in flight when it commits. The
+   the reasons and continues. It runs alone in its program, so none of the program's changes is in
+   flight when it commits. The Agent may call other tools beside the program, once per batch: they
+   settle first, and a failed one does not undo a finished Run. The
    executor needs no part of this: the host decides, so every adapter behaves the same.
 7. **Kept values have names.** `keep.put('markets', rows)` stores JSON for later programs in the
    same run. A tool result or return value over its budget is stored the same way, and the model

@@ -7932,7 +7932,7 @@ const toolBatchContinuation = <
 
       const completion = agent.definition.completion
 
-      const successfulResult = completion?.completes === undefined && orderedResults.length !== 1
+      const successfulResult = completion?.completes === undefined && trace.applicationToolCalls.length !== 1
         ? undefined
         : orderedResults.find((result) => result.name === completion?.tool && !result.isFailure)
 
@@ -8870,12 +8870,16 @@ function executeWithCompletion<
               ? undefined
               : yield* decodeResumeUsage(options.resumeUsage))
 
+          // Usage counts a batch's failures only once every result has settled.
+          const uncountedCalls = resumed === undefined || resumed.batch.settled.length >= resumed.batch.calls.length
+            ? 0
+            : resumed.batch.calls.length
+
           if (
             resumed !== undefined &&
             (resumed.usage.committedTurns !== resumed.batch.turn ||
               resumed.usage.toolCalls < resumed.batch.calls.length ||
-              resumed.usage.consecutiveToolFailures >
-                resumed.usage.toolCalls - resumed.batch.calls.length)
+              resumed.usage.consecutiveToolFailures > resumed.usage.toolCalls - uncountedCalls)
           ) {
             return yield* ModelProtocolError.make({
               message: 'Run resume accounting conflicts with the pending Turn and declared Tool Calls',

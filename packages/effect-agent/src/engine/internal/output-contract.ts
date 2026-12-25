@@ -70,7 +70,7 @@ const requiredCompletionDirective = (tool: string): string =>
 
 const conditionalCompletionDirective = (tool: string): string =>
   `Final output contract: only a successful result of ${JSON.stringify(tool)} that completes the task ends the run; ` +
-  "that Tool's description says which. Any other result continues it. Do not emit an ordinary final assistant text answer."
+  "that Tool's description says which. Any other result continues it. Call it at most once in a batch. Do not emit an ordinary final assistant text answer."
 
 /**
  * Render the model-visible final-output contract for one definition. The

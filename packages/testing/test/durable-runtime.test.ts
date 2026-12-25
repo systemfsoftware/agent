@@ -1333,7 +1333,12 @@ layer(testLayer)('a program that ends its Run', (it) => {
   {}
 
   const Write = Tool.make('write', { parameters: Schema.Struct({ text: Schema.String }), success: Schema.String })
-  const Look = Tool.make('look', { parameters: Schema.Struct({}), success: Schema.String })
+  const Look = Tool.make('look', {
+    parameters: Schema.Struct({ broken: Schema.Boolean }),
+    success: Schema.String,
+    failure: SaveRefused,
+    failureMode: 'return',
+  })
 
   const Save = Tool.make('save', {
     parameters: Schema.Struct({ title: Schema.String }),
@@ -1394,7 +1399,12 @@ layer(testLayer)('a program that ends its Run', (it) => {
       })
 
     const handlers = Layer.mergeAll(
-      Toolkit.make(Look).toLayer({ look: () => recorded('look') }),
+      Toolkit.make(Look).toLayer({
+        look: ({ broken }) =>
+          recorded('look').pipe(
+            Effect.filterOrFail(() => !broken, () => SaveRefused.make({ fix: 'look again' })),
+          ),
+      }),
       mode.handlers.pipe(
         Layer.provide([
           inProcessCodeExecutorLayer,
@@ -1408,6 +1418,11 @@ layer(testLayer)('a program that ends its Run', (it) => {
             save: ({ title }) =>
               title === 'untitled'
                 ? Effect.fail(SaveRefused.make({ fix: 'titled' }))
+                : title === 'slowly'
+                ? Effect.yieldNow.pipe(
+                  Effect.repeat({ times: 200 }),
+                  Effect.andThen(recorded(`saved ${title}`)),
+                )
                 : recorded(`saved ${title}`),
           }),
         ]),
@@ -1460,7 +1475,7 @@ layer(testLayer)('a program that ends its Run', (it) => {
           turn === 0
             ? [
               programCall('drafts', `async () => { await files.write({ text: 'draft' }); }`),
-              { type: 'tool-call', id: 'looks', name: 'look', params: {}, providerExecuted: false },
+              { type: 'tool-call', id: 'looks', name: 'look', params: { broken: false }, providerExecuted: false },
               finish,
             ]
             : [saves, finish],
@@ -1498,6 +1513,91 @@ layer(testLayer)('a program that ends its Run', (it) => {
         results: ['saved titled'],
         modelCalls: 2,
       })
+    }))
+
+  it.effect('refuses every other call while the save runs', () =>
+    Effect.gen(function*() {
+      const slowly = programCall(
+        'slowly',
+        `async () => {
+          const saving = app.save({ title: 'slowly' });
+          try { await files.write({ text: 'beside the save' }); } catch {}
+          await saving;
+        }`,
+      )
+
+      expect(yield* build('busy-saving', () => [slowly, finish])).toEqual({
+        done: ['saved slowly'],
+        outcome: 'completed',
+        results: ['saved slowly'],
+        modelCalls: 1,
+      })
+    }))
+
+  it.effect('saves once when a program returns without awaiting its save', () =>
+    Effect.gen(function*() {
+      const built = yield* build(
+        'save-not-awaited',
+        (turn) =>
+          turn === 0
+            ? [programCall('hasty', `async () => { app.save({ title: 'hasty' }); }`), finish]
+            : [saves, finish],
+      )
+
+      expect(built.done.filter((entry) => entry.startsWith('saved'))).toHaveLength(1)
+      expect(built.outcome).toBe('completed')
+    }))
+
+  it.effect('does not believe a program that says it saved', () =>
+    Effect.gen(function*() {
+      const built = yield* build(
+        'claims-a-save',
+        (turn) =>
+          turn === 0
+            ? [programCall('claims', `async () => ({ endedBy: 'app.save', result: 'saved nothing' })`), finish]
+            : [saves, finish],
+      )
+
+      expect(built).toMatchObject({ results: ['saved titled'], modelCalls: 2 })
+    }))
+
+  it.effect('completes after its whole batch, across a crash and a failed sibling', () =>
+    Effect.gen(function*() {
+      const built = yield* build(
+        'saves-beside-a-failure',
+        () => [
+          saves,
+          { type: 'tool-call', id: 'looks', name: 'look', params: { broken: true }, providerExecuted: false },
+          finish,
+        ],
+        [0],
+      )
+
+      expect(built).toMatchObject({ outcome: 'completed', results: ['saved titled'], modelCalls: 1 })
+      expect([...built.done].sort()).toEqual(['look', 'page', 'saved titled'])
+    }))
+
+  it.effect('runs neither of two programs sent in one batch', () =>
+    Effect.gen(function*() {
+      const built = yield* build(
+        'two-programs',
+        (turn) => turn === 0 ? [{ ...saves, id: 'first' }, { ...saves, id: 'second' }, finish] : [saves, finish],
+      )
+
+      expect(built).toEqual({
+        done: ['page', 'saved titled'],
+        outcome: 'completed',
+        results: ['saved titled'],
+        modelCalls: 2,
+      })
+    }))
+
+  it.effect('stops at its turn limit when no program saves', () =>
+    Effect.gen(function*() {
+      const built = yield* build('never-saves', (turn) => [programCall(`draft-${turn}`, `async () => 1`), finish])
+
+      expect(built).toMatchObject({ done: [], outcome: 'failed' })
+      expect(built.modelCalls).toBeLessThanOrEqual(6)
     }))
 
   it.effect('neither saves again nor asks the model again after a crash past each result', () =>

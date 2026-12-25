@@ -6,6 +6,7 @@ import * as Deferred from 'effect/Deferred'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
+import * as Function from 'effect/Function'
 import type * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
@@ -752,7 +753,7 @@ const make = <
     ...(ends === undefined
       ? []
       : [
-        `\`${ends}\` ends the program and the task when it succeeds, so call it last and alone. When it fails, fix what it names and call it again in the same program.`,
+        `\`${ends}\` finishes the work: when it succeeds the program stops there, so call it last and alone. When it fails, fix what it names and call it again in the same program.`,
       ]),
     ...(declarations === undefined ? [] : ['', 'Sandbox globals:', '```ts', declarations, '```']),
   ].join('\n')
@@ -883,6 +884,11 @@ const make = <
         if (redact !== undefined) {
           egress = yield* redact(egress)
         }
+        // An ended program's result is the method's own, already bounded by `maxHostCallResultBytes`.
+        // Refusing it here would report work that is done as failed.
+        if (execution.endedBy !== undefined) {
+          return CodeModeSuccess.make({ result: egress.result, logs: [], endedBy: execution.endedBy })
+        }
         const resultBytes = encodedJsonByteLength(egress.result)
 
         if (resultBytes === undefined || resultBytes > maxEgressBytes) {
@@ -898,7 +904,6 @@ const make = <
         return CodeModeSuccess.make({
           result: egress.result,
           logs: budgetedLogs(egress.logs, maxEgressBytes - resultBytes),
-          ...(execution.endedBy === undefined ? {} : { endedBy: execution.endedBy }),
         })
       })
 
@@ -1012,16 +1017,25 @@ const make = <
               running.calls += 1
               running.ending = ending
 
-              return routeHostCall(pass, hostCall, visiblePaths).pipe(
-                Effect.filterOrElse(
-                  (outcome): outcome is CodeHostCallFailure => !ending || outcome._tag === 'CodeHostCallFailure',
-                  ({ value }) =>
-                    Deferred.succeed(ended, { value, logs: [], endedBy: ends }).pipe(Effect.andThen(Effect.never)),
-                ),
-                Effect.ensuring(Effect.sync(() => {
-                  running.calls -= 1
-                  if (ending) running.ending = false
-                })),
+              // An interrupt that arrives once the method has succeeded must not lose that it did.
+              return Effect.uninterruptibleMask((restore) =>
+                restore(routeHostCall(pass, hostCall, visiblePaths)).pipe(
+                  Effect.onExit((exit) =>
+                    Effect.sync(() => {
+                      running.calls -= 1
+                      if (ending && !(Exit.isSuccess(exit) && exit.value._tag === 'CodeHostCallSuccess')) {
+                        running.ending = false
+                      }
+                    })
+                  ),
+                  Effect.filterOrElse(
+                    (outcome): outcome is CodeHostCallFailure => !ending || outcome._tag === 'CodeHostCallFailure',
+                    ({ value }) =>
+                      Deferred.succeed(ended, { value, logs: [], endedBy: ends }).pipe(
+                        Effect.andThen(restore(Effect.never)),
+                      ),
+                  ),
+                )
               )
             }),
         })
@@ -1031,6 +1045,10 @@ const make = <
           Effect.scoped,
           Effect.map(({ value, logs }): FinishedProgram => ({ value, logs })),
           Effect.raceFirst(Deferred.await(ended)),
+          Effect.exit,
+          Effect.flatMap((exit) =>
+            Effect.flatMap(Deferred.poll(ended), Option.match({ onNone: () => exit, onSome: Function.identity }))
+          ),
           Effect.onExit((exit) =>
             Effect.gen(function*() {
               calls = yield* pass.snapshot

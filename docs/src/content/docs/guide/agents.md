@@ -53,7 +53,8 @@ must be the sole application call in its batch.
 
 Add `completes` when only some of the tool's results are final. It receives the same input as
 `project`; when it returns `false`, the result is an ordinary tool result and the Run continues.
-The tool may then share a batch with other tools, once per batch. [Code mode](/guide/code-mode/)
+The tool may then share a batch with other tools, once per batch. The Run completes after the whole
+batch settles, whether the other calls succeeded or failed. [Code mode](/guide/code-mode/)
 uses this to end a Run from inside a program.
 
 ## Model and resource ownership
