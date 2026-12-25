@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-testing
 
+## 0.2.20
+
+Run a Code Mode program that uses `?.` or `??`. On Cloudflare such a program failed with "The program must return a JSON value" before its first call.
+
 ## 0.2.19
 
 Updated dependency @systemfsoftware/agent to 0.14.0
