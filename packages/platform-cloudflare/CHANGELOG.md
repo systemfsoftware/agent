@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-cloudflare
 
+## 0.8.0
+
+`CodeMode.resumable` continues a program after its host stops. The program, its calls and the host's own state are saved together before any call starts. A readonly or idempotent method that was cut off runs again; any other is reported to the program as `CallOutcomeUncertain` and never starts twice. On Cloudflare, `CloudflareCodeMode.resumableLayer` keeps programs in the Durable Object's SQLite storage. A hand-written `ToolBroker` must now provide `outerCall`.
+
 ## 0.7.0
 
 Programs can keep JSON values for later programs of the same Run. List `KeptValues.methods` as a Code Mode namespace and provide a `KeptValueStore`, for example `R2KeptValues.layer`. `keep.get` also reads the whole of a truncated Tool result by its `fullResultId`.
