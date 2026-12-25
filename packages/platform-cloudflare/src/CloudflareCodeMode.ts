@@ -17,6 +17,14 @@ import {
   CodeProgramFailedError,
   CodeSourceError,
 } from '@systemfsoftware/agent/code-executor'
+import {
+  CodeEngineUpgradedError,
+  CodeExecutionJournal,
+  type PausedCall,
+  type PausedCallState,
+  type ProgramStoreError,
+  ResumableCodeExecutor,
+} from '@systemfsoftware/agent/paused-program'
 import { SandboxImplementation } from '@systemfsoftware/agent/sandbox'
 import * as Clock from 'effect/Clock'
 import * as Duration from 'effect/Duration'
@@ -28,13 +36,14 @@ import * as Queue from 'effect/Queue'
 import * as Schema from 'effect/Schema'
 import * as Semaphore from 'effect/Semaphore'
 
+import { layer as programStoreLayer, type ProgramStorage } from './DurableProgramStore'
 import { safeCauseDiagnostic } from './internal/boundary'
 import { interpreterDigest, interpreterScript, interpreterWasmGzipBase64 } from './internal/code-interpreter.generated'
 import {
   type InterpreterLimits,
   InterpreterOutcome,
+  InterpreterProgress,
   type InterpreterStep,
-  type PendingCall,
   type SettledCall,
 } from './internal/code-interpreter.schema'
 import { normalizeCodeModeProgram } from './internal/CodeModeProgram'
@@ -161,10 +170,61 @@ export interface DynamicWorkerCodeExecutorOptions {
   readonly compatibilityDate?: string | undefined
 }
 
-const makeExecute = (
+interface RestoredProgram {
+  readonly image: Uint8Array
+  readonly progress: InterpreterProgress
+  readonly calls: ReadonlyArray<{ readonly call: PausedCall; readonly state: PausedCallState }>
+}
+
+/** What the executor records of a program, and the program it continues. */
+interface ProgramRecord<E> {
+  readonly restored: Effect.Effect<Option.Option<RestoredProgram>, E>
+  readonly pause: (pause: {
+    readonly image: Uint8Array
+    readonly progress: InterpreterProgress
+    readonly added: ReadonlyArray<PausedCall>
+    readonly delivered: ReadonlyArray<number>
+  }) => Effect.Effect<void, E>
+  readonly start: (call: PausedCall) => Effect.Effect<void, E>
+  readonly settle: (id: number, result: CodeHostCallResult) => Effect.Effect<void, E>
+}
+
+const unrecorded: ProgramRecord<never> = {
+  restored: Effect.succeedNone,
+  pause: () => Effect.void,
+  start: () => Effect.void,
+  settle: () => Effect.void,
+}
+
+const engineUpgraded = CodeEngineUpgradedError.make({
+  message:
+    'The program engine was updated while this program waited, so the program cannot continue. Its finished calls stay done. Write a program for what is left.',
+})
+
+const recordedIn = (
+  journal: CodeExecutionJournal['Service'],
+): ProgramRecord<CodeEngineUpgradedError | ProgramStoreError> => ({
+  restored: Effect.transposeOption(
+    Option.map(journal.restored, ({ engine, image, progress, calls }) =>
+      engine === interpreterDigest
+        ? Schema.decodeUnknownEffect(InterpreterProgress)(progress).pipe(
+          Effect.mapBoth({
+            onFailure: () => engineUpgraded,
+            onSuccess: (known) => ({ image, progress: known, calls }),
+          }),
+        )
+        : Effect.fail(engineUpgraded)),
+  ),
+  pause: (pause) => journal.pause({ engine: interpreterDigest, ...pause }),
+  start: journal.start,
+  settle: (id, result) => journal.settle({ id, result }),
+})
+
+const runProgram = <E>(
   options: DynamicWorkerCodeExecutorOptions,
   clock: Clock.Clock,
-): CodeExecutorExecute =>
+  record: ProgramRecord<E>,
+) =>
   Effect.fnUntraced(function*(request: CodeExecutionRequest) {
     if (request.network._tag !== 'NetworkDisabled') {
       return yield* CodeExecutorUnsupportedError.make({
@@ -233,11 +293,30 @@ const makeExecute = (
         ),
       )
 
-    const settled = yield* Queue.unbounded<Exit.Exit<SettledCall, CodeExecutionProtocolError | CodeOutputLimitError>>()
+    const settled = yield* Queue.unbounded<
+      Exit.Exit<SettledCall, CodeExecutionProtocolError | CodeOutputLimitError | E>
+    >()
     const permits = yield* Semaphore.make(request.limits.maxHostCallConcurrency ?? 4)
 
+    const settledCallOf = (id: number, result: CodeHostCallResult) => {
+      const encoded = encodeHostResultPayload(result)
+
+      return encoded === undefined || encoded.resultBytes > request.limits.maxHostCallResultBytes
+        ? Effect.fail(
+          CodeOutputLimitError.make({
+            implementation: dynamicWorkerImplementation,
+            surface: 'host-call-result',
+            limit: request.limits.maxHostCallResultBytes,
+            observed: encoded?.resultBytes ?? 0,
+            logs: [],
+          }),
+        )
+        : Effect.succeed({ id, succeeded: result._tag === 'CodeHostCallSuccess', payload: encoded.encodedPayload })
+    }
+
     const settle = Effect.fnUntraced(
-      function*(call: PendingCall) {
+      function*({ call, state }: { readonly call: PausedCall; readonly state: PausedCallState }) {
+        if (state._tag === 'Settled') return yield* settledCallOf(call.id, state.result)
         const argument = decodeJsonPayload(call.argument)
 
         if (Option.isNone(argument)) {
@@ -246,6 +325,7 @@ const makeExecute = (
             message: 'The interpreter returned a host call without a JSON argument',
           })
         }
+        yield* record.start(call)
         const outcome = yield* host.call(
           CodeHostCall.make({ namespace: call.namespace, method: call.method, argument: argument.value }),
         )
@@ -257,23 +337,11 @@ const makeExecute = (
             message: 'The execution host returned a value outside the CodeHostCallResult schema',
           })
         }
-        const encoded = encodeHostResultPayload(decoded.value)
+        const settledCall = yield* settledCallOf(call.id, decoded.value)
 
-        if (encoded === undefined || encoded.resultBytes > request.limits.maxHostCallResultBytes) {
-          return yield* CodeOutputLimitError.make({
-            implementation: dynamicWorkerImplementation,
-            surface: 'host-call-result',
-            limit: request.limits.maxHostCallResultBytes,
-            observed: encoded?.resultBytes ?? 0,
-            logs: [],
-          })
-        }
+        yield* record.settle(call.id, decoded.value)
 
-        return {
-          id: call.id,
-          succeeded: decoded.value._tag === 'CodeHostCallSuccess',
-          payload: encoded.encodedPayload,
-        }
+        return settledCall
       },
       (serving) => permits.withPermit(serving),
       Effect.exit,
@@ -288,29 +356,48 @@ const makeExecute = (
     })
 
     const finished = yield* Effect.gen(function*() {
+      const restored = Option.getOrUndefined(yield* record.restored)
       let running = 0
-      let outcome = yield* step({
-        _tag: 'start',
-        expression: program.expression,
-        namespaces: request.namespaces.map(({ name, methods }) => ({ name, methods })),
-        limits,
-      })
+      let delivered: ReadonlyArray<number> = []
+      let waiting = restored?.calls ?? []
+
+      let outcome: InterpreterOutcome = restored === undefined
+        ? yield* step({
+          _tag: 'start',
+          expression: program.expression,
+          namespaces: request.namespaces.map(({ name, methods }) => ({ name, methods })),
+          limits,
+        })
+        : { _tag: 'waiting', image: restored.image, progress: restored.progress, calls: [] }
 
       while (outcome._tag === 'waiting') {
-        yield* Effect.forEach(outcome.calls, (call) => Effect.forkScoped(settle(call)), { discard: true })
-        running += outcome.calls.length
+        if (outcome.calls.length > 0 || delivered.length > 0) {
+          yield* record.pause({
+            image: outcome.image,
+            progress: outcome.progress,
+            added: outcome.calls,
+            delivered,
+          })
+          waiting = outcome.calls.map((call) => ({ call, state: { _tag: 'Pending' } }))
+        }
+        yield* Effect.forEach(waiting, (call) => Effect.forkScoped(settle(call)), { discard: true })
+        running += waiting.length
+        waiting = []
         // Nothing the host still runs can wake this program, so it would only wait out its deadline.
         if (running === 0) return yield* timedOut
         const exits = yield* Queue.takeAll(settled)
 
         running -= exits.length
+        const results = yield* Effect.forEach(exits, (exit) => exit)
+
         outcome = yield* step({
           _tag: 'resume',
           image: outcome.image,
           progress: outcome.progress,
-          settled: yield* Effect.forEach(exits, (exit) => exit),
+          settled: results,
           limits,
         })
+        delivered = results.map(({ id }) => id)
       }
 
       return outcome
@@ -502,8 +589,23 @@ export const dynamicWorkerCodeExecutorLayer = (
     Effect.gen(function*() {
       const clock = yield* Clock.Clock
 
-      return CodeExecutor.of({ execute: makeExecute(options, clock) })
+      const execute: CodeExecutorExecute = runProgram(options, clock, unrecorded)
+
+      return CodeExecutor.of({ execute })
     }),
+  )
+
+/** The executor for `CodeMode.resumable`: the same interpreter Worker, with every step recorded. */
+export const resumableCodeExecutorLayer = (
+  options: DynamicWorkerCodeExecutorOptions,
+): Layer.Layer<ResumableCodeExecutor> =>
+  Layer.effect(
+    ResumableCodeExecutor,
+    Effect.map(Clock.Clock, (clock) =>
+      ResumableCodeExecutor.of({
+        execute: (request) =>
+          Effect.flatMap(CodeExecutionJournal, (journal) => runProgram(options, clock, recordedIn(journal))(request)),
+      })),
   )
 
 /** Assemble Code Mode handlers with the isolated interpreter Worker. */
@@ -522,5 +624,19 @@ export const CloudflareCodeMode = {
     definition.handlers.pipe(
       Layer.provide(options.handlers),
       Layer.provide(dynamicWorkerCodeExecutorLayer(options)),
+    ),
+
+  /** The same for `CodeMode.resumable`. `storage` belongs to the Durable Object that runs the Agent. */
+  resumableLayer: <A, E, R, Handlers, HandlerError, HandlerRequirements>(
+    definition: { readonly handlers: Layer.Layer<A, E, R> },
+    options: DynamicWorkerCodeExecutorOptions & {
+      readonly storage: ProgramStorage
+      readonly handlers: Layer.Layer<Handlers, HandlerError, HandlerRequirements>
+    },
+  ) =>
+    definition.handlers.pipe(
+      Layer.provide(options.handlers),
+      Layer.provide(resumableCodeExecutorLayer(options)),
+      Layer.provide(programStoreLayer(options.storage)),
     ),
 }

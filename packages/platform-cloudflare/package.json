@@ -23,6 +23,7 @@
     "./cloudflare-browser": "./src/CloudflareBrowser.ts",
     "./cloudflare-code-mode": "./src/CloudflareCodeMode.ts",
     "./cloudflare-config": "./src/CloudflareConfig.ts",
+    "./durable-program-store": "./src/DurableProgramStore.ts",
     "./cloudflare-memory": "./src/CloudflareMemory.ts",
     "./cloudflare-scheduling": "./src/CloudflareScheduling.ts",
     "./cloudflare-subscriptions": "./src/CloudflareSubscriptions.ts",
@@ -68,6 +69,10 @@
       "./cloudflare-code-mode": {
         "types": "./dist/CloudflareCodeMode.d.mts",
         "default": "./dist/CloudflareCodeMode.mjs"
+      },
+      "./durable-program-store": {
+        "types": "./dist/DurableProgramStore.d.mts",
+        "default": "./dist/DurableProgramStore.mjs"
       },
       "./cloudflare-config": {
         "types": "./dist/CloudflareConfig.d.mts",

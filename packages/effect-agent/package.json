@@ -28,6 +28,7 @@
     "./browser-use": "./src/capabilities/BrowserUse.ts",
     "./budget": "./src/capabilities/Budget.ts",
     "./code-executor": "./src/sandbox/CodeExecutor.ts",
+    "./paused-program": "./src/sandbox/PausedProgram.ts",
     "./code-mode": "./src/capabilities/CodeMode.ts",
     "./kept-values": "./src/capabilities/KeptValues.ts",
     "./committed-activity": "./src/durable/CommittedActivity.ts",
@@ -185,6 +186,10 @@
       "./code-executor": {
         "types": "./dist/sandbox/CodeExecutor.d.mts",
         "default": "./dist/sandbox/CodeExecutor.mjs"
+      },
+      "./paused-program": {
+        "types": "./dist/sandbox/PausedProgram.d.mts",
+        "default": "./dist/sandbox/PausedProgram.mjs"
       },
       "./kept-values": {
         "types": "./dist/capabilities/KeptValues.d.mts",
