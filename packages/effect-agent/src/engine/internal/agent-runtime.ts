@@ -5485,7 +5485,7 @@ const projectCompletionOutput = Effect.fnUntraced(function*<AgentValue extends A
   parameters: unknown,
   result: unknown,
 ): Effect.fn.Return<
-  { readonly encoded: Schema.Json; readonly decoded: Agent.Output<AgentValue> },
+  { readonly encoded: Schema.Json; readonly decoded: Agent.Output<AgentValue> } | undefined,
   AgentOutputError | ModelProtocolError,
   AgentCompletionProjectionRequirements<AgentValue>
 > {
@@ -5519,14 +5519,22 @@ const projectCompletionOutput = Effect.fnUntraced(function*<AgentValue extends A
   )
 
   const projected = yield* Effect.try({
-    try: () => declaration.project({ parameters: decodedParameters, result: decodedResult }),
+    try: () => {
+      const input = { parameters: decodedParameters, result: decodedResult }
+
+      return declaration.completes?.(input) === false
+        ? Option.none()
+        : Option.some(declaration.project(input))
+    },
     catch: (cause) =>
       AgentOutputError.make({
         message: `Completion Tool projector failed: ${cause instanceof Error ? cause.message : String(cause)}`,
       }),
   })
 
-  return yield* encodeOutputCandidate(agent, projected, 'Completion Tool')
+  if (Option.isNone(projected)) return undefined
+
+  return yield* encodeOutputCandidate(agent, projected.value, 'Completion Tool')
 })
 
 const encodeRunDispositionCandidate = Effect.fnUntraced(function*<
@@ -5679,13 +5687,16 @@ const nextTurn = (
  * settled results. Callers own correction versus fail-closed handling and provider closure.
  */
 const classifyCompletionBatch = (
-  completionTool: string | undefined,
+  completion: CompletionToolDeclaration | undefined,
   tools: Readonly<Record<string, Tool.Any>>,
   applicationCallCount: number,
   toolCallCount: number,
   candidates: ReadonlyArray<{ readonly name: string }>,
 ) => {
-  const declaresCompletion = completionTool !== undefined && candidates.some((call) => call.name === completionTool)
+  const completionTool = completion?.tool
+  const completionCalls = candidates.filter((call) => call.name === completionTool).length
+  const declaresCompletion = completionCalls > 0
+  const sharesBatch = completion?.completes !== undefined
 
   const declaresRollover = candidates.some(
     (call) => hasTool(tools, call.name) && Context.get(tools[call.name].annotations, ContextRolloverTool),
@@ -5693,7 +5704,13 @@ const classifyCompletionBatch = (
 
   return {
     completionBatch: declaresCompletion && applicationCallCount === 1,
-    completionBatchError: declaresCompletion && applicationCallCount !== 1
+    completionBatchError: sharesBatch
+      ? completionCalls > 1
+        ? ModelProtocolError.make({
+          message: `Completion Tool ${completionTool} may be called only once in its batch`,
+        })
+        : undefined
+      : declaresCompletion && applicationCallCount !== 1
       ? ModelProtocolError.make({
         message: `Completion Tool ${completionTool} must be the only application Tool Call in its batch`,
       })
@@ -7017,7 +7034,7 @@ const makeTurn = <
           const completionTool = agent.definition.completion?.tool
 
           const { completionBatch, completionBatchError, rolloverError } = classifyCompletionBatch(
-            completionTool,
+            agent.definition.completion,
             agent.definition.toolkit.tools,
             trace.applicationToolCalls.length,
             trace.toolCalls.size,
@@ -7915,11 +7932,9 @@ const toolBatchContinuation = <
 
       const completion = agent.definition.completion
 
-      const successfulResult = trace.applicationToolCalls.length === 1 &&
-          orderedResults.length === 1 &&
-          orderedResults[0]?.isFailure === false
-        ? orderedResults[0]
-        : undefined
+      const successfulResult = completion?.completes === undefined && trace.applicationToolCalls.length !== 1
+        ? undefined
+        : orderedResults.find((result) => result.name === completion?.tool && !result.isFailure)
 
       const completionCall = trace.applicationCallDescriptors.find(
         (call) => call.toolCallId === successfulResult?.id,
@@ -7927,7 +7942,6 @@ const toolBatchContinuation = <
 
       const selectedOutput = completion !== undefined &&
           successfulResult !== undefined &&
-          successfulResult.name === completion.tool &&
           completionCall !== undefined
         ? yield* prepareWithinDeadline(
           context,
@@ -8259,14 +8273,12 @@ const makeResumeTurn = <
           })
         }
       }
-      const completionTool = agent.definition.completion?.tool
-
       const completionCandidates = trace.applicationToolCalls.filter(
         (call) => !recordedSettledIds.has(call.id) || resume.settledCompletion === call.id,
       )
 
       const { completionBatch, completionBatchError, rolloverError } = classifyCompletionBatch(
-        completionTool,
+        agent.definition.completion,
         tools,
         trace.applicationToolCalls.length,
         trace.toolCalls.size,
@@ -8858,12 +8870,16 @@ function executeWithCompletion<
               ? undefined
               : yield* decodeResumeUsage(options.resumeUsage))
 
+          // Usage counts a batch's failures only once every result has settled.
+          const uncountedCalls = resumed === undefined || resumed.batch.settled.length >= resumed.batch.calls.length
+            ? 0
+            : resumed.batch.calls.length
+
           if (
             resumed !== undefined &&
             (resumed.usage.committedTurns !== resumed.batch.turn ||
               resumed.usage.toolCalls < resumed.batch.calls.length ||
-              resumed.usage.consecutiveToolFailures >
-                resumed.usage.toolCalls - resumed.batch.calls.length)
+              resumed.usage.consecutiveToolFailures > resumed.usage.toolCalls - uncountedCalls)
           ) {
             return yield* ModelProtocolError.make({
               message: 'Run resume accounting conflicts with the pending Turn and declared Tool Calls',

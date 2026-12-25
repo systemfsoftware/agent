@@ -33,10 +33,15 @@ Durable Object (owns all state)             Interpreter Worker (one per owner, k
    The program continues as soon as any waiting call settles.
 5. **File and record changes wait.** A program reads its own changes, and so do the tools it calls.
    They become real when the program finishes, and are dropped when it fails, times out or is
-   aborted.
-6. **A tool can end the run.** The completion tool may be called from inside a program, alone. When
-   it succeeds the host commits the changes and the result, deletes the saved machine and never
-   resumes it. When it refuses, the program receives the reasons and continues.
+   aborted. A host that holds them must save them in the same transaction as the machine (point 3):
+   held only in memory, a crash would resume the program without its own earlier writes.
+6. **A tool can end the run.** `ends` names one method. When it succeeds the host stops the program
+   and marks the result, and the Agent's `completion` accepts only that result through `completes`.
+   A program that ends nothing returns to the model. When the method refuses, the program receives
+   the reasons and continues. It runs alone in its program, so none of the program's changes is in
+   flight when it commits. The Agent may call other tools beside the program, once per batch: they
+   settle first, and a failed one does not undo a finished Run. The
+   executor needs no part of this: the host decides, so every adapter behaves the same.
 7. **Kept values have names.** `keep.put('markets', rows)` stores JSON for later programs in the
    same run. A tool result or return value over its budget is stored the same way, and the model
    sees its name, size, shape and a preview. No second tool reads long results.

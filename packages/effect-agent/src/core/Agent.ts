@@ -80,6 +80,12 @@ export interface CompletionToolDeclaration<
    * RunCompleted commits. Once committed, that stored output wins across later code changes.
    */
   readonly project: (input: CompletionProjectionInput<Parameters, Result>) => Output
+  /**
+   * Which successful results complete the Run; every one does when omitted. A result it refuses is
+   * an ordinary Tool result and the Run continues. The Tool may then share a batch with other
+   * Tools, once per batch. Pure and deterministic, for the same reason as `project`.
+   */
+  readonly completes?: ((input: CompletionProjectionInput<Parameters, Result>) => boolean) | undefined
 }
 
 export interface TextCompletionProjection<Output> {
