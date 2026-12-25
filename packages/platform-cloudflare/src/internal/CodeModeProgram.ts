@@ -50,7 +50,9 @@ const syntaxFailure = <Cause>(
     ? positionedFailure(cause, text, columnOffset)
     : invalidProgram(`SyntaxError: the program could not be parsed\nExample: ${VALID_EXAMPLE}`)
 
-const stripTypeScript = (source: string): string => transform(source, { transforms: ['typescript'] }).code
+// Rewriting `?.` and `??` would put helper functions before the program, and the interpreter runs both as written.
+const stripTypeScript = (source: string): string =>
+  transform(source, { transforms: ['typescript'], disableESTransforms: true }).code
 
 const CODE_FENCE = /^```(?:js|javascript|typescript|ts|tsx|jsx)?\s*\n([\s\S]*?)```\s*$/
 
