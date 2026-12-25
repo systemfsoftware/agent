@@ -1,6 +1,6 @@
 {
   "name": "@systemfsoftware/agent-testing",
-  "version": "0.2.17",
+  "version": "0.2.18",
   "description": "Scripted models, deterministic fixtures, and adapter conformance kits for testing Effect Agent applications.",
   "license": "MIT",
   "repository": {
