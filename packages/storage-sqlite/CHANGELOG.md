@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-storage-sqlite
 
+## 0.2.21
+
+Updated dependency @systemfsoftware/agent to 0.16.0
+
 ## 0.2.20
 
 Updated dependency @systemfsoftware/agent to 0.15.0
