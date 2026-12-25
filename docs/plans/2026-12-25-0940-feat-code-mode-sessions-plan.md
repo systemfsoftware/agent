@@ -43,8 +43,10 @@ Durable Object (owns all state)             Interpreter Worker (one per owner, k
    settle first, and a failed one does not undo a finished Run. The
    executor needs no part of this: the host decides, so every adapter behaves the same.
 7. **Kept values have names.** `keep.put('markets', rows)` stores JSON for later programs in the
-   same run. A tool result or return value over its budget is stored the same way, and the model
-   sees its name, size, shape and a preview. No second tool reads long results.
+   same run. A result over its budget is already saved whole, and the model sees its id, size and a
+   preview; `keep.get` takes that id as a name. No second tool reads long results. The two methods are
+   ordinary Tools over a storage port, so an application chooses whether to offer them.
+   A value outlives a crash and is never visible to another run or Thread.
 8. **Questions to a person stay outside.** They end the turn. An answer may take days, outlive the
    engine, or change the task.
 9. **An engine upgrade fails in-flight programs at once.** A saved machine restores only on the

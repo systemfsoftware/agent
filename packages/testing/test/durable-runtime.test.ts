@@ -44,6 +44,7 @@ import {
 import { ToolExecutionClass } from '@systemfsoftware/agent/durable-step'
 import type { SubmissionId } from '@systemfsoftware/agent/identifiers'
 import { ThreadId, ToolCallId } from '@systemfsoftware/agent/identifiers'
+import * as KeptValues from '@systemfsoftware/agent/kept-values'
 import * as Output from '@systemfsoftware/agent/output'
 import { DefinitionDigests, DeploymentId, Digest, ProducerId } from '@systemfsoftware/agent/records'
 import { projectRunJournal, promptFromCanonicalRecords, runIdForSubmission } from '@systemfsoftware/agent/run-journal'
@@ -4449,5 +4450,149 @@ layer(baseLayer)('per-Run host control', (it) => {
       expect(settlement.hostFailure).toEqual({ code: 'quota' })
       expect(yield* Ref.get(calls)).toBe(0)
       expect(notices.map(({ outcome }) => outcome)).toEqual(['failed'])
+    }))
+})
+
+layer(testLayer)('values a program keeps', (it) => {
+  const Read = Tool.make('read_rows', { success: Schema.Array(Schema.Finite) })
+  const mode = CodeMode.make('run_program', {
+    description: 'Read, then add up.',
+    tools: { rows: { read: Read }, keep: KeptValues.methods },
+  })
+
+  const program = (id: string, code: string) => [
+    { type: 'tool-call' as const, id, name: 'run_program', params: { code }, providerExecuted: false },
+    { type: 'finish' as const, reason: 'tool-calls' as const, usage: { inputTokens: {}, outputTokens: {} } },
+  ]
+
+  const answer = [
+    { type: 'text-start' as const, id: 'answer' },
+    { type: 'text-delta' as const, id: 'answer', delta: '"done"' },
+    { type: 'text-end' as const, id: 'answer' },
+    { type: 'finish' as const, reason: 'stop' as const, usage: { inputTokens: {}, outputTokens: {} } },
+  ]
+
+  const ran = Effect.fnUntraced(function*(
+    thread: string,
+    kept: Record<string, string>,
+    script: (turn: number) => ReadonlyArray<Response.StreamPartEncoded>,
+    crash: boolean,
+  ) {
+    const runtime = yield* DurableAgentRuntime
+    const scripted = yield* makeScriptedModel(script)
+    const agent = Agent.withModel(
+      Agent.make('keeping-program', {
+        input: Schema.String,
+        output: Schema.String,
+        instructions: 'Read, then add up.',
+        toolkit: Toolkit.make(mode.tool),
+        policy: { maxTurns: 5, maxToolCalls: 20, maxDuration: '30 seconds' },
+      }),
+      scripted.model,
+    )
+
+    const read = (key: string) =>
+      Effect.suspend(() => {
+        const text = kept[key]
+
+        return text === undefined
+          ? Effect.fail(KeptValues.KeptValueError.make({ reason: 'not-found', message: 'Nothing is kept there.' }))
+          : Effect.succeed(text)
+      })
+
+    const valueKey = ({ threadId, runId, name }: KeptValues.KeptValue) => `${threadId}/${runId}/${name}`
+
+    const store = Layer.succeed(KeptValues.KeptValueStore, {
+      put: (value, text) =>
+        Effect.sync(() => {
+          kept[valueKey(value)] = text
+        }),
+      get: (value) => read(valueKey(value)),
+      result: ({ threadId, id }) => read(`${threadId}/${id}`),
+    })
+
+    const handlers = mode.handlers.pipe(
+      Layer.provide([
+        inProcessCodeExecutorLayer,
+        KeptValues.layer.pipe(Layer.provide(store)),
+        Toolkit.make(Read).toLayer({ read_rows: () => Effect.succeed([1, 2, 3]) }),
+      ]),
+    )
+
+    const receipt = yield* runtime.submit(agent, 'go', submitOptions(thread, 'keeps'))
+    const attempt = runtime.processThread(agent, decodeThreadId(thread)).pipe(Effect.provide(handlers))
+
+    if (crash) {
+      yield* armFailpoint('turn:after-results-append')
+      expect(failureTag(yield* attempt.pipe(Effect.exit))).toBe('DurableRuntimeFailpointError')
+      yield* clearFailpoint
+    }
+    yield* attempt
+    expect((yield* runtime.awaitSettlement(receipt)).outcome).toBe('completed')
+
+    return (yield* readLog(thread)).flatMap(({ record }) =>
+      record.payload._tag === 'ToolCallSettled' ? [record.payload.result] : []
+    )
+  })
+
+  const sums = program(
+    'sums',
+    `async () => (await keep.get({ name: 'rows' })).reduce((total, row) => total + row, 0)`,
+  )
+
+  it.effect('gives a later program the value an earlier one kept, also after a crash between them', () =>
+    Effect.gen(function*() {
+      const results = yield* ran(
+        'keeps-rows',
+        {},
+        (turn) =>
+          turn === 0
+            ? program(
+              'keeps',
+              `async () => {
+                await keep.put({ name: 'rows', value: [0] });
+                return keep.put({ name: 'rows', value: await rows.read({}) });
+              }`,
+            )
+            : turn === 1
+            ? sums
+            : answer,
+        true,
+      )
+
+      expect(results).toMatchObject([{ result: { name: 'rows', bytes: 7 } }, { result: 6 }])
+    }))
+
+  it.effect('reads the whole of a truncated result by its id', () =>
+    Effect.gen(function*() {
+      const id = 'a'.repeat(64)
+      const kept = { [`whole-result/${id}`]: JSON.stringify({ rows: [4, 5] }) }
+      const results = yield* ran(
+        'whole-result',
+        kept,
+        (turn) => turn === 0 ? program('reads', `async () => (await keep.get({ name: '${id}' })).rows.length`) : answer,
+        false,
+      )
+
+      expect(results).toMatchObject([{ result: 2 }])
+    }))
+
+  it.effect('does not give one run the values of another', () =>
+    Effect.gen(function*() {
+      const kept = { 'another-run/run-of-someone-else/rows': '[1]' }
+      const results = yield* ran(
+        'another-run',
+        kept,
+        (turn) =>
+          turn === 0
+            ? program(
+              'peeks',
+              `async () => { try { return await keep.get({ name: 'rows' }); } catch (refused) { return refused.reason; } }`,
+            )
+            : answer,
+        false,
+      )
+
+      expect(results).toMatchObject([{ result: 'not-found' }])
     }))
 })

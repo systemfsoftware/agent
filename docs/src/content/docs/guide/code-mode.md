@@ -55,6 +55,34 @@ The ending method runs alone. It is refused while another call of the program ru
 are refused while it runs. Logs written before it are not returned. Its time counts toward
 `maxWallTime`.
 
+## Keep values between programs
+
+A later program does not see the variables of an earlier one. List `KeptValues.methods` as a
+namespace, so a program can keep a JSON value under a name instead of returning it to the model:
+
+```ts
+import { KeptValues } from '@systemfsoftware/agent'
+
+const Analyze = CodeMode.make('analyze', {
+  description: 'Read regional sales and calculate a summary.',
+  tools: { sales: { read: Sales }, keep: KeptValues.methods },
+})
+```
+
+```js
+;(async () => keep.put({ name: 'north', value: await sales.read({ region: 'north' }) })) // a later program
+;(async () => (await keep.get({ name: 'north' })).length)
+```
+
+Provide `KeptValues.layer` with the other selected handlers, over a `KeptValueStore`. Cloudflare hosts
+can use `R2KeptValues.layer({ bucket, threadId })` from
+`@systemfsoftware/agent-platform-cloudflare/r2-kept-values`. A value belongs to one Run, survives a
+crash, and may have up to 8 MiB; the program's own argument and result limits also apply. The host owns
+retention and cleanup.
+
+With `R2ToolResultStorage` on the same bucket, `keep.get({ name: fullResultId })` answers the whole of
+a truncated Tool result, so `read_tool_result` is not needed.
+
 ## Program results and limits
 
 The program is one async function expression. It returns JSON, or `null` when it returns nothing. Type
