@@ -83,6 +83,48 @@ retention and cleanup.
 With `R2ToolResultStorage` on the same bucket, `keep.get({ name: fullResultId })` answers the whole of
 a truncated Tool result, so `read_tool_result` is not needed.
 
+## Continue a program after a crash
+
+A program made with `CodeMode.make` is lost when its host stops. `CodeMode.resumable` takes the same
+options and records the program instead, so the next attempt of the Run continues it:
+
+```ts
+import { CodeMode } from '@systemfsoftware/agent'
+import { CloudflareCodeMode } from '@systemfsoftware/agent-platform-cloudflare/cloudflare-code-mode'
+
+const Analyze = CodeMode.resumable('analyze', {
+  description: 'Read regional sales and calculate a summary.',
+  tools: { sales: { read: Sales } },
+})
+
+const handlers = CloudflareCodeMode.resumableLayer(Analyze, {
+  loader: env.LOADER,
+  owner: tenantId,
+  storage: ctx.storage,
+  handlers: salesHandlers,
+})
+```
+
+`storage` is that of the SQLite-backed Durable Object that runs the Agent. Before the host starts any
+call, it saves the program's memory and the calls it waits for in one transaction. After a crash the
+program continues from that point with its variables. It is never replayed from the top.
+
+The execution class of each method decides what happens to a call that was cut off:
+
+| Method's `ToolExecutionClass` | After a crash                                                             |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `readonly` or `idempotent`    | The call runs again.                                                      |
+| `uncertain`, or no annotation | The call does not run again. The program receives `CallOutcomeUncertain`. |
+
+A finished program answers again without running. A program that was stopped more than five times
+fails with `CodeExecutionInterrupted`. One recorded by another build of the engine fails with
+`CodeEngineUpgradedError`; calls it finished stay done.
+
+A host that holds state beside the program, such as unsaved files, can wrap `ResumableCodeExecutor`
+and add `hostState` to what `CodeExecutionJournal` records. It is saved in the same transactions, and
+`restored` gives it back. Other hosts can provide their own `ProgramStore`; an executor that cannot
+save its programs does not satisfy `CodeMode.resumable`.
+
 ## Program results and limits
 
 The program is one async function expression. It returns JSON, or `null` when it returns nothing. Type
@@ -105,11 +147,11 @@ closed inside the program; obtain approval through an appropriate outer workflow
 Writes are not transactional. A failed program can leave successful writes behind. Failure reports
 classify calls as succeeded, failed, uncertain, or not started; omitted evidence does not mean a
 call never ran. The model receives the diagnostic and can write a corrected, smaller program on
-the next turn. Programs are never automatically replayed. Put task continuation and recovery
+the next turn. A failed program never runs again by itself. Put task continuation and recovery
 policy in the Agent's instructions; reconcile partial effects before retrying writes.
 
-The outer Code Mode tool is always `uncertain`, even if its allowlisted tools are readonly.
-A durable host cannot checkpoint or replay an unfinished JavaScript program automatically.
+The outer tool of `CodeMode.make` is always `uncertain`, even if its allowlisted tools are readonly:
+an unfinished program cannot be continued. The tool of `CodeMode.resumable` is `idempotent`.
 Host `onPassExit` reports are ephemeral and do not survive process loss.
 
 ## Run generated code on Cloudflare

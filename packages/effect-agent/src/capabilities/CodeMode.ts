@@ -24,18 +24,26 @@ import {
 } from '../engine/ToolBroker'
 import { CurrentToolCatalog } from '../engine/ToolExposure'
 import {
-  type CodeExecutionError,
   CodeExecutionHost,
   CodeExecutionLimits,
   CodeExecutionNamespace,
   CodeExecutionRequest,
+  type CodeExecutionResult,
   CodeExecutor,
   type CodeHostCall,
   type CodeHostCallFailure,
   type CodeHostCallResult,
   JsIdentifier,
 } from '../sandbox/CodeExecutor'
+import {
+  CodeExecutionJournal,
+  ProgramStore,
+  ProgramStoreError,
+  ResumableCodeExecutor,
+  type ResumableExecutionError,
+} from '../sandbox/PausedProgram'
 import { NetworkDisabled } from '../sandbox/Sandbox'
+import { journalOf, MAX_PROGRAM_RESTORES } from './internal/program-journal'
 
 /**
  * Code Mode (D-035, ADR-0017; capability spec §9.1): one native Effect AI
@@ -178,12 +186,16 @@ export type CodeModeTools<Name extends string> = {
   readonly [Key in Name]: CodeModeTool<Name>
 }
 
+/** What `CodeMode.resumable` needs instead of a `CodeExecutor`. */
+export type ResumableCodeModeRuntime = ResumableCodeExecutor | ProgramStore
+
 /** Construction requirements of the Code Mode handler Layer. */
 export type CodeModeLayerRequirements<
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements = never,
+  Runtime = CodeExecutor,
 > =
-  | CodeExecutor
+  | Runtime
   | Exclude<RedactionRequirements, Scope.Scope>
   | Tool.HandlersFor<CodeModeSelectedRecord<Namespaces>>
   | Tool.HandlerServices<CodeModeSelectedTool<Namespaces>>
@@ -255,6 +267,7 @@ export interface CodeModeDefinition<
   Name extends string,
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements = never,
+  Runtime = CodeExecutor,
 > {
   readonly name: Name
   /** The assembled model-facing description, optionally including all declarations. */
@@ -282,7 +295,7 @@ export interface CodeModeDefinition<
   readonly handlers: Layer.Layer<
     Tool.HandlersFor<CodeModeTools<Name>>,
     never,
-    CodeModeLayerRequirements<Namespaces, RedactionRequirements>
+    CodeModeLayerRequirements<Namespaces, RedactionRequirements, Runtime>
   >
 }
 
@@ -544,7 +557,7 @@ const budgetedLogs = (
 
 const boundedMessage = (message: string): string => message.slice(0, maxFailureTextLength)
 
-const executionFailureMessage = (error: CodeExecutionError): string => {
+const executionFailureMessage = (error: ResumableExecutionError): string => {
   switch (error._tag) {
     case 'CodeExecutionTimeoutError': {
       return `The program exceeded its ${Duration.format(error.maxWallTime)} ${error.kind} budget`
@@ -590,14 +603,59 @@ type EgressRedactor<Requirements = never> = NonNullable<
 // Builder
 // ---------------------------------------------------------------------------
 
-const make = <
+const CodeModeOutcome = Schema.Union([CodeModeSuccess, CodeModeFailure])
+
+type CodeModeOutcome = typeof CodeModeOutcome.Type
+
+const OutcomeText = Schema.fromJsonString(CodeModeOutcome)
+
+const encodeOutcome = Schema.encodeEffect(OutcomeText)
+
+const decodeOutcome = (outcome: Schema.Json): Effect.Effect<CodeModeOutcome, ProgramStoreError> =>
+  Schema.decodeUnknownEffect(OutcomeText)(outcome).pipe(
+    Effect.mapError((cause) =>
+      ProgramStoreError.make({ message: 'The recorded answer of this program cannot be read', cause })
+    ),
+  )
+
+const outcomeEffect = (outcome: CodeModeOutcome): Effect.Effect<CodeModeSuccess, CodeModeFailure> =>
+  Schema.is(CodeModeFailure)(outcome) ? Effect.fail(outcome) : Effect.succeed(outcome)
+
+const cutOffTooOften = (restores: number): CodeModeOutcome =>
+  CodeModeFailure.make({
+    errorTag: 'CodeExecutionInterrupted',
+    message: `The host stopped ${restores} times while this program ran, so it was given up. Do less in one program.`,
+    logs: [],
+  })
+
+/** Runs one requested program with the host in context, and gives the answer of an earlier pass if there is one. */
+interface ProgramRunner {
+  readonly execute: (
+    request: CodeExecutionRequest,
+  ) => Effect.Effect<CodeExecutionResult, ResumableExecutionError, Scope.Scope | CodeExecutionHost>
+  readonly finished: Option.Option<CodeModeOutcome>
+  readonly finish: (outcome: CodeModeOutcome) => Effect.Effect<void>
+}
+
+interface ProgramRuntime<Runtime> {
+  readonly executionClass: ToolExecutionClassValue
+  readonly open: Effect.Effect<
+    Effect.Effect<ProgramRunner, ToolBrokerUnavailableError | ProgramStoreError, ToolBroker>,
+    never,
+    Runtime
+  >
+}
+
+const define = <
   const Name extends string,
   Namespaces extends CodeModeNamespaces,
-  RedactionRequirements = never,
+  RedactionRequirements,
+  Runtime,
 >(
   name: Name,
   options: CodeModeOptions<Namespaces, RedactionRequirements>,
-): CodeModeDefinition<Name, Namespaces, RedactionRequirements> => {
+  runtime: ProgramRuntime<Runtime>,
+): CodeModeDefinition<Name, Namespaces, RedactionRequirements, Runtime> => {
   const limits = options.limits ?? defaultLimits
   const maxEgressBytes = options.maxEgressBytes ?? defaultMaxEgressBytes
 
@@ -766,7 +824,7 @@ const make = <
     failureMode: 'return',
   })
     .annotate(Tool.Readonly, false)
-    .annotate(ToolExecutionClassAnnotation, 'uncertain')
+    .annotate(ToolExecutionClassAnnotation, runtime.executionClass)
     .annotate(IncludesCatalogDocumentation, options.includeDeclarations !== false)
     .annotate(
       AdditionalToolCatalog,
@@ -870,7 +928,7 @@ const make = <
         )
 
     const withHandler = yield* selectedToolkit
-    const executor = yield* CodeExecutor
+    const openRunner = yield* runtime.open
 
     const successEgress = (
       execution: FinishedProgram,
@@ -914,12 +972,14 @@ const make = <
      * message itself is bounded by the budget, not only by its own schema cap.
      */
     const failureEgress = (
-      error: CodeExecutionError | ToolBrokerUnavailableError | ToolBrokerConfigurationError,
+      error: ResumableExecutionError | ToolBrokerUnavailableError | ToolBrokerConfigurationError,
     ): Effect.Effect<CodeModeFailure> =>
       Effect.gen(function*() {
         if (
           error._tag === 'ToolBrokerUnavailableError' ||
-          error._tag === 'ToolBrokerConfigurationError'
+          error._tag === 'ToolBrokerConfigurationError' ||
+          error._tag === 'ProgramStoreError' ||
+          error._tag === 'CodeEngineUpgradedError'
         ) {
           return CodeModeFailure.make({
             errorTag: error._tag,
@@ -995,6 +1055,12 @@ const make = <
             : [CodeExecutionNamespace.make({ name: namespace.name, methods: allowed })]
         })
 
+      const opened = yield* openRunner.pipe(
+        Effect.catch((error) => failureEgress(error).pipe(Effect.flatMap(Effect.fail))),
+      )
+
+      if (Option.isSome(opened.finished)) return yield* outcomeEffect(opened.finished.value)
+
       let calls: ReadonlyArray<ProgrammaticCallRecord> = []
 
       const execution = Effect.gen(function*() {
@@ -1040,7 +1106,7 @@ const make = <
             }),
         })
 
-        return yield* executor.execute(executionRequest(parameters.code, visibleNamespaces)).pipe(
+        return yield* opened.execute(executionRequest(parameters.code, visibleNamespaces)).pipe(
           Effect.provideService(CodeExecutionHost, host),
           Effect.scoped,
           Effect.map(({ value, logs }): FinishedProgram => ({ value, logs })),
@@ -1122,6 +1188,8 @@ const make = <
             omittedCalls: calls.length - kept.length,
           })
         }),
+        Effect.tap((success) => opened.finish(success)),
+        Effect.tapError((failure) => opened.finish(failure)),
       )
     })
 
@@ -1139,7 +1207,7 @@ const make = <
     build as unknown as Effect.Effect<
       Toolkit.HandlersFrom<Toolkit.ToolsByName<readonly [CodeModeTool<Name>]>>,
       never,
-      | CodeExecutor
+      | Runtime
       | Tool.HandlersFor<CodeModeSelectedRecord<Namespaces>>
       | Tool.HandlerServices<
         CodeModeSelectedRecord<Namespaces>[keyof CodeModeSelectedRecord<Namespaces>]
@@ -1149,7 +1217,7 @@ const make = <
   ) as unknown as Layer.Layer<
     Tool.HandlersFor<CodeModeTools<Name>>,
     never,
-    CodeModeLayerRequirements<Namespaces, RedactionRequirements>
+    CodeModeLayerRequirements<Namespaces, RedactionRequirements, Runtime>
   >
 
   if (declarations !== undefined) {
@@ -1212,7 +1280,77 @@ const brokerProtocolEnvelope: Schema.Json = {
 
 // The engine annotation is imported under a local alias to keep the builder
 // readable next to Effect AI's own `Tool.Readonly` annotation.
-import { ToolExecutionClass as ToolExecutionClassAnnotation } from '../engine/DurableStep'
+import {
+  getToolExecutionClass,
+  ToolExecutionClass as ToolExecutionClassAnnotation,
+  type ToolExecutionClassValue,
+} from '../engine/DurableStep'
 
-/** Code Mode builder namespace (capability spec §9.1). */
-export { make }
+/** A Code Mode whose programs are lost with their host: a program that a crash cuts off never runs again. */
+export const make = <
+  const Name extends string,
+  Namespaces extends CodeModeNamespaces,
+  RedactionRequirements = never,
+>(
+  name: Name,
+  options: CodeModeOptions<Namespaces, RedactionRequirements>,
+): CodeModeDefinition<Name, Namespaces, RedactionRequirements> =>
+  define(name, options, {
+    executionClass: 'uncertain',
+    open: Effect.map(CodeExecutor, ({ execute }) =>
+      Effect.succeed({ execute, finished: Option.none(), finish: () => Effect.void })),
+  })
+
+/**
+ * A Code Mode whose programs continue after a crash. The program and its calls are recorded before
+ * any call starts, so the Tool is `idempotent`: running it again restores the program where it
+ * waited. A readonly or idempotent method that a crash cut off runs again. Any other method is not
+ * started twice; the program receives `CallOutcomeUncertain` for it and decides what to do.
+ */
+export const resumable = <
+  const Name extends string,
+  Namespaces extends CodeModeNamespaces,
+  RedactionRequirements = never,
+>(
+  name: Name,
+  options: CodeModeOptions<Namespaces, RedactionRequirements>,
+): CodeModeDefinition<Name, Namespaces, RedactionRequirements, ResumableCodeModeRuntime> => {
+  const repeatable = ({ namespace, method }: { readonly namespace: string; readonly method: string }) => {
+    const tool = options.tools[namespace]?.[method]
+
+    return tool !== undefined && getToolExecutionClass(tool) !== 'uncertain'
+  }
+
+  return define(name, options, {
+    executionClass: 'idempotent',
+    open: Effect.map(Effect.all([ResumableCodeExecutor, ProgramStore]), ([executor, store]) =>
+      Effect.gen(function*() {
+        const program = yield* Effect.flatMap(ToolBroker, (broker) => broker.outerCall)
+        const stored = Option.getOrUndefined(yield* store.open(program))
+
+        const finished = stored?._tag === 'Finished'
+          ? Option.some(yield* decodeOutcome(stored.outcome))
+          : stored?._tag === 'Paused' && stored.restores > MAX_PROGRAM_RESTORES
+          ? Option.some(cutOffTooOften(stored.restores))
+          : Option.none<CodeModeOutcome>()
+
+        const journal = journalOf({
+          store,
+          program,
+          repeatable,
+          stored: stored?._tag === 'Paused' ? Option.some(stored.program) : Option.none(),
+        })
+
+        return {
+          execute: (request) => executor.execute(request).pipe(Effect.provideService(CodeExecutionJournal, journal)),
+          finished,
+          // The answer is already known. Without its record a crash restores the last pause instead.
+          finish: (outcome) =>
+            Effect.flatMap(encodeOutcome(outcome), (encoded) => store.finish(program, encoded)).pipe(
+              Effect.tapCause((cause) => Effect.logWarning('A finished program was not recorded', cause)),
+              Effect.ignoreCause,
+            ),
+        }
+      })),
+  })
+}

@@ -9969,13 +9969,15 @@ const closedDurableStep: DurableStepService = {
  * shadows it with a live per-call service bound to that call's identity and
  * held permit; opening a pass outside an active Tool Call fails typed.
  */
+const noActiveToolCall = Effect.fail(
+  ToolBrokerUnavailableError.make({
+    message: 'The programmatic Tool broker was used outside an active Tool Call',
+  }),
+)
+
 const closedToolBroker: ToolBrokerService = {
-  openPass: () =>
-    Effect.fail(
-      ToolBrokerUnavailableError.make({
-        message: 'The programmatic Tool broker was used outside an active Tool Call',
-      }),
-    ),
+  outerCall: noActiveToolCall,
+  openPass: () => noActiveToolCall,
 }
 
 /** Everything a live broker pass is bound to at its outer Tool Call. */
@@ -10176,6 +10178,11 @@ const makeToolBrokerService = Effect.fnUntraced(function*<HookError, HookRequire
   const preflightObserver = observer === undefined ? undefined : { observer, permits: Semaphore.makeUnsafe(1) }
 
   const service: ToolBrokerService = {
+    outerCall: Effect.succeed({
+      threadId: binding.context.threadId,
+      runId: binding.context.runId,
+      toolCallId: binding.outerToolCallId,
+    }),
     openPass: Effect.fnUntraced(function*<Tools extends Record<string, Tool.Any>>(
       toolkit: Toolkit.WithHandler<Tools>,
       passOptions: Parameters<ToolBrokerService['openPass']>[1],
