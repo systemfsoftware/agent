@@ -1,0 +1,142 @@
+{
+  "schema": "bend-freeze/v2",
+  "status": "baking",
+  "first_registered_at": "2026-12-25T09:52:29.253Z",
+  "laws_sha256": "bd10bf1d919f99e33e18457babdf0faf3e70c3c36c7ff8bb7c4e0de3c5f56f9d",
+  "bake": {
+    "min_soak_hours": 168,
+    "min_clean_runs": 5,
+    "min_workload_runs": 10,
+    "started_at": "2026-12-25T09:52:29.253Z",
+    "started_commit": "b0edcf4a32fd33eaf23bebde2a8ff1a275819fde"
+  },
+  "freeze": null,
+  "declarations": [
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Effect",
+      "text": "type Effect is Data: Read{} Keyed{} Once{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Outcome",
+      "text": "type Outcome is Data: Stored{result: Nat} Uncertain{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Call",
+      "text": "type Call is Data: Pending{effect: Effect} Running{effect: Effect} Settled{outcome: Outcome} Delivered{outcome: Outcome}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Signal",
+      "text": "type Signal is Data: Start{} Settle{result: Nat} Crash{} Deliver{}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Action",
+      "text": "type Action is Data: Nothing{} Run{} Give{outcome: Outcome}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Step",
+      "text": "type Step is Data: Step{next: Call, action: Action}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Trace",
+      "text": "type Trace is Data: Trace{last: Call, starts: Nat, gives: Nat}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "type",
+      "name": "Batch",
+      "text": "type Batch is Data: Batch{calls: List<&2, Call>, given: List<&2, Outcome>}"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "crashed",
+      "text": "def crashed(+effect: Effect) -> Step:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "step",
+      "text": "def step(+call: Call, +signal: Signal) -> Step:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "counted",
+      "text": "def counted(+action: Action, trace: Trace) -> Trace:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "next",
+      "text": "def next(done: Step) -> Call:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "action",
+      "text": "def action(done: Step) -> Action:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "run",
+      "text": "def run(signals: List<&2, Signal>, +call: Call) -> Trace:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "starts",
+      "text": "def starts(trace: Trace) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "gives",
+      "text": "def gives(trace: Trace) -> Nat:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "last",
+      "text": "def last(trace: Trace) -> Call:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "joined",
+      "text": "def joined(+call: Call, batch: Batch) -> Batch:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "deliver",
+      "text": "def deliver(calls: List<&2, Call>) -> Batch:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "listed",
+      "text": "def listed(+call: Call, outcomes: List<&2, Outcome>) -> List<&2, Outcome>:"
+    },
+    {
+      "file": "Core.bend",
+      "kind": "def",
+      "name": "settled",
+      "text": "def settled(calls: List<&2, Call>) -> List<&2, Outcome>:"
+    }
+  ]
+}
