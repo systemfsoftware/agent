@@ -29,6 +29,7 @@
     "./budget": "./src/capabilities/Budget.ts",
     "./code-executor": "./src/sandbox/CodeExecutor.ts",
     "./code-mode": "./src/capabilities/CodeMode.ts",
+    "./kept-values": "./src/capabilities/KeptValues.ts",
     "./committed-activity": "./src/durable/CommittedActivity.ts",
     "./compaction": "./src/engine/Compaction.ts",
     "./context-compactor": "./src/engine/ContextCompactor.ts",
@@ -184,6 +185,10 @@
       "./code-executor": {
         "types": "./dist/sandbox/CodeExecutor.d.mts",
         "default": "./dist/sandbox/CodeExecutor.mjs"
+      },
+      "./kept-values": {
+        "types": "./dist/capabilities/KeptValues.d.mts",
+        "default": "./dist/capabilities/KeptValues.mjs"
       },
       "./code-mode": {
         "types": "./dist/capabilities/CodeMode.d.mts",

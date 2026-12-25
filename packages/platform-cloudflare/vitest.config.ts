@@ -67,6 +67,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'features',
+          include: ['tests/**/*.test.ts'],
+          testTimeout: 120_000,
+        },
+      },
+      {
+        test: {
           name: 'restart',
           include: ['test/restart/**/*.test.ts'],
           testTimeout: 120_000,

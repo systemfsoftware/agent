@@ -10,6 +10,8 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 
+import { toolResultKey } from './internal/tool-result-key'
+
 /** Native R2 surface used here, independent of Worker/DOM Headers type differences. */
 export interface R2ToolResultBucket {
   readonly put: (
@@ -53,7 +55,7 @@ const missing = () =>
  * Keep the bucket private; an ID alone grants no authority to another Thread.
  */
 export const layer = (bucket: R2ToolResultBucket, threadId: ThreadId): Layer.Layer<never> => {
-  const key = (id: string) => `tool-results/${encodeURIComponent(threadId)}/${id}.json`
+  const key = (id: string) => toolResultKey({ threadId, id })
 
   return Layer.succeed(ToolResultStorage, {
     save: Effect.fnUntraced(function*(request) {
