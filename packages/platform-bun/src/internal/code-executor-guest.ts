@@ -129,7 +129,7 @@ const namespaces = {}
 for (const namespace of config.namespaces) {
   const methods = {}
   for (const method of namespace.methods) {
-    methods[method] = (argument) => call(namespace.name, method, argument)
+    methods[method] = (argument = {}) => call(namespace.name, method, argument)
   }
   namespaces[namespace.name] = methods
 }
