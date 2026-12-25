@@ -2,6 +2,7 @@ import * as Tool from 'effect/ai/Tool'
 import * as Toolkit from 'effect/ai/Toolkit'
 import * as Cause from 'effect/Cause'
 import * as Context from 'effect/Context'
+import * as Deferred from 'effect/Deferred'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
@@ -27,9 +28,9 @@ import {
   CodeExecutionLimits,
   CodeExecutionNamespace,
   CodeExecutionRequest,
-  type CodeExecutionResult,
   CodeExecutor,
   type CodeHostCall,
+  type CodeHostCallFailure,
   type CodeHostCallResult,
   JsIdentifier,
 } from '../sandbox/CodeExecutor'
@@ -85,7 +86,14 @@ export class CodeModeSuccess extends Schema.Class<CodeModeSuccess>(
 )({
   result: Schema.Json,
   logs: BoundedLogs,
+  /** The method that ended the program, set by the host alone. `result` is then that method's result. */
+  endedBy: Schema.optionalKey(Schema.NonEmptyString),
 }) {}
+
+/** The one method whose success ends its program, and the Run when the Agent's completion names it. */
+export type CodeModeMethodPath<Namespaces extends CodeModeNamespaces> = {
+  [Namespace in keyof Namespaces & string]: `${Namespace}.${keyof Namespaces[Namespace] & string}`
+}[keyof Namespaces & string]
 
 /**
  * The bounded model-visible failure envelope. `failureMode: "return"` turns
@@ -192,6 +200,14 @@ export interface CodeModeOptions<
    * Tool. Reads and mutations are allowed; calls requiring additional approval fail closed.
    */
   readonly tools: Namespaces
+  /**
+   * A method that ends its program when it succeeds: no later statement runs, and the Tool result
+   * carries the method's result with `endedBy`. When it fails, the program receives the failure and
+   * may correct the work and call it again. It must run alone: while another call runs it is refused,
+   * and while it runs every other call is refused. Pair it with a `completion` whose `completes`
+   * tests `result.endedBy` to end the Run from inside a program.
+   */
+  readonly ends?: CodeModeMethodPath<Namespaces> | undefined
   /** Executor limits for one pass; a bounded default applies when omitted. */
   readonly limits?: CodeExecutionLimits | undefined
   /**
@@ -648,6 +664,13 @@ const make = <
     throw new Error('Code Mode requires at least one allowlisted Tool')
   }
 
+  const ends = options.ends
+
+  if (ends !== undefined && !methodToTool.has(ends)) {
+    // oxlint-disable-next-line effect/no-untyped-throw, effect/no-native-error -- CodeMode.make synchronously rejects an ending method outside its allowlist.
+    throw new Error(`Code Mode ends names ${ends}, which is not an allowlisted method`)
+  }
+
   let declarations = options.includeDeclarations === false ? undefined : renderDeclarations(methods)
 
   const methodsByPath = new Map(
@@ -726,6 +749,11 @@ const make = <
     '',
     'The `code` argument must be one JavaScript async function expression; the sandbox invokes it exactly once with no arguments. It runs isolated with no ambient network, filesystem, environment, or secrets. Return one JSON value. `console.log` output is captured within a bounded budget and returned alongside the result.',
     'Namespace methods return Promises. An expected Tool failure rejects with a JSON envelope carrying a stable `_tag`; catch it to branch. Use Promise.all for independent calls; the host bounds concurrency. Await every call you need. Writes may complete before a failure: inspect call outcomes and never blindly retry a program.',
+    ...(ends === undefined
+      ? []
+      : [
+        `\`${ends}\` ends the program and the task when it succeeds, so call it last and alone. When it fails, fix what it names and call it again in the same program.`,
+      ]),
     ...(declarations === undefined ? [] : ['', 'Sandbox globals:', '```ts', declarations, '```']),
   ].join('\n')
 
@@ -844,7 +872,7 @@ const make = <
     const executor = yield* CodeExecutor
 
     const successEgress = (
-      execution: CodeExecutionResult,
+      execution: FinishedProgram,
     ): Effect.Effect<CodeModeSuccess, CodeModeFailure> =>
       Effect.gen(function*() {
         let egress: { readonly result: Schema.Json; readonly logs: ReadonlyArray<string> } = {
@@ -870,6 +898,7 @@ const make = <
         return CodeModeSuccess.make({
           result: egress.result,
           logs: budgetedLogs(egress.logs, maxEgressBytes - resultBytes),
+          ...(execution.endedBy === undefined ? {} : { endedBy: execution.endedBy }),
         })
       })
 
@@ -969,13 +998,39 @@ const make = <
           concurrency: limits.maxHostCallConcurrency ?? 4,
         })
 
+        const ended = yield* Deferred.make<FinishedProgram>()
+        const running = { calls: 0, ending: false }
+
         const host = CodeExecutionHost.of({
-          call: (hostCall) => routeHostCall(pass, hostCall, visiblePaths),
+          call: (hostCall) =>
+            Effect.suspend(() => {
+              const ending = `${hostCall.namespace}.${hostCall.method}` === ends
+
+              if (running.ending || (ending && running.calls > 0)) {
+                return Effect.succeed({ _tag: 'CodeHostCallFailure', error: endingCallNotAlone(ends) } as const)
+              }
+              running.calls += 1
+              running.ending = ending
+
+              return routeHostCall(pass, hostCall, visiblePaths).pipe(
+                Effect.filterOrElse(
+                  (outcome): outcome is CodeHostCallFailure => !ending || outcome._tag === 'CodeHostCallFailure',
+                  ({ value }) =>
+                    Deferred.succeed(ended, { value, logs: [], endedBy: ends }).pipe(Effect.andThen(Effect.never)),
+                ),
+                Effect.ensuring(Effect.sync(() => {
+                  running.calls -= 1
+                  if (ending) running.ending = false
+                })),
+              )
+            }),
         })
 
         return yield* executor.execute(executionRequest(parameters.code, visibleNamespaces)).pipe(
           Effect.provideService(CodeExecutionHost, host),
           Effect.scoped,
+          Effect.map(({ value, logs }): FinishedProgram => ({ value, logs })),
+          Effect.raceFirst(Deferred.await(ended)),
           Effect.onExit((exit) =>
             Effect.gen(function*() {
               calls = yield* pass.snapshot
@@ -1120,6 +1175,17 @@ const decodeBrokerJson = (value: unknown): Option.Option<Schema.Json> => {
     return Option.none()
   }
 }
+
+interface FinishedProgram {
+  readonly value: Schema.Json
+  readonly logs: ReadonlyArray<string>
+  readonly endedBy?: string | undefined
+}
+
+const endingCallNotAlone = (ends: string | undefined): Schema.Json => ({
+  _tag: 'EndingCallNotAlone',
+  message: `${ends} must run alone: await every other call first, then call it on its own`,
+})
 
 const brokerProtocolEnvelope: Schema.Json = {
   _tag: 'CodeModeProtocolError',

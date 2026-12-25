@@ -51,6 +51,11 @@ then complete through that tool; assistant text cannot complete the Run.
 be pure and deterministic because recovery may reevaluate recorded results. The completion tool
 must be the sole application call in its batch.
 
+Add `completes` when only some of the tool's results are final. It receives the same input as
+`project`; when it returns `false`, the result is an ordinary tool result and the Run continues.
+The tool may then share a batch with other tools, once per batch. [Code mode](/guide/code-mode/)
+uses this to end a Run from inside a program.
+
 ## Model and resource ownership
 
 Effect AI model Layers provide generation and provider/model identity. Supply them through

@@ -68,6 +68,10 @@ const requiredCompletionDirective = (tool: string): string =>
   'as the sole application Tool Call in its batch. Completed provider Tool results may accompany it. Do not emit an ordinary final assistant text answer. ' +
   "The Tool's canonical parameters and successful result are projected and validated as the Agent output."
 
+const conditionalCompletionDirective = (tool: string): string =>
+  `Final output contract: only a successful result of ${JSON.stringify(tool)} that completes the task ends the run; ` +
+  "that Tool's description says which. Any other result continues it. Do not emit an ordinary final assistant text answer."
+
 /**
  * Render the model-visible final-output contract for one definition. The
  * derivation and message identity are stable for an immutable definition.
@@ -84,7 +88,11 @@ const rendered = (message: string): OutputContract => ({
 
 const renderOutputSchemaContract = (definition: Agent.AnyDefinition): OutputContract => {
   if (definition.completion !== undefined) {
-    return rendered(requiredCompletionDirective(definition.completion.tool))
+    return rendered(
+      definition.completion.completes === undefined
+        ? requiredCompletionDirective(definition.completion.tool)
+        : conditionalCompletionDirective(definition.completion.tool),
+    )
   }
   if (definition.textCompletion !== undefined) {
     return rendered(
