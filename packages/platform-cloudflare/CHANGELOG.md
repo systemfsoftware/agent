@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-cloudflare
 
+## 0.7.0
+
+Programs can keep JSON values for later programs of the same Run. List `KeptValues.methods` as a Code Mode namespace and provide a `KeptValueStore`, for example `R2KeptValues.layer`. `keep.get` also reads the whole of a truncated Tool result by its `fullResultId`.
+
 ## 0.6.3
 
 Run a Code Mode program that uses `?.` or `??`. On Cloudflare such a program failed with "The program must return a JSON value" before its first call.
