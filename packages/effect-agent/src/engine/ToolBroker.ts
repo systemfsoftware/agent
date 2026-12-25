@@ -4,6 +4,8 @@ import * as Context from 'effect/Context'
 import type * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 
+import type { RunId, ThreadId, ToolCallId } from '../core/Identifiers'
+
 /**
  * Programmatic Tool invocation seam for Code Mode (runtime spec §12.1,
  * ADR-0017 decision 3). The interpreter provides `ToolBroker` locally in the
@@ -139,6 +141,11 @@ export class ToolBrokerConfigurationError extends Schema.TaggedError<ToolBrokerC
  * or identity afterwards.
  */
 export interface ToolBrokerService {
+  /** The Tool Call this broker is bound to. It is the same again when the call runs again after a crash. */
+  readonly outerCall: Effect.Effect<
+    { readonly threadId: ThreadId; readonly runId: RunId; readonly toolCallId: ToolCallId },
+    ToolBrokerUnavailableError
+  >
   readonly openPass: <Tools extends Record<string, Tool.Any>>(
     toolkit: Toolkit.WithHandler<Tools>,
     options: ToolBrokerPassOptions,
