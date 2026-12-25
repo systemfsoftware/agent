@@ -146,7 +146,7 @@ const buildNamespaceObject = (
   const methods: Record<string, unknown> = {}
 
   for (const method of namespace.methods) {
-    methods[method] = (argument: unknown) =>
+    methods[method] = (argument: unknown = {}) =>
       new Promise((resolve, reject) => {
         offer({ namespace: namespace.name, method, argument, resolve, reject })
       })
