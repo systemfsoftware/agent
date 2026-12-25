@@ -114,6 +114,7 @@ describe('DEPLOY-011 Cloudflare Dynamic Worker CodeExecutor', () => {
         tag: 'CodeProgramFailedError',
         detail: { message: 'TypeError: not a function\n  at line 4: return hits.slice(0, 2)' },
       },
+      forgedSettlement: { tag: 'success', detail: { value: ['undefined', 'refused', 'real'] } },
       forgotToAwait: {
         tag: 'CodeProgramFailedError',
         detail: {

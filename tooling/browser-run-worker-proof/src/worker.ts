@@ -453,6 +453,7 @@ export class CheckoutRun extends DurableObject<Env> {
           InMemory.layer,
           CloudflareCodeMode.layer(browser, {
             loader: this.env.LOADER,
+            owner: this.ctx.id.toString(),
             handlers: BrowserUse.layer.pipe(Layer.provide(controller.layer)),
           }),
           helpers,

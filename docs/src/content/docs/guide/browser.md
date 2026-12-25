@@ -123,7 +123,7 @@ const tools = Toolkit.make(browser.tool)
 
 Provide `BrowserUse.layer` with the scoped adapter from
 `@systemfsoftware/agent-platform-cloudflare/browser-use`, then pass those handlers to
-`CloudflareCodeMode.layer(browser, { loader, handlers })`. The adapter borrows an existing
+`CloudflareCodeMode.layer(browser, { loader, owner, handlers })`. The adapter borrows an existing
 `BrowserSession`; the executor runs each program in a fresh Worker with no ambient network,
 bindings, or secrets. The browser remains attached across programs.
 

@@ -1,7 +1,8 @@
 /** @internal */
-export const programSideRuntimeSource = String.raw`((call, log) => {
+export const programSideRuntimeSource = String.raw`((call, log, hostIsAsking) => {
   const { parse, stringify } = JSON;
-  const pending = new Map();
+  const Settling = Promise;
+  const pending = Object.create(null);
   const text = (value) => {
     try {
       if (value instanceof Error) return (value.name + ': ' + value.message).slice(0, 4000);
@@ -32,13 +33,13 @@ export const programSideRuntimeSource = String.raw`((call, log) => {
           let encoded;
           try { encoded = stringify(argument) } catch {}
           const id = call(name, method, encoded);
-          return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }) });
+          return new Settling((resolve, reject) => { pending[id] = { resolve, reject } });
         }]));
       }
     },
     settle(id, succeeded, payload) {
-      const { resolve, reject } = pending.get(id);
-      pending.delete(id);
+      const { resolve, reject } = pending[id];
+      delete pending[id];
       const value = parse(payload);
       if (succeeded) return resolve(value);
       if (value !== null && typeof value === 'object') {
@@ -66,7 +67,7 @@ export const programSideRuntimeSource = String.raw`((call, log) => {
       (async () => program())().then(finished, failed);
     },
   };
-  Object.defineProperty(globalThis, Symbol.for('codeMode'), { value: machine });
+  Object.defineProperty(globalThis, Symbol.for('codeMode'), { get: () => hostIsAsking() ? machine : undefined });
 })`
 
 /** @internal */
@@ -77,6 +78,7 @@ import wasm from './quickjs.wasm'
 
 const CALL = 'codeMode.call'
 const LOG = 'codeMode.log'
+const HOST_IS_ASKING = 'codeMode.hostIsAsking'
 const MAX_LOG_LINES = 4096
 const MAX_LOG_LINE = 16000
 const MAX_TEXT = 4000
@@ -92,6 +94,7 @@ class Machine {
     this.progress = progress
     this.calls = []
     this.refused = undefined
+    this.asking = false
   }
 
   static async start(limits) {
@@ -100,7 +103,8 @@ class Machine {
     using prelude = vm.evalCode(PROGRAM_SIDE_RUNTIME, 'prelude.js')
     using call = vm.newFunction(CALL, (...args) => machine.call(...args))
     using log = vm.newFunction(LOG, (line) => machine.log(line.toString()))
-    vm.callFunction(prelude, vm.undefined, call, log).dispose()
+    using hostIsAsking = vm.newFunction(HOST_IS_ASKING, () => machine.hostIsAsking())
+    vm.callFunction(prelude, vm.undefined, call, log, hostIsAsking).dispose()
     return machine
   }
 
@@ -109,6 +113,7 @@ class Machine {
     const vm = machine.vm = await QuickJS.restore(QuickJS.deserializeSnapshot(image), machine.options())
     vm.registerHostCallback(CALL, (...args) => machine.call(...args))
     vm.registerHostCallback(LOG, (line) => machine.log(line.toString()))
+    vm.registerHostCallback(HOST_IS_ASKING, () => machine.hostIsAsking())
     return machine
   }
 
@@ -152,9 +157,18 @@ class Machine {
     return this.vm.undefined
   }
 
+  hostIsAsking() {
+    return this.asking ? this.vm.true : this.vm.false
+  }
+
   runtime() {
     using key = this.vm.newSymbolFor('codeMode')
-    return this.vm.getProp(this.vm.global, key)
+    this.asking = true
+    try {
+      return this.vm.getProp(this.vm.global, key)
+    } finally {
+      this.asking = false
+    }
   }
 
   invoke(method, ...args) {

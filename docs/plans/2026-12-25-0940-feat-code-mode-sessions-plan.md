@@ -74,13 +74,13 @@ over the call log. SQLite and the network are outside the proof; crash tests cov
 
 `quickjs-wasi` 3.10.0. The first four rows are Node; the last is a local Workers runtime.
 
-| Check | Result |
-| --- | --- |
-| Create a machine | 1.3 ms |
-| Save one that holds 3,000 records and waits on a call | 0.8 ms, 2.1 MB; 267 KB after gzip, which takes 8 ms |
-| Restore it | 2.8 ms, and the program finished with the right answer |
-| Loop of five million steps | 388 ms, against 27 ms in V8 |
-| 14 programs for one owner, then a restore in a second Worker | 1 Worker load, right answer, network refused |
+| Check                                                        | Result                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------ |
+| Create a machine                                             | 1.3 ms                                                 |
+| Save one that holds 3,000 records and waits on a call        | 0.8 ms, 2.1 MB; 267 KB after gzip, which takes 8 ms    |
+| Restore it                                                   | 2.8 ms, and the program finished with the right answer |
+| Loop of five million steps                                   | 388 ms, against 27 ms in V8                            |
+| 14 programs for one owner, then a restore in a second Worker | 1 Worker load, right answer, network refused           |
 
 Slow loops are the cost of this design; heavy computation belongs in a host tool. Cloudflare's CPU
 limits and bill are not measured yet.
@@ -90,14 +90,14 @@ refuses it. The interpreter must be passed as bytes, which the API reference doc
 
 ## Prior art
 
-| Source | Taken | Changed |
-| --- | --- | --- |
-| [Cloudflare Code Mode](https://developers.cloudflare.com/agents/tools/codemode/how-it-works/) | Durable call log | It loads a Worker for each pass and replays from the top, so parallel calls can break a pause. A saved machine needs no replay. |
-| [Workflow SDK on QuickJS](https://workflow-sdk.dev/docs/advanced/quickjs-runtime) | Saving the machine while it waits | Its event log stays the source of truth. Here the machine is saved with each batch of calls, so there is nothing to replay. |
-| [Monty](https://pydantic.dev/docs/monty/concepts/snapshots) | Pausing at each host call | It runs Python; this runs TypeScript. |
-| [I-PTC, UC Berkeley](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2026/EECS-2026-176.pdf) | State between programs raised task success and cut tokens | It keeps every variable. Here the program names what to keep, so it survives upgrades. |
-| [Pydantic AI benchmarks](https://pydantic.dev/models/codemode/) | One code tool: mean score 75.4 to 81.9, cost per task down 29% on 35 closed models | One run per task, so single-model rows are noisy. |
-| [Anthropic](https://www.anthropic.com/engineering/code-execution-with-mcp) | Intermediate results stay out of the model's context | |
+| Source                                                                                        | Taken                                                                              | Changed                                                                                                                         |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [Cloudflare Code Mode](https://developers.cloudflare.com/agents/tools/codemode/how-it-works/) | Durable call log                                                                   | It loads a Worker for each pass and replays from the top, so parallel calls can break a pause. A saved machine needs no replay. |
+| [Workflow SDK on QuickJS](https://workflow-sdk.dev/docs/advanced/quickjs-runtime)             | Saving the machine while it waits                                                  | Its event log stays the source of truth. Here the machine is saved with each batch of calls, so there is nothing to replay.     |
+| [Monty](https://pydantic.dev/docs/monty/concepts/snapshots)                                   | Pausing at each host call                                                          | It runs Python; this runs TypeScript.                                                                                           |
+| [I-PTC, UC Berkeley](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2026/EECS-2026-176.pdf)     | State between programs raised task success and cut tokens                          | It keeps every variable. Here the program names what to keep, so it survives upgrades.                                          |
+| [Pydantic AI benchmarks](https://pydantic.dev/models/codemode/)                               | One code tool: mean score 75.4 to 81.9, cost per task down 29% on 35 closed models | One run per task, so single-model rows are noisy.                                                                               |
+| [Anthropic](https://www.anthropic.com/engineering/code-execution-with-mcp)                    | Intermediate results stay out of the model's context                               |                                                                                                                                 |
 
 ## Done when
 

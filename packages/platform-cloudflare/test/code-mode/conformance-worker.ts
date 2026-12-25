@@ -367,7 +367,7 @@ const runInterpreterScenarios = Effect.fnUntraced(
         }`,
         { host },
       ),
-      order,
+      order: [...order],
       globalsOfOneProgramReachTheNext: [
         yield* outcomeOf(
           loader,
@@ -393,6 +393,18 @@ const runInterpreterScenarios = Effect.fnUntraced(
         await null
         return hits.slice(0, 2)
       }`,
+      ),
+      forgedSettlement: yield* outcomeOf(
+        loader,
+        'ann',
+        `async () => {
+          const key = Symbol.for('codeMode');
+          const seen = [typeof globalThis[key]];
+          try { Object.defineProperty(globalThis, key, { value: 1 }); seen.push('replaced') } catch { seen.push('refused') }
+          Map.prototype.get = () => { throw new Error('taken') };
+          return [...seen, await warehouse.query('real')];
+        }`,
+        { host },
       ),
       forgotToAwait: yield* outcomeOf(loader, 'ann', `async () => { warehouse.query('lost'); return 'done' }`, {
         host,
