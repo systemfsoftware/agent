@@ -18,7 +18,9 @@ tags: [code-mode, undefined, json, model-ergonomics]
 
 ## Problem
 
-The executors treated `undefined` like a function or a cyclic object: a result that is not JSON. A
+The executors (`dynamicWorkerCodeExecutorLayer` in `@systemfsoftware/agent-platform-cloudflare`,
+`microVmCodeExecutorLayer` in `@systemfsoftware/agent-platform-bun`, and the test executor in
+`@systemfsoftware/agent-testing`) treated `undefined` like a function or a cyclic object: a result that is not JSON. A
 model often writes a program for its effect or its logs and leaves out `return`. The program did what
 it was asked, and the model was told that it failed.
 

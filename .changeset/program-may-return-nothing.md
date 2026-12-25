@@ -4,5 +4,7 @@
 '@systemfsoftware/agent-testing': patch
 ---
 
-A Code Mode program that returns nothing now completes with `null` and keeps its logs. It used to
-fail as if it had returned a value that is not JSON.
+Complete a Code Mode program that returns nothing with `null`, and keep its logs.
+
+BEHAVIOR CHANGE: such a program no longer fails with `non-json-result`. A host that must have a value
+should check for `null`.
