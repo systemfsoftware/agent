@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-testing
 
+## 0.2.19
+
+Updated dependency @systemfsoftware/agent to 0.14.0
+
 ## 0.2.18
 
 Complete a Code Mode program that returns nothing with `null`, and keep its logs.

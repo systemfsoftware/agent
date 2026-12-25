@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-node
 
+## 0.1.20
+
+Updated dependency @systemfsoftware/agent to 0.14.0
+
 ## 0.1.19
 
 Updated dependency @systemfsoftware/agent to 0.13.3
