@@ -420,6 +420,24 @@ export const codeExecutorConformanceCases = (
       ),
     },
     {
+      name: 'TEST-015 runs a program that uses modern operators as it is written',
+      run: expectSuccess(
+        'TEST-015 runs a program that uses modern operators as it is written',
+        makeRequest(`async () => {
+          const missing = { inner: undefined, read: undefined };
+          let caught = false;
+          try { missing.read() } catch { caught = true }
+          class Counter { count = 1_000 }
+          return [missing.inner?.deep ?? 'no field', missing.read?.() ?? 'no call', caught, new Counter().count];
+        }`),
+        unusedHost,
+        (result) =>
+          JSON.stringify(result.value) === '["no field","no call",true,1000]'
+            ? undefined
+            : `expected the value of each operator, got ${preview(result.value)}`,
+      ),
+    },
+    {
       name: 'TEST-015 completes with null when the program returns nothing',
       run: expectSuccess(
         'TEST-015 completes with null when the program returns nothing',

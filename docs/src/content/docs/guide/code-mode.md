@@ -57,7 +57,8 @@ are refused while it runs. Logs written before it are not returned. Its time cou
 
 ## Program results and limits
 
-The program is one async function expression. It returns JSON, or `null` when it returns nothing.
+The program is one async function expression. It returns JSON, or `null` when it returns nothing. Type
+annotations are removed, and everything else runs as it is written, `?.` and `??` included.
 Namespace methods return Promises;
 use `await` for dependencies and bounded executor concurrency for independent calls. Logs and the
 result share a model-visible byte budget. Source, time, host-call count, concurrency, and payloads

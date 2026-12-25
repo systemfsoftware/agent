@@ -60,6 +60,10 @@ are deleted. The Bun and test adapters move to the new port.
     `null` and keeps its logs and changes. A function or a cyclic object is still refused, because
     there the program meant to answer and could not.
 
+12. **A program runs as it is written.** Only type annotations are removed. Operators such as `?.` and
+    `??` reach the interpreter unchanged, because helper code added before the program would run in its
+    place.
+
 ## Types
 
 The outcomes of a step are separate types: `Finished`, `Waiting` (at least one call) and `Refused`.
