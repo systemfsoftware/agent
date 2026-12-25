@@ -26,10 +26,11 @@ Durable Object (owns all state)             Interpreter Worker (one per owner, k
 3. **Save before acting.** The host writes the saved machine and its calls to SQLite in one
    transaction before it starts any of them. After an eviction it restores that machine. The
    program is never replayed, so it may use the clock, random numbers and `Promise.all` freely.
-4. **Each effect starts at most once.** A call is `pending`, then `dispatched`, then settled, under
-   one durable id. After a crash, reads run again. A write left `dispatched` runs again only when
-   its tool declares that it accepts the id as an idempotency key; otherwise the program receives a
-   typed `uncertain` failure.
+4. **A write that cannot be repeated safely starts at most once.** A call is `pending`, then
+   `running`, then settled, under one durable id. After a crash, reads run again. A write left
+   `running` starts again only when its tool declares that it accepts the id as an idempotency key;
+   otherwise the program receives a typed `uncertain` failure.
+   The program continues as soon as any waiting call settles.
 5. **File and record changes wait.** A program reads its own changes, and so do the tools it calls.
    They become real when the program finishes, and are dropped when it fails, times out or is
    aborted.

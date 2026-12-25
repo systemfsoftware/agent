@@ -1,5 +1,5 @@
 import { normalizeCode } from '@cloudflare/codemode'
-import { parse } from 'acorn'
+import { parse, type Program } from 'acorn'
 import { transform } from 'sucrase'
 
 import type { CodeModeProgram } from './CodeModeProgram.schema'
@@ -72,13 +72,18 @@ const normalizedProgram = (source: string): string | CodeModeProgram => {
   }
 }
 
+const exportedExpression = (moduleSource: string) => (node: Program['body'][number]): ReadonlyArray<string> =>
+  node.type === 'ExportDefaultDeclaration'
+    ? [moduleSource.slice(node.declaration.start, node.declaration.end)]
+    : []
+
 const normalizedModule = (normalized: string): CodeModeProgram => {
   const moduleSource = `export default ${normalized}`
 
   try {
-    parse(moduleSource, PARSE_OPTIONS)
+    const expression = parse(moduleSource, PARSE_OPTIONS).body.flatMap(exportedExpression(moduleSource)).join('')
 
-    return { _tag: 'Normalized', moduleSource }
+    return { _tag: 'Normalized', expression }
   } catch (cause) {
     return syntaxFailure(cause, moduleSource, 1)
   }

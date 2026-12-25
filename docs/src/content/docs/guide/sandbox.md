@@ -12,8 +12,8 @@ JavaScript over allowlisted tools and [browser services](/guide/browser/) for we
 ## Choose the execution boundary
 
 `CodeExecutor` gives one generated program a narrow host-call capability; it does not grant
-a shell. The Cloudflare adapter runs each pass in a fresh Dynamic Worker with ambient network
-access disabled. The Bun adapter (`@systemfsoftware/agent-platform-bun/code-executor`) runs each
+a shell. The Cloudflare adapter runs each pass in a new QuickJS machine, inside one Dynamic Worker
+per owner with ambient network access disabled. The Bun adapter (`@systemfsoftware/agent-platform-bun/code-executor`) runs each
 pass in a fresh hardware-isolated microVM whose network device is disabled before boot; it
 requires hardware virtualization (KVM on Linux, Hypervisor.framework on Apple Silicon, or
 Windows Hypervisor Platform), pulls its guest image on first use, and fails the pass with
