@@ -59,7 +59,7 @@ export const programSideRuntimeSource = String.raw`((call, log, hostIsAsking) =>
       };
       const finished = (value) => {
         let encoded;
-        try { encoded = stringify(value) } catch {}
+        try { encoded = stringify(value === undefined ? null : value) } catch {}
         machine.outcome = stringify(encoded === undefined
           ? { _tag: 'program-failed', reason: 'non-json-result', thrown: null, message: 'The program must return a JSON value' }
           : { _tag: 'completed', text: encoded });

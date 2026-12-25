@@ -522,7 +522,7 @@ const executeInProcess: CodeExecutorExecute = Effect.fnUntraced(function*(reques
       logs: [...capture.lines],
     })
 
-  const encoded = serializeJson(returned)
+  const encoded = serializeJson(returned === undefined ? null : returned)
 
   if (Option.isNone(encoded)) return yield* nonJsonResult()
   const resultBytes = utf8ByteLength(encoded.value)

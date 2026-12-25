@@ -182,7 +182,7 @@ const run = async () => {
   }
   let encoded
   try {
-    encoded = JSON.stringify(value)
+    encoded = JSON.stringify(value === undefined ? null : value)
   } catch {
     encoded = undefined
   }

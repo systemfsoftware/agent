@@ -420,6 +420,18 @@ export const codeExecutorConformanceCases = (
       ),
     },
     {
+      name: 'TEST-015 completes with null when the program returns nothing',
+      run: expectSuccess(
+        'TEST-015 completes with null when the program returns nothing',
+        makeRequest("async () => { console.log('logged') }"),
+        unusedHost,
+        (result) =>
+          result.value === null && result.logs.some((line) => line.includes('logged'))
+            ? undefined
+            : `expected null with the log line, got ${preview(result)}`,
+      ),
+    },
+    {
       name: 'TEST-015 fails typed when the program returns a non-JSON value',
       run: expectFailure(
         'TEST-015 fails typed when the program returns a non-JSON value',

@@ -51,6 +51,10 @@ Durable Object (owns all state)             Interpreter Worker (one per owner, k
 This replaces the executor that loads each program as a module and the one-RPC `execute` port. Both
 are deleted. The Bun and test adapters move to the new port.
 
+11. **No return is `null`.** A program that only logs or writes has finished. It completes with
+    `null` and keeps its logs and changes. A function or a cyclic object is still refused, because
+    there the program meant to answer and could not.
+
 ## Types
 
 The outcomes of a step are separate types: `Finished`, `Waiting` (at least one call) and `Refused`.
