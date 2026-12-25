@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.15.0
+
+Programs can keep JSON values for later programs of the same Run. List `KeptValues.methods` as a Code Mode namespace and provide a `KeptValueStore`, for example `R2KeptValues.layer`. `keep.get` also reads the whole of a truncated Tool result by its `fullResultId`.
+
 ## 0.14.0
 
 End a Run from inside a Code Mode program: name the final method in `ends`, and set `completes` on the Agent's `completion` to accept only that result.
