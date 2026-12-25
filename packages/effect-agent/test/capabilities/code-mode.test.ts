@@ -129,6 +129,7 @@ it.effect('filters executor inventory and guessed calls using the live invocatio
         entries: [entries[0], { ...entries[1], nativeToolName: 'other_executor' }],
       }),
       Effect.provideService(ToolBroker, {
+        outerCall: Effect.die('this program is not recorded'),
         openPass: () =>
           Effect.succeed({
             snapshot: Effect.succeed([]),

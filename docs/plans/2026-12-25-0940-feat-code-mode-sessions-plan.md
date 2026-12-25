@@ -30,11 +30,13 @@ Durable Object (owns all state)             Interpreter Worker (one per owner, k
    `running`, then settled, under one durable id. After a crash, reads run again. A write left
    `running` starts again only when its tool declares that it accepts the id as an idempotency key;
    otherwise the program receives a typed `uncertain` failure.
-   The program continues as soon as any waiting call settles.
+   The program continues as soon as any waiting call settles. The start of a call that may run again
+   is not recorded, because after a crash it is the same as one that waits.
 5. **File and record changes wait.** A program reads its own changes, and so do the tools it calls.
    They become real when the program finishes, and are dropped when it fails, times out or is
    aborted. A host that holds them must save them in the same transaction as the machine (point 3):
-   held only in memory, a crash would resume the program without its own earlier writes.
+   held only in memory, a crash would resume the program without its own earlier writes. The host
+   wraps the program's journal and adds its own state to each record.
 6. **A tool can end the run.** `ends` names one method. When it succeeds the host stops the program
    and marks the result, and the Agent's `completion` accepts only that result through `completes`.
    A program that ends nothing returns to the model. When the method refuses, the program receives
@@ -66,6 +68,13 @@ are deleted. The Bun and test adapters move to the new port.
     `??` reach the interpreter unchanged, because helper code added before the program would run in its
     place.
 
+13. **Resuming is a separate definition.** `CodeMode.resumable` needs a `ResumableCodeExecutor` and a
+    `ProgramStore`, so an executor that cannot save programs does not compile there. Its Tool is
+    `idempotent`: running it again either restores the program or starts one that had done nothing.
+    A finished program keeps only its answer, which a second attempt returns without running. After
+    five restores the program fails, so one that stops its host cannot do so without end. The first
+    program of a Run removes the programs of earlier Runs in its Thread.
+
 ## Types
 
 The outcomes of a step are separate types: `Finished`, `Waiting` (at least one call) and `Refused`.
@@ -76,7 +85,8 @@ a saved machine, so a finished or ended program cannot be resumed.
 
 Proved in Bend: for every sequence of steps, crashes and recoveries, no call is lost or settled
 twice, and a write that is not idempotent starts at most once. The core is the transition function
-over the call log. SQLite and the network are outside the proof; crash tests cover them.
+over the call log, and the host's code for a crash is written by hand to match it. SQLite and the
+network are outside the proof; crash tests cover them.
 
 ## Not included
 

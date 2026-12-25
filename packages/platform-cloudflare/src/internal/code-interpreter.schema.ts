@@ -3,7 +3,8 @@ import * as Schema from 'effect/Schema'
 const LogLine = Schema.String.check(Schema.isMaxLength(16 * 1024))
 const BoundedLogs = Schema.Array(LogLine).check(Schema.isMaxLength(4_096))
 
-const InterpreterProgress = Schema.Struct({
+/** @internal */
+export const InterpreterProgress = Schema.Struct({
   logs: BoundedLogs,
   logBytes: Schema.Natural,
   hostCalls: Schema.Natural,
