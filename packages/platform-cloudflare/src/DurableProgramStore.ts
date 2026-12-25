@@ -171,14 +171,15 @@ export const layer = (storage: ProgramStorage): Layer.Layer<ProgramStore> =>
         readonly engine: string
         readonly progress: Schema.Json
       }) {
+        // First, so a restore that stops the host is counted too.
+        yield* attempt('The restore of a program was not recorded', () => {
+          sql.exec('UPDATE code_programs SET restores = restores + 1 WHERE program = ?', program)
+        })
+
         const memory = yield* Effect.fromOption(readParts(program, IMAGE)).pipe(Effect.mapError(unreadable))
         const hostState = yield* Effect.transposeOption(
           Option.map(readParts(program, HOST_STATE), (bytes) => unpackedAs(JsonText, bytes)),
         )
-
-        yield* attempt('The restore of a program was not recorded', () => {
-          sql.exec('UPDATE code_programs SET restores = restores + 1 WHERE program = ?', program)
-        })
 
         return {
           _tag: 'Paused' as const,
