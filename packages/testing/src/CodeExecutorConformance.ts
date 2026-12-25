@@ -232,6 +232,33 @@ export const codeExecutorConformanceCases = (
       }),
     },
     {
+      name: 'TEST-015 a method called without an argument receives an empty object',
+      run: expectSuccess(
+        'TEST-015 a method called without an argument receives an empty object',
+        makeRequest('async () => warehouse.count()', { namespaces: [warehouseNamespace] }),
+        respondingHost((call) => CodeHostCallSuccess.make({ value: { received: call.argument } })).host,
+        (result) =>
+          JSON.stringify(result.value) === JSON.stringify({ received: {} })
+            ? undefined
+            : `the method did not receive an empty object: ${preview(result.value)}`,
+      ),
+    },
+    {
+      name: 'TEST-015 an argument that is not JSON is refused inside the program',
+      run: expectSuccess(
+        'TEST-015 an argument that is not JSON is refused inside the program',
+        makeRequest(
+          'async () => { try { await warehouse.query(() => 1); return "unreachable" } catch (error) { return error.message } }',
+          { namespaces: [warehouseNamespace] },
+        ),
+        respondingHost(() => CodeHostCallSuccess.make({ value: null })).host,
+        (result) =>
+          result.value === 'host call arguments must be JSON values'
+            ? undefined
+            : `the program did not get the refusal: ${preview(result.value)}`,
+      ),
+    },
+    {
       name: 'TEST-015 a caught failed host call lets the program branch on the envelope',
       run: expectSuccess(
         'TEST-015 a caught failed host call lets the program branch on the envelope',

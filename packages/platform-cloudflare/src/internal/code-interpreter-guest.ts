@@ -31,7 +31,8 @@ export const programSideRuntimeSource = String.raw`((call, log, hostIsAsking) =>
       for (const { name, methods } of parse(names)) {
         globalThis[name] = Object.fromEntries(methods.map((method) => [method, async (argument) => {
           let encoded;
-          try { encoded = stringify(argument) } catch {}
+          try { encoded = stringify(argument === undefined ? {} : argument) } catch {}
+          if (encoded === undefined) throw new TypeError('host call arguments must be JSON values');
           const id = call(name, method, encoded);
           return new Settling((resolve, reject) => { pending[id] = { resolve, reject } });
         }]));
@@ -135,11 +136,9 @@ class Machine {
 
   call(namespace, method, encoded) {
     if (this.progress.hostCalls >= this.limits.maxHostCalls) this.refuse({ _tag: 'host-call-limit' })
-    const argument = encoded.isUndefined ? undefined : encoded.toString()
-    const observed = argument === undefined ? 0 : byteLength(argument)
-    if (argument === undefined || observed > this.limits.maxHostCallArgumentBytes) {
-      this.refuse({ _tag: 'argument-limit', observed })
-    }
+    const argument = encoded.toString()
+    const observed = byteLength(argument)
+    if (observed > this.limits.maxHostCallArgumentBytes) this.refuse({ _tag: 'argument-limit', observed })
     const id = this.progress.hostCalls
     this.progress.hostCalls += 1
     this.calls.push({ id, namespace: namespace.toString(), method: method.toString(), argument })
