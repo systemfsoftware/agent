@@ -35,7 +35,8 @@
     "./wake-scheduler": "./src/WakeScheduler.ts",
     "./cloudflare-ai-gateway": "./src/CloudflareAiGateway.ts",
     "./browser-use": "./src/BrowserUse.ts",
-    "./r2-tool-result-storage": "./src/R2ToolResultStorage.ts"
+    "./r2-tool-result-storage": "./src/R2ToolResultStorage.ts",
+    "./r2-kept-values": "./src/R2KeptValues.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -123,6 +124,10 @@
       "./r2-tool-result-storage": {
         "types": "./dist/R2ToolResultStorage.d.mts",
         "default": "./dist/R2ToolResultStorage.mjs"
+      },
+      "./r2-kept-values": {
+        "types": "./dist/R2KeptValues.d.mts",
+        "default": "./dist/R2KeptValues.mjs"
       }
     },
     "provenance": true
@@ -153,6 +158,7 @@
     "@effect/sql-d1": "catalog:",
     "@effect/vitest": "catalog:",
     "@systemfsoftware/agent-testing": "workspace:*",
+    "@systemfsoftware/effect-gherkin-spec": "catalog:",
     "effect": "catalog:",
     "@systemfsoftware/effect-cf": "catalog:",
     "esbuild": "catalog:",
