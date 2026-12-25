@@ -21,7 +21,7 @@ import * as Stream from 'effect/Stream'
 
 import { type InputMessage, MessageAdmission, type MessagingError } from '../capabilities/Messaging'
 import type * as Agent from '../core/Agent'
-import { type InputPromptSource, type RunDispositionDeclaration } from '../core/Agent'
+import { type CompletionToolDeclaration, type InputPromptSource, type RunDispositionDeclaration } from '../core/Agent'
 import {
   AgentApprovalDenied,
   AgentApprovalPending,
@@ -2500,7 +2500,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
   const pendingToolBatchFor = Effect.fnUntraced(function*(
     records: ReadonlyArray<CanonicalRecordEnvelope>,
     runId: ReturnType<typeof runIdForSubmission>,
-    completionTool?: string,
+    completion?: CompletionToolDeclaration,
   ): Effect.fn.Return<PendingToolBatch | undefined, RunJournalError> {
     let lastResponse:
       | {
@@ -2627,11 +2627,10 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
       }
     }
 
-    const completionCall = declared.application[0]
+    const completionCall = declared.application.find((call) => call.name === completion?.tool)
 
-    const projectSettledCompletion = declared.application.length === 1 &&
-      completionCall !== undefined &&
-      completionCall.name === completionTool &&
+    const projectSettledCompletion = completionCall !== undefined &&
+      (declared.application.length === 1 || completion?.completes !== undefined) &&
       settledByCallId.get(completionCall.id)?.isFailure === false &&
       !records.some(
         ({ record }) => record.payload._tag === 'RunCompleted' && record.payload.runId === runId,
@@ -5236,9 +5235,9 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
         })
       }
 
-      const completionTool = agent.definition.completion?.tool
+      const completion = agent.definition.completion
 
-      const pending = yield* pendingToolBatchFor(records, runId, completionTool)
+      const pending = yield* pendingToolBatchFor(records, runId, completion)
 
       const resumeProjection = pending === undefined
         ? journal
@@ -5290,12 +5289,11 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
       // A single successful completion call can have its result committed before the terminal
       // marker. Reuse that result after verifying its original operation contract;
       // no handler or provider call is needed to repeat output projection.
-      const completionCandidate = applicationCalls?.length === 1 &&
-          applicationCalls[0]?.name === completionTool &&
-          pending?.settled.some(
-            (result) => result.id === applicationCalls[0]?.id && !result.isFailure,
-          )
-        ? applicationCalls[0]
+      const completionCandidate = applicationCalls?.length === 1 || completion?.completes !== undefined
+        ? applicationCalls?.find((call) =>
+          call.name === completion?.tool &&
+          pending?.settled.some((result) => result.id === call.id && !result.isFailure)
+        )
         : undefined
 
       const settledCompletion = pending !== undefined &&

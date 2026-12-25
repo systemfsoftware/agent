@@ -29,6 +29,32 @@ Give the Agent `Analyze.tool` and provide `Analyze.handlers`, the selected tool 
 `CodeExecutor`. The generated program can call `sales.read`; it cannot discover arbitrary host
 services. Handlers still authorize the specific account or dataset being accessed.
 
+## End a Run from inside a program
+
+Name the method that finishes the work in `ends`, and let the Agent complete on it:
+
+```ts
+const Build = CodeMode.make('build', {
+  description: 'Build the page, then publish it.',
+  tools: { files: { write: Write }, page: { publish: Publish } },
+  ends: 'page.publish',
+})
+
+const completion = {
+  tool: 'build',
+  completes: ({ result }) => result.endedBy === 'page.publish',
+  project: ({ result }) => result.result,
+}
+```
+
+When `page.publish` succeeds, the program stops there and its result ends the Run, with no further
+model turn. When it fails, the program receives the failure and can correct the work and publish
+again. Any other program returns to the model as usual. The host sets `endedBy`; a program cannot.
+
+The ending method runs alone. It is refused while another call of the program runs, and other calls
+are refused while it runs. Logs written before it are not returned. Its time counts toward
+`maxWallTime`.
+
 ## Program results and limits
 
 The program is one async function expression. It returns JSON, or `null` when it returns nothing.
