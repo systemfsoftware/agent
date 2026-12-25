@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.14.0
+
+End a Run from inside a Code Mode program: name the final method in `ends`, and set `completes` on the Agent's `completion` to accept only that result.
+
 ## 0.13.3
 
 Keep a durable Run going when Code Mode refuses a program. The refusal now reaches the model with its syntax error instead of ending the Attempt with `OwnershipLost`.
