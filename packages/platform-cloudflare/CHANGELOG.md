@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-cloudflare
 
+## 0.8.1
+
+A Code Mode program can call a method without an argument, such as `workspace.check()`: the method receives an empty object. On Cloudflare that call ended the program with "The host-call-argument limit was exceeded (0 bytes observed)". An argument that is not JSON is now an error the program can catch there too, as it already was in the other executors.
+
 ## 0.8.0
 
 `CodeMode.resumable` continues a program after its host stops. The program, its calls and the host's own state are saved together before any call starts. A readonly or idempotent method that was cut off runs again; any other is reported to the program as `CallOutcomeUncertain` and never starts twice. On Cloudflare, `CloudflareCodeMode.resumableLayer` keeps programs in the Durable Object's SQLite storage. A hand-written `ToolBroker` must now provide `outerCall`.
