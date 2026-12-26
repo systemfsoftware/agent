@@ -34,6 +34,23 @@ export const errorMessage = (error: unknown): string => {
     : 'Unknown error'
 }
 
+/**
+ * What a Tool's declared failure says, read from its class when the message is computed there. The
+ * failure is the Tool author's own, so unlike {@link errorMessage} this may run its getter.
+ */
+export const declaredFailureMessage = (failure: unknown): string | undefined => {
+  if (!(failure instanceof Error)) return undefined
+  try {
+    const message: unknown = failure.message
+
+    return typeof message === 'string' && message !== ''
+      ? boundedDiagnostic(message, DIAGNOSTIC_MESSAGE_LIMIT)
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Total, bounded tag projection for opaque failures. */
 export const errorTag = (error: unknown): string =>
   ownStringDiagnostic(error, '_tag', DIAGNOSTIC_TAG_LIMIT) ?? 'UnknownError'

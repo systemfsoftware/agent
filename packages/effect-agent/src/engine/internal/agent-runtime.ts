@@ -23,6 +23,7 @@ import * as Fiber from 'effect/Fiber'
 import * as Layer from 'effect/Layer'
 import * as Metric from 'effect/Metric'
 import * as Option from 'effect/Option'
+import * as Predicate from 'effect/Predicate'
 import * as PubSub from 'effect/PubSub'
 import * as Queue from 'effect/Queue'
 import * as Result from 'effect/Result'
@@ -78,6 +79,7 @@ import { nativeUpdateId } from '../../core/internal/agent-updates'
 import { isCodeModeBoundaryRefusal } from '../../core/internal/code-mode-refusal.schema'
 import { completionDispositionCheck, CompletionMetadata, completionMetadataCheck } from '../../core/internal/completion'
 import { copyJson } from '../../core/internal/json'
+import { givesFailureMessage } from '../../core/internal/tool-execution'
 import { utf8ByteLength } from '../../core/internal/utf8'
 import { IdempotencyKey } from '../../core/Receipt'
 import {
@@ -368,7 +370,7 @@ import {
   initialCompactionState,
   isContextOverflowMessage,
 } from './compaction'
-import { errorMessage, errorTag } from './error-diagnostic'
+import { declaredFailureMessage, errorMessage, errorTag } from './error-diagnostic'
 
 const AgentResultMetadata = Schema.Struct({
   ...CompletionMetadata.fields,
@@ -3279,10 +3281,20 @@ const appendDrainedInputs = <HookError, HookRequirements>(
   )
 }
 
+const failureForJson = ({ encodedResult, result }: Tool.HandlerResult<Tool.Any>): unknown => {
+  if (!Predicate.isReadonlyObject(encodedResult) || Predicate.hasProperty(encodedResult, 'message')) {
+    return encodedResult
+  }
+  const message = declaredFailureMessage(result)
+
+  return message === undefined ? encodedResult : { ...encodedResult, message }
+}
+
 /**
  * Toolkit uses the declared codec's raw encoding. A Void encoding needs Effect's
  * JSON representation before entering history or the broker; explicit encodings
- * and failure results remain authoritative.
+ * remain authoritative. A Tool annotated with `ToolFailureMessage` also gives what
+ * its failure's class says, where the encoding holds no message of its own.
  */
 const toolResultForJson = (tool: Tool.Any, result: Tool.HandlerResult<Tool.Any>): unknown => {
   if (
@@ -3293,7 +3305,7 @@ const toolResultForJson = (tool: Tool.Any, result: Tool.HandlerResult<Tool.Any>)
     return Schema.encodeSync(Schema.toCodecJson(Schema.Void))(undefined)
   }
 
-  return result.encodedResult
+  return result.isFailure && givesFailureMessage(tool) ? failureForJson(result) : result.encodedResult
 }
 
 const decodeBoundedToolResult = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))

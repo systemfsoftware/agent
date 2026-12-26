@@ -9,6 +9,7 @@ export {
   getToolExecutionClass,
   ToolExecutionClass,
   type ToolExecutionClassValue,
+  ToolFailureMessage,
 } from '../core/internal/tool-execution'
 
 /** Stable identity of one Step within one Tool Call: `(toolCallId, stepName)`. */
