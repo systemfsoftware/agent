@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.16.1
+
+A Tool that ends the Run only sometimes, such as a Code Mode tool with `completes`, can return a result longer than `toolResultBounds`. The Run failed with "Completion Tool result failed canonical decoding: Missing key", because the completion was judged on the cut result. It is now judged on the whole one, read back from `ToolResultStorage`. When the host kept no copy, the Run goes on, and a copy that cannot be read is an error that says so.
+
 ## 0.16.0
 
 `CodeMode.resumable` continues a program after its host stops. The program, its calls and the host's own state are saved together before any call starts. A readonly or idempotent method that was cut off runs again; any other is reported to the program as `CallOutcomeUncertain` and never starts twice. On Cloudflare, `CloudflareCodeMode.resumableLayer` keeps programs in the Durable Object's SQLite storage. A hand-written `ToolBroker` must now provide `outerCall`.
