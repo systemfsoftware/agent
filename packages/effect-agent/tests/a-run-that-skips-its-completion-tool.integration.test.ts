@@ -8,6 +8,8 @@ import { IdGenerator } from '@systemfsoftware/agent/id-generator'
 import { RunId, ThreadId, TurnId } from '@systemfsoftware/agent/identifiers'
 import { RunContextPreparationPassthrough } from '@systemfsoftware/agent/run-options'
 import { ThreadHistory } from '@systemfsoftware/agent/thread-history'
+import { ToolResultBounds } from '@systemfsoftware/agent/tool-result'
+import { ToolResultId, ToolResultPage, ToolResultStorage } from '@systemfsoftware/agent/tool-result-storage'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
 import * as Model from 'effect/ai/Model'
 import * as Prompt from 'effect/ai/Prompt'
@@ -231,9 +233,89 @@ const identifiers = Layer.succeed(IdGenerator, {
   nextTurnId: Effect.succeed(TurnId.make('missing-completion-turn')),
 })
 
+const saves = Toolkit.make(
+  Tool.make('work', {
+    parameters: Schema.Struct({ saved: Schema.Boolean, chars: Schema.Natural }),
+    success: Schema.Struct({ printed: Schema.String, saved: Schema.Boolean }),
+  }),
+)
+
+const saving = saves.toLayer({ work: ({ saved, chars }) => Effect.succeed({ printed: 'x'.repeat(chars), saved }) })
+
+/** One Tool does the ordinary work and, when it saved, ends the Run. A result over 1 KB is cut. */
+const savingDefinition = Agent.make('saves-its-work', {
+  input: Schema.String,
+  output: Schema.String,
+  instructions: 'Work, then save.',
+  toolkit: saves,
+  completion: {
+    tool: 'work',
+    completes: ({ result }) => result.saved,
+    project: ({ result }) => `saved ${result.printed.length}`,
+  },
+  policy: {
+    maxTurns: 4,
+    maxToolCalls: 4,
+    maxDuration: '30 seconds',
+    toolConcurrency: 1,
+    toolResultBounds: ToolResultBounds.make({ maxBytes: 1_024 }),
+  },
+})
+
+const memoryStore = Layer.sync(ToolResultStorage, () => {
+  const held = new Map<string, string>()
+  return {
+    save: ({ text }) =>
+      Effect.sync(() => {
+        const id = ToolResultId.make(held.size.toString(16).padStart(64, '0'))
+        held.set(id, text)
+        return id
+      }),
+    read: ({ id, offset, maxChars }) =>
+      Effect.sync(() => {
+        const text = held.get(id) ?? ''
+        const end = offset + maxChars
+        return ToolResultPage.make({
+          id,
+          offset,
+          text: text.slice(offset, end),
+          nextOffset: end < text.length ? end : null,
+        })
+      }),
+  }
+})
+
+const noStore = Layer.succeed(ToolResultStorage, undefined)
+
+const worked = Effect.fnUntraced(
+  function*(store: typeof memoryStore, replies: ReadonlyArray<Reply>) {
+    const received = yield* standInPeer(replies)
+    const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
+    const model = Model.make(
+      'openai-compat',
+      'stand-in',
+      OpenAiLanguageModel.layer({ model: 'stand-in' }).pipe(
+        Layer.provide(OpenAiClient.layer({ apiUrl: `${origin.replace('0.0.0.0', '127.0.0.1')}/v1` })),
+        Layer.provide(FetchHttpClient.layer),
+      ),
+    )
+    const run = yield* AgentRuntime.runUnknown(Agent.withModel(savingDefinition, model), 'go').pipe(
+      Effect.provide([saving, store, RunContextPreparationPassthrough, ThreadHistory.layer]),
+    )
+    return { output: run.output, calls: received.length }
+  },
+  Effect.scoped,
+  Effect.provide(NodeHttpServer.layerTest),
+  Effect.orDie,
+)
+
+const longLook = toolTurn('look', 'work', '{"saved":false,"chars":9000}')
+const shortSave = toolTurn('save', 'work', '{"saved":true,"chars":2}')
+const longSave = toolTurn('save', 'work', '{"saved":true,"chars":9000}')
+
 const Feature = makeFeature({ it })
 
-Feature('A Run whose model answers in plain text while a completion Tool is required')
+Feature('A Run that only its completion Tool can end')
   .live('each scenario drives the OpenAI-compatible client against a local stand-in provider')
   .withLayer(identifiers)
   .body(({ scenario }) => {
@@ -455,6 +537,39 @@ Feature('A Run whose model answers in plain text while a completion Tool is requ
             failure: Option.none(),
             calls: [{ narration: ['Thinking.'], lastUserText: '"go"', reminders: 0 }],
           })
+        ),
+      ),
+    )
+
+    scenario(
+      'A long result that finishes nothing leaves the Run going',
+      Gherkin.Do.pipe(
+        When('the Tool looks around at length, then saves')('run', () => worked(memoryStore, [longLook, shortSave])),
+        Then('the model is asked again and the save ends the Run')((scope, expect) =>
+          expect(scope.run).toEqual({ output: 'saved 2', calls: 2 })
+        ),
+      ),
+    )
+
+    scenario(
+      'A long result that saved ends the Run from the copy the host kept',
+      Gherkin.Do.pipe(
+        When('the Tool saves and prints at length')('run', () => worked(memoryStore, [longSave, shortSave])),
+        Then('the Run ends at once with the whole result')((scope, expect) =>
+          expect(scope.run).toEqual({ output: 'saved 9000', calls: 1 })
+        ),
+      ),
+    )
+
+    scenario(
+      'A long result the host keeps no copy of leaves the Run going',
+      Gherkin.Do.pipe(
+        When('the Tool looks around at length on a host without a store')(
+          'run',
+          () => worked(noStore, [longLook, shortSave]),
+        ),
+        Then('the model is asked again and the save ends the Run')((scope, expect) =>
+          expect(scope.run).toEqual({ output: 'saved 2', calls: 2 })
         ),
       ),
     )

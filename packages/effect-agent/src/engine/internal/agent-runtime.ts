@@ -128,7 +128,13 @@ import {
   TruncatedToolResult,
   unserializableToolResult,
 } from '../../core/ToolResult'
-import { MAX_STORED_TOOL_RESULT_BYTES, ToolResultId, ToolResultStorage } from '../../core/ToolResultStorage'
+import {
+  MAX_STORED_TOOL_RESULT_BYTES,
+  ToolResultId,
+  type ToolResultPage,
+  ToolResultRead,
+  ToolResultStorage,
+} from '../../core/ToolResultStorage'
 import {
   emptyRunTotals,
   InputTokenUsage,
@@ -5479,11 +5485,56 @@ const encodeOutputCandidate = Effect.fnUntraced(function*<AgentValue extends Age
   return { encoded: json, decoded }
 })
 
+const isTruncatedToolResult = Schema.is(Schema.toEncoded(TruncatedToolResult))
+const decodeStoredToolResult = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
+const STORED_PAGE_CHARS = 4_000
+
+/** The whole of a result the bound cut, from the host's store. */
+const readStoredToolResult = Effect.fnUntraced(
+  function*(storage: ToolResultStorage, threadId: ThreadId, id: ToolResultId) {
+    const parts: Array<string> = []
+    let offset: number | null = 0
+
+    while (offset !== null) {
+      const page: ToolResultPage = yield* storage.read(
+        ToolResultRead.make({ threadId, id, offset, maxChars: STORED_PAGE_CHARS }),
+      )
+
+      parts.push(page.text)
+      offset = page.nextOffset
+    }
+
+    return yield* decodeStoredToolResult(parts.join(''))
+  },
+)
+
+/**
+ * The completion Tool's result as its handler gave it. History and the settled record hold the bounded one, so a
+ * result that was cut is read back whole; `None` when the host keeps no copy or the copy cannot be read.
+ */
+const wholeToolResult = (threadId: ThreadId, result: unknown): Effect.Effect<Option.Option<unknown>> =>
+  isTruncatedToolResult(result)
+    ? Effect.gen(function*() {
+      const storage = yield* ToolResultStorage
+
+      if (storage === undefined || result.fullResultId === undefined) return Option.none()
+
+      return yield* readStoredToolResult(storage, threadId, result.fullResultId).pipe(
+        Effect.timeout('5 seconds'),
+        Effect.tapError((error) =>
+          Effect.logWarning('a cut completion Tool result could not be read back, so the Run goes on', error)
+        ),
+        Effect.option,
+      )
+    })
+    : Effect.succeedSome(result)
+
 const projectCompletionOutput = Effect.fnUntraced(function*<AgentValue extends Agent.Any>(
   agent: AgentValue,
   declaration: CompletionToolDeclaration,
   parameters: unknown,
-  result: unknown,
+  threadId: ThreadId,
+  bounded: unknown,
 ): Effect.fn.Return<
   { readonly encoded: Schema.Json; readonly decoded: Agent.Output<AgentValue> } | undefined,
   AgentOutputError | ModelProtocolError,
@@ -5507,6 +5558,12 @@ const projectCompletionOutput = Effect.fnUntraced(function*<AgentValue extends A
       })
     ),
   )
+
+  const whole = yield* wholeToolResult(threadId, bounded)
+
+  // A Tool that only sometimes ends the Run may have done ordinary work here. The model has the cut result and goes on.
+  if (Option.isNone(whole) && declaration.completes !== undefined) return undefined
+  const result = Option.getOrElse(whole, () => bounded)
 
   const decodedResult = yield* Schema.decodeUnknownEffect<
     AgentValue['definition']['toolkit']['tools'][string]['successSchema']
@@ -7949,6 +8006,7 @@ const toolBatchContinuation = <
             agent,
             completion,
             copyJson(completionCall.parameters),
+            context.threadId,
             successfulResult.encodedResult,
           ),
         )
