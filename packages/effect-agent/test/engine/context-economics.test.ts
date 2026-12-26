@@ -9,7 +9,12 @@ import { IdGenerator } from '@systemfsoftware/agent/id-generator'
 import { RunId, ThreadId, TurnId } from '@systemfsoftware/agent/identifiers'
 import { type RunEvent } from '@systemfsoftware/agent/run-event'
 import { ToolResultBounds, TruncatedToolResult } from '@systemfsoftware/agent/tool-result'
-import { ToolResultStorage, ToolResultStorageError } from '@systemfsoftware/agent/tool-result-storage'
+import {
+  ToolResultId,
+  ToolResultPage,
+  ToolResultStorage,
+  ToolResultStorageError,
+} from '@systemfsoftware/agent/tool-result-storage'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Model from 'effect/ai/Model'
 import * as OpenAiStructuredOutput from 'effect/ai/OpenAiStructuredOutput'
@@ -280,6 +285,77 @@ layer(testLayer)('context economics — bounding, tracking, status, exhaustion',
       const event = events.find((event) => event._tag === 'ToolCallSucceeded')
 
       expect(event).toMatchObject({ result })
+    }))
+
+  it.effect.each([
+    {
+      name: 'a cut result that finishes nothing leaves the Run going',
+      kept: true,
+      calls: [{ saved: false, chars: 9_000 }, { saved: true, chars: 2 }],
+      ends: { output: 'saved 2', requests: 2 },
+    },
+    {
+      name: 'a cut result that finishes ends the Run, judged on the whole copy',
+      kept: true,
+      calls: [{ saved: true, chars: 9_000 }],
+      ends: { output: 'saved 9000', requests: 1 },
+    },
+    {
+      name: 'a cut result the host keeps no copy of leaves the Run going',
+      kept: false,
+      calls: [{ saved: false, chars: 9_000 }, { saved: true, chars: 2 }],
+      ends: { output: 'saved 2', requests: 2 },
+    },
+  ])('With one Tool that works and also completes, $name', ({ kept, calls, ends }) =>
+    Effect.gen(function*() {
+      const texts: Array<string> = []
+
+      const store = Layer.succeed(ToolResultStorage, {
+        save: ({ text }) => Effect.sync(() => ToolResultId.make(String(texts.push(text) - 1).padStart(64, '0'))),
+        read: ({ id, offset, maxChars }) =>
+          Effect.sync(() => {
+            const text = texts[Number(id)] ?? ''
+            const end = offset + maxChars
+
+            return ToolResultPage.make({
+              id,
+              offset,
+              text: text.slice(offset, end),
+              nextOffset: end < text.length ? end : null,
+            })
+          }),
+      })
+
+      const toolkit = Toolkit.make(Tool.make('work', {
+        parameters: Schema.Struct({ saved: Schema.Boolean, chars: Schema.Finite }),
+        success: Schema.Struct({ printed: Schema.String, saved: Schema.Boolean }),
+      }))
+
+      const definition = Agent.make('works-and-completes', {
+        input: Schema.String,
+        output: Schema.String,
+        instructions: 'Work, then save.',
+        toolkit,
+        completion: {
+          tool: 'work',
+          completes: ({ result }) => result.saved,
+          project: ({ result }) => `saved ${result.printed.length}`,
+        },
+        policy: { maxTurns: 4, maxToolCalls: 4, toolResultBounds: { maxBytes: 1_024 } },
+      })
+
+      const { model, requests } = scriptedModel(
+        calls.map((call, index) => toolCallParts(`work-${index}`, 'work', call)),
+      )
+
+      const run = yield* AgentRuntime.runUnknown(Agent.withModel(definition, model), 'go').pipe(
+        Effect.provide(Layer.merge(
+          kept ? store : Layer.empty,
+          toolkit.toLayer({ work: ({ saved, chars }) => Effect.succeed({ printed: 'x'.repeat(chars), saved }) }),
+        )),
+      )
+
+      expect({ output: run.output, requests: requests.length }).toEqual(ends)
     }))
 
   it.effect(
