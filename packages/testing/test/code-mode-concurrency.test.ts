@@ -30,7 +30,13 @@ import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 
-class WriteFailure extends Schema.TaggedError<WriteFailure>()('WriteFailure', {}) {}
+class WriteFailure extends Schema.TaggedError<WriteFailure>()('WriteFailure', {
+  id: Schema.optionalKey(Schema.Int),
+}) {
+  override get message(): string {
+    return `record ${this.id} is locked: write another`
+  }
+}
 
 const Write = Tool.make('write', {
   parameters: Schema.Struct({ id: Schema.Int }),
@@ -173,6 +179,21 @@ layer(Layer.mergeAll(ThreadHistory.layer, RunContextPreparationPassthrough), {
         _tag: 'CodeModeFailure',
         calls: test.reports[0]?.calls,
         omittedCalls: 0,
+      })
+    }))
+
+  it.effect('gives the program what a declared failure says beside its fields', () =>
+    Effect.gen(function*() {
+      const test = scenario(
+        `async () => {
+      try { return await tools.write({ id: 1 }) } catch (refused) { return refused }
+    }`,
+        (id) => Effect.fail(WriteFailure.make({ id })),
+      )
+
+      yield* test.run
+      expect(test.results[0]).toMatchObject({
+        result: { _tag: 'WriteFailure', id: 1, message: 'record 1 is locked: write another' },
       })
     }))
 
