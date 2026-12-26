@@ -9,6 +9,7 @@ import { CodeExecutionLimits } from '@systemfsoftware/agent/code-executor'
 import * as CodeMode from '@systemfsoftware/agent/code-mode'
 import { DurableAgentRuntime, DurableRuntimeConfig } from '@systemfsoftware/agent/durable-agent-runtime'
 import { DurableRuntimeFailpoint } from '@systemfsoftware/agent/durable-failpoint'
+import * as DurableStep from '@systemfsoftware/agent/durable-step'
 import { ThreadId } from '@systemfsoftware/agent/identifiers'
 import { DefinitionDigests, DeploymentId, Digest, ProducerId } from '@systemfsoftware/agent/records'
 import { RunContextPreparationPassthrough } from '@systemfsoftware/agent/run-options'
@@ -30,7 +31,13 @@ import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 
-class WriteFailure extends Schema.TaggedError<WriteFailure>()('WriteFailure', {}) {}
+class WriteFailure extends Schema.TaggedError<WriteFailure>()('WriteFailure', {
+  id: Schema.optionalKey(Schema.Int),
+}) {
+  override get message(): string {
+    return `record ${this.id} is locked: write another`
+  }
+}
 
 const Write = Tool.make('write', {
   parameters: Schema.Struct({ id: Schema.Int }),
@@ -42,14 +49,14 @@ const Write = Tool.make('write', {
 const scenario = (
   code: string,
   handler: (id: number) => Effect.Effect<number, WriteFailure>,
-  options: { readonly wallMillis?: number } = {},
+  options: { readonly wallMillis?: number; readonly write?: typeof Write } = {},
 ) => {
   const reports: Array<CodeMode.CodeModePassReport> = []
   const results: Array<unknown> = []
 
   const mode = CodeMode.make('run_code', {
     description: 'Write the selected records',
-    tools: { tools: { write: Write } },
+    tools: { tools: { write: options.write ?? Write } },
     limits: CodeExecutionLimits.make({
       maxSourceBytes: 16_384,
       maxWallTime: Duration.millis(options.wallMillis ?? 2_000),
@@ -175,6 +182,29 @@ layer(Layer.mergeAll(ThreadHistory.layer, RunContextPreparationPassthrough), {
         omittedCalls: 0,
       })
     }))
+
+  it.effect.each([
+    {
+      write: Write.annotate(DurableStep.ToolFailureMessage, true),
+      caught: { _tag: 'WriteFailure', id: 1, message: 'record 1 is locked: write another' },
+    },
+    { write: Write, caught: { _tag: 'WriteFailure', id: 1 } },
+  ])(
+    'gives the program what a failure says only when its Tool is annotated for it',
+    ({ write, caught }) =>
+      Effect.gen(function*() {
+        const test = scenario(
+          `async () => {
+      try { return await tools.write({ id: 1 }) } catch (refused) { return refused }
+    }`,
+          (id) => Effect.fail(WriteFailure.make({ id })),
+          { write },
+        )
+
+        yield* test.run
+        expect(test.results[0]).toEqual({ result: caught, logs: [] })
+      }),
+  )
 
   it.effect('reports timeout without replaying or claiming a started write failed', () =>
     Effect.gen(function*() {

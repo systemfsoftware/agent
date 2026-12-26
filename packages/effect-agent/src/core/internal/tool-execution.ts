@@ -31,3 +31,15 @@ export const ToolExecutionClass = Context.Reference<ToolExecutionClassValue>(
 /** Read a Tool's declared execution class, falling back to the fail-closed `"uncertain"` default. */
 export const getToolExecutionClass = (tool: Tool.Any): ToolExecutionClassValue =>
   Context.get(tool.annotations, ToolExecutionClass)
+
+/**
+ * Effect AI Tool annotation key: what a declared failure's class computes as its `message` reaches
+ * the model and a program beside the encoded fields. Off by default, because the failure Schema
+ * decides what leaves the handler; annotate a Tool whose failure messages are written for the model.
+ */
+export const ToolFailureMessage = Context.Reference<boolean>(
+  '@effect-agent/engine/ToolFailureMessage',
+  { defaultValue: () => false },
+)
+
+export const givesFailureMessage = (tool: Tool.Any): boolean => Context.get(tool.annotations, ToolFailureMessage)
