@@ -302,7 +302,12 @@ const worked = Effect.fnUntraced(
     const run = yield* AgentRuntime.runUnknown(Agent.withModel(savingDefinition, model), 'go').pipe(
       Effect.provide([saving, store, RunContextPreparationPassthrough, ThreadHistory.layer]),
     )
-    return { output: run.output, calls: received.length }
+    const cutResultsTold = received.map(({ messages }) =>
+      messages.filter(({ role, content }) =>
+        role === 'tool' && textOf(content).some((text) => text.includes('truncatedToolResult'))
+      ).length
+    )
+    return { output: run.output, cutResultsTold }
   },
   Effect.scoped,
   Effect.provide(NodeHttpServer.layerTest),
@@ -545,8 +550,8 @@ Feature('A Run that only its completion Tool can end')
       'A long result that finishes nothing leaves the Run going',
       Gherkin.Do.pipe(
         When('the Tool looks around at length, then saves')('run', () => worked(memoryStore, [longLook, shortSave])),
-        Then('the model is asked again and the save ends the Run')((scope, expect) =>
-          expect(scope.run).toEqual({ output: 'saved 2', calls: 2 })
+        Then('the provider is asked again with the cut result, and the save ends the Run')((scope, expect) =>
+          expect(scope.run).toEqual({ output: 'saved 2', cutResultsTold: [0, 1] })
         ),
       ),
     )
@@ -556,7 +561,7 @@ Feature('A Run that only its completion Tool can end')
       Gherkin.Do.pipe(
         When('the Tool saves and prints at length')('run', () => worked(memoryStore, [longSave, shortSave])),
         Then('the Run ends at once with the whole result')((scope, expect) =>
-          expect(scope.run).toEqual({ output: 'saved 9000', calls: 1 })
+          expect(scope.run).toEqual({ output: 'saved 9000', cutResultsTold: [0] })
         ),
       ),
     )
@@ -568,8 +573,8 @@ Feature('A Run that only its completion Tool can end')
           'run',
           () => worked(noStore, [longLook, shortSave]),
         ),
-        Then('the model is asked again and the save ends the Run')((scope, expect) =>
-          expect(scope.run).toEqual({ output: 'saved 2', calls: 2 })
+        Then('the provider is asked again with the cut result, and the save ends the Run')((scope, expect) =>
+          expect(scope.run).toEqual({ output: 'saved 2', cutResultsTold: [0, 1] })
         ),
       ),
     )
