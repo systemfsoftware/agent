@@ -2,7 +2,7 @@
 title: A long result of the completion Tool failed the Run
 date: 2026-12-26
 category: logic-errors
-module: Agent engine
+module: "@systemfsoftware/agent, AgentRuntime"
 problem_type: logic_error
 component: service_layer
 symptoms:
@@ -25,7 +25,7 @@ had only listed too much.
 ## The wrong assumption
 
 The bound replaces a long result with an envelope of its head, its tail and the id of the full copy. The
-completion decoded that envelope with the Tool's own success schema. This held while a completion Tool
+completion decoded that envelope (`TruncatedToolResult`) with the Tool's own success schema. This held while a completion Tool
 only ever answered a few words, and broke once `completes` let it do ordinary work too.
 
 ## How to spot it
@@ -34,10 +34,11 @@ A key that is always there is reported missing, and the same call succeeds when 
 
 ## What would have caught it
 
-A scenario whose completion Tool returns more than the bound. There are three now: one that finished
-nothing, one that did finish, and one on a host that keeps no copy.
+A case whose completion Tool returns more than `ToolResultBounds` allows. `context-economics.test.ts` has
+them now: finished nothing, finished, no copy kept, a copy that cannot be read, and pages that do not move on.
 
 ## Prevention
 
 - Code that reads a recorded Tool result handles the cut form. The settled record never promises the whole.
-- Judge from the stored copy, so a resumed Run decides the same as the first one.
+- "No copy was kept" is a fact in the record and is the same on every resume. "The copy cannot be read" is
+  a failure of `ToolResultStorage`: report it, and never read it as "did not finish".

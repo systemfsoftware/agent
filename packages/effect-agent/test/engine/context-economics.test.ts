@@ -290,39 +290,62 @@ layer(testLayer)('context economics — bounding, tracking, status, exhaustion',
   it.effect.each([
     {
       name: 'a cut result that finishes nothing leaves the Run going',
-      kept: true,
+      copy: 'kept',
       calls: [{ saved: false, chars: 9_000 }, { saved: true, chars: 2 }],
       ends: { output: 'saved 2', requests: 2 },
     },
     {
       name: 'a cut result that finishes ends the Run, judged on the whole copy',
-      kept: true,
+      copy: 'kept',
       calls: [{ saved: true, chars: 9_000 }],
       ends: { output: 'saved 9000', requests: 1 },
     },
     {
       name: 'a cut result the host keeps no copy of leaves the Run going',
-      kept: false,
+      copy: 'none',
       calls: [{ saved: false, chars: 9_000 }, { saved: true, chars: 2 }],
       ends: { output: 'saved 2', requests: 2 },
     },
-  ])('With one Tool that works and also completes, $name', ({ kept, calls, ends }) =>
+    {
+      name: 'a cut result that finishes is never dropped when its copy cannot be read',
+      copy: 'unreadable',
+      calls: [{ saved: true, chars: 9_000 }],
+      ends: {
+        output: 'Completion Tool work returned a result that was cut to fit its bound, ' +
+          'and the full copy could not be read: not-found',
+        requests: 1,
+      },
+    },
+    {
+      name: 'a copy whose pages do not move on is refused',
+      copy: 'stuck',
+      calls: [{ saved: true, chars: 9_000 }],
+      ends: {
+        output: 'Completion Tool work returned a result that was cut to fit its bound, ' +
+          'and the pages of the full copy do not follow one another',
+        requests: 1,
+      },
+    },
+  ])('With one Tool that works and also completes, $name', ({ copy, calls, ends }) =>
     Effect.gen(function*() {
       const texts: Array<string> = []
 
       const store = Layer.succeed(ToolResultStorage, {
         save: ({ text }) => Effect.sync(() => ToolResultId.make(String(texts.push(text) - 1).padStart(64, '0'))),
         read: ({ id, offset, maxChars }) =>
-          Effect.sync(() => {
-            const text = texts[Number(id)] ?? ''
-            const end = offset + maxChars
+          Effect.suspend(() => {
+            const text = texts[Number(id)]
+            if (copy === 'unreadable' || text === undefined) {
+              return ToolResultStorageError.make({ reason: 'not-found', message: 'gone' })
+            }
+            const end = copy === 'stuck' ? 0 : offset + maxChars
 
-            return ToolResultPage.make({
+            return Effect.succeed(ToolResultPage.make({
               id,
               offset,
               text: text.slice(offset, end),
               nextOffset: end < text.length ? end : null,
-            })
+            }))
           }),
       })
 
@@ -348,14 +371,18 @@ layer(testLayer)('context economics — bounding, tracking, status, exhaustion',
         calls.map((call, index) => toolCallParts(`work-${index}`, 'work', call)),
       )
 
-      const run = yield* AgentRuntime.runUnknown(Agent.withModel(definition, model), 'go').pipe(
+      const output = yield* AgentRuntime.runUnknown(Agent.withModel(definition, model), 'go').pipe(
         Effect.provide(Layer.merge(
-          kept ? store : Layer.empty,
+          copy === 'none' ? Layer.empty : store,
           toolkit.toLayer({ work: ({ saved, chars }) => Effect.succeed({ printed: 'x'.repeat(chars), saved }) }),
         )),
+        Effect.match({
+          onFailure: ({ message }) => message,
+          onSuccess: (run) => run.output,
+        }),
       )
 
-      expect({ output: run.output, requests: requests.length }).toEqual(ends)
+      expect({ output, requests: requests.length }).toEqual(ends)
     }))
 
   it.effect(

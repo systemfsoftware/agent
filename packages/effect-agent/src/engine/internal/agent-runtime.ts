@@ -5489,45 +5489,51 @@ const isTruncatedToolResult = Schema.is(Schema.toEncoded(TruncatedToolResult))
 const decodeStoredToolResult = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
 const STORED_PAGE_CHARS = 4_000
 
+const unreadableCompletion = (tool: string, why: string): AgentOutputError =>
+  AgentOutputError.make({
+    message: `Completion Tool ${tool} returned a result that was cut to fit its bound, and ${why}`,
+  })
+
 /** The whole of a result the bound cut, from the host's store. */
 const readStoredToolResult = Effect.fnUntraced(
-  function*(storage: ToolResultStorage, threadId: ThreadId, id: ToolResultId) {
+  function*(tool: string, storage: ToolResultStorage, threadId: ThreadId, id: ToolResultId) {
     const parts: Array<string> = []
-    let offset: number | null = 0
+    let offset = 0
 
-    while (offset !== null) {
+    while (true) {
       const page: ToolResultPage = yield* storage.read(
         ToolResultRead.make({ threadId, id, offset, maxChars: STORED_PAGE_CHARS }),
+      ).pipe(
+        Effect.mapError(({ reason }) => unreadableCompletion(tool, `the full copy could not be read: ${reason}`)),
       )
 
       parts.push(page.text)
+      if (page.nextOffset === null) break
+      if (page.nextOffset <= offset || page.nextOffset > MAX_STORED_TOOL_RESULT_BYTES) {
+        return yield* unreadableCompletion(tool, 'the pages of the full copy do not follow one another')
+      }
       offset = page.nextOffset
     }
 
-    return yield* decodeStoredToolResult(parts.join(''))
+    return yield* decodeStoredToolResult(parts.join('')).pipe(
+      Effect.mapError(() => unreadableCompletion(tool, 'the full copy is not JSON')),
+    )
   },
 )
 
 /**
  * The completion Tool's result as its handler gave it. History and the settled record hold the bounded one, so a
- * result that was cut is read back whole; `None` when the host keeps no copy or the copy cannot be read.
+ * result that was cut is read back whole. `None` when the host kept no copy, which the record itself says; a kept
+ * copy that cannot be read is an error, so a call that finished is never taken for one that did not.
  */
-const wholeToolResult = (threadId: ThreadId, result: unknown): Effect.Effect<Option.Option<unknown>> =>
-  isTruncatedToolResult(result)
-    ? Effect.gen(function*() {
-      const storage = yield* ToolResultStorage
+const wholeToolResult = Effect.fnUntraced(function*(tool: string, threadId: ThreadId, result: unknown) {
+  if (!isTruncatedToolResult(result)) return Option.some(result)
+  const storage = yield* ToolResultStorage
 
-      if (storage === undefined || result.fullResultId === undefined) return Option.none()
-
-      return yield* readStoredToolResult(storage, threadId, result.fullResultId).pipe(
-        Effect.timeout('5 seconds'),
-        Effect.tapError((error) =>
-          Effect.logWarning('a cut completion Tool result could not be read back, so the Run goes on', error)
-        ),
-        Effect.option,
-      )
-    })
-    : Effect.succeedSome(result)
+  return storage === undefined || result.fullResultId === undefined
+    ? Option.none()
+    : Option.some(yield* readStoredToolResult(tool, storage, threadId, result.fullResultId))
+})
 
 const projectCompletionOutput = Effect.fnUntraced(function*<AgentValue extends Agent.Any>(
   agent: AgentValue,
@@ -5559,15 +5565,18 @@ const projectCompletionOutput = Effect.fnUntraced(function*<AgentValue extends A
     ),
   )
 
-  const whole = yield* wholeToolResult(threadId, bounded)
+  const whole = yield* wholeToolResult(declaration.tool, threadId, bounded)
 
   // A Tool that only sometimes ends the Run may have done ordinary work here. The model has the cut result and goes on.
-  if (Option.isNone(whole) && declaration.completes !== undefined) return undefined
-  const result = Option.getOrElse(whole, () => bounded)
+  if (Option.isNone(whole)) {
+    return declaration.completes === undefined
+      ? yield* unreadableCompletion(declaration.tool, 'the host keeps no full copy')
+      : undefined
+  }
 
   const decodedResult = yield* Schema.decodeUnknownEffect<
     AgentValue['definition']['toolkit']['tools'][string]['successSchema']
-  >(tool.successSchema)(result).pipe(
+  >(tool.successSchema)(whole.value).pipe(
     Effect.mapError((cause) =>
       AgentOutputError.make({
         message: `Completion Tool result failed canonical decoding: ${cause.message}`,
