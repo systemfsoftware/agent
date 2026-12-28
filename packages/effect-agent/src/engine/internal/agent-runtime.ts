@@ -5051,20 +5051,11 @@ const promptFromTurnParts = (trace: TurnTrace): Prompt.Prompt => {
 const cutToolName = ({ reason }: AiError.AiError): string | undefined =>
   reason._tag === 'ToolParameterValidationError' ? reason.toolName : undefined
 
-/** Close the calls whose arguments never became JSON, and keep where the last one stopped. */
-const noteBrokenArguments = (trace: TurnTrace): void => {
-  for (const [id, parameterPart] of trace.toolParameterParts) {
-    if (parameterPart.state === 'closed') continue
-    parameterPart.state = 'closed'
-    trace.brokenArguments = {
-      toolName: parameterPart.name,
-      where: describeBrokenArguments(
-        trace.parts.flatMap((part) => (part.type === 'tool-params-delta' && part.id === id ? [part.delta] : [])).join(
-          '',
-        ),
-      ),
-    }
-  }
+/** Keep where a call's arguments stopped being JSON. */
+const noteBrokenArguments = (trace: TurnTrace, id: string, toolName: string): void => {
+  const text = trace.parts.flatMap((part) => (part.type === 'tool-params-delta' && part.id === id ? [part.delta] : []))
+
+  trace.brokenArguments = { toolName, where: describeBrokenArguments(text.join('')) }
 }
 
 /** Take Tool Calls written as text out of the reply before it can enter history. */
@@ -5279,10 +5270,13 @@ const processModelPart = Effect.fnUntracedEager(function*<Tools extends Record<s
       }
       const parameterPart = trace.toolParameterParts.get(part.id)
 
-      const broken = answersBrokenArguments && parameterPart?.state === 'open'
+      let broken = false
 
-      if (broken) noteBrokenArguments(trace)
-      else if (parameterPart?.state === 'open') {
+      if (parameterPart?.state === 'open' && answersBrokenArguments) {
+        parameterPart.state = 'closed'
+        broken = true
+        noteBrokenArguments(trace, part.id, part.name)
+      } else if (parameterPart?.state === 'open') {
         return yield* ModelProtocolError.make({
           message: `Model response declared Tool Call ${part.id} before its parameters completed`,
         })
@@ -7089,7 +7083,9 @@ const makeTurn = <
               return Effect.fail(error)
             }
             trace.cut = true
-            noteBrokenArguments(trace)
+            for (const [id, { name, state }] of trace.toolParameterParts) {
+              if (state === 'open') noteBrokenArguments(trace, id, name)
+            }
             trace.brokenArguments ??= { toolName, where: 'they were cut off.' }
 
             return Effect.void

@@ -135,7 +135,7 @@ export interface ReplyCorrectionObservation {
   readonly runId: RunId
   readonly turnId: TurnId
   readonly turn: number
-  /** The model the provider says answered, else the one that was asked. */
+  /** The model that was asked. */
   readonly model: string
   readonly kind: ReplyCorrectionKind
   /** Corrections of this kind in a row, this one included. Starts again when a Run resumes. */
