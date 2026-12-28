@@ -5,6 +5,7 @@ import { ApprovalDecisionCommand } from '@systemfsoftware/agent/submission-ledge
 import { runInDurableObject } from 'cloudflare:test'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
+import * as Schedule from 'effect/Schedule'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ProgressWaitRegistry } from '../src/internal/progress-wait'
@@ -81,7 +82,14 @@ const awaitProgressEffect = Effect.fnUntraced(function*(
   // A maintenance hint may leave canonical history unchanged.
   for (;;) {
     yield* client.awaitProgress(threadId, afterSequence)
-    const records = yield* client.readPage(threadId, { afterSequence, limit: 1 })
+    // The eviction can land between the wait's answer and this read, which only `awaitProgress` re-issues itself.
+    const records = yield* client.readPage(threadId, { afterSequence, limit: 1 }).pipe(
+      Effect.retry({
+        while: (error) => 'retryable' in error && error.retryable === true,
+        schedule: Schedule.exponential('10 millis'),
+        times: 5,
+      }),
+    )
 
     if (records.length > 0) return
   }
