@@ -5146,7 +5146,6 @@ const processModelPart = Effect.fnUntracedEager(function*<Tools extends Record<s
   part: Response.AnyPart,
   retainedBytes: number,
   events: Array<RunEvent> | undefined,
-  answersBrokenArguments: boolean,
 ): Effect.fn.Return<
   void,
   ModelProtocolError,
@@ -5270,13 +5269,7 @@ const processModelPart = Effect.fnUntracedEager(function*<Tools extends Record<s
       }
       const parameterPart = trace.toolParameterParts.get(part.id)
 
-      let broken = false
-
-      if (parameterPart?.state === 'open' && answersBrokenArguments) {
-        parameterPart.state = 'closed'
-        broken = true
-        noteBrokenArguments(trace, part.id, part.name)
-      } else if (parameterPart?.state === 'open') {
+      if (parameterPart?.state === 'open') {
         return yield* ModelProtocolError.make({
           message: `Model response declared Tool Call ${part.id} before its parameters completed`,
         })
@@ -5299,16 +5292,13 @@ const processModelPart = Effect.fnUntracedEager(function*<Tools extends Record<s
         })
       }
 
-      const decoded = broken
-        ? undefined
-        : yield* Effect.result(
-          decodeToolCallParameters<Tools>(tool, part.name, part.params, 'model'),
-        )
+      const decoded = yield* Effect.result(
+        decodeToolCallParameters<Tools>(tool, part.name, part.params, 'model'),
+      )
 
       let parameters: Schema.Json
 
-      if (decoded === undefined) parameters = {}
-      else if (Result.isFailure(decoded)) {
+      if (Result.isFailure(decoded)) {
         if (part.providerExecuted || tool.failureMode !== 'return') return yield* decoded.failure
         parameters = yield* decodeEventJson(part.params, 'Tool parameters')
 
@@ -6985,16 +6975,18 @@ const makeTurn = <
                       Stream.runForEachArray(
                         Effect.fnUntracedEager(function*(parts) {
                           for (const part of parts) {
-                            if (
-                              corrections !== undefined && part.type === 'tool-call' && !part.providerExecuted &&
-                              !hasTool(agent.definition.toolkit.tools, part.name)
-                            ) {
-                              // It cannot be encoded for history, so it leaves the reply here.
-                              trace.unknownTools = [...(trace.unknownTools ?? []), part.name]
+                            if (corrections !== undefined && part.type === 'tool-call' && !part.providerExecuted) {
                               const parameterPart = trace.toolParameterParts.get(part.id)
+                              const known = hasTool(agent.definition.toolkit.tools, part.name)
+                              const broken = parameterPart?.state === 'open'
 
-                              if (parameterPart !== undefined) parameterPart.state = 'closed'
-                              continue
+                              if (!known || broken) {
+                                // It cannot be encoded for history, so it leaves the reply here.
+                                if (!known) trace.unknownTools = [...(trace.unknownTools ?? []), part.name]
+                                else noteBrokenArguments(trace, part.id, part.name)
+                                if (parameterPart !== undefined) parameterPart.state = 'closed'
+                                continue
+                              }
                             }
                             const owned = yield* ownModelResponsePart(
                               part,
@@ -7016,7 +7008,6 @@ const makeTurn = <
                               owned.ownedPart,
                               owned.retainedBytes,
                               events,
-                              corrections !== undefined,
                             )
                             if (provisionalText !== undefined) {
                               const part = owned.ownedPart

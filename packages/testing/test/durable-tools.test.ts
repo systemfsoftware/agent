@@ -1986,6 +1986,15 @@ layer(testLayer)('DUR P5 durable Tools (prepared/settled, reconciliation, unknow
         reason: AiError.ToolParameterValidationError.make({ toolName: 'book', description: 'cut off' }),
       }),
     ], 'they end after 9 characters'],
+    ['broken arguments beside a sound call', [
+      { type: 'tool-params-start', id: 'broken', name: 'book' },
+      { type: 'tool-params-delta', id: 'broken', delta: '{"ref":r}' },
+      { type: 'tool-params-start', id: 'sound', name: 'book' },
+      { type: 'tool-params-delta', id: 'sound', delta: '{"ref":"r"}' },
+      toolCall('broken', 'book', {}),
+      { type: 'tool-params-end', id: 'sound' },
+      ...toolTurn(toolCall('sound', 'book', { ref: 'r' })),
+    ], 'failed at character 8'],
     ['repeated reasoning', [
       { type: 'reasoning-start', id: 'thought' },
       { type: 'reasoning-delta', id: 'thought', delta: 'Wait, check the desk again. '.repeat(40) },
@@ -2012,6 +2021,10 @@ layer(testLayer)('DUR P5 durable Tools (prepared/settled, reconciliation, unknow
 
       const thread = `thread-reply-correction-${name.replaceAll(' ', '-')}`
 
+      const booked = reply.filter((part) =>
+        !AiError.isAiError(part) && part.type === 'tool-call' && part.name === 'book' && part.id !== 'broken'
+      ).length
+
       yield* runtime.submit(agent, { question: 'book r' }, submitOptions(thread, thread))
       yield* armFailpoint('turn:after-canonical-append')
 
@@ -2029,7 +2042,8 @@ layer(testLayer)('DUR P5 durable Tools (prepared/settled, reconciliation, unknow
       expect(completed[0]?.outcome).toBe('completed')
       expect(yield* desk.count('r')).toBe(0)
       expect(scripted.prompts).toHaveLength(2)
-      expect(JSON.stringify(scripted.prompts[1]?.content).split('Your last reply could not be used.')).toHaveLength(2)
+      expect(JSON.stringify(scripted.prompts[1]?.content).split('Your last reply could not be used.'))
+        .toHaveLength(1 + Math.max(1, booked))
       expect(JSON.stringify(scripted.prompts[1]?.content)).toContain(said)
     }).pipe(Effect.ensuring(clearFailpoint)))
 

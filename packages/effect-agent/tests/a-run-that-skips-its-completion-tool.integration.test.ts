@@ -1,5 +1,3 @@
-import * as OpenAiClient from '@effect/ai-openai-compat/OpenAiClient'
-import * as OpenAiLanguageModel from '@effect/ai-openai-compat/OpenAiLanguageModel'
 import * as NodeHttpServer from '@effect/platform-node/NodeHttpServer'
 import * as Agent from '@systemfsoftware/agent/agent'
 import { MissingCompletionPolicy } from '@systemfsoftware/agent/agent-policy'
@@ -9,22 +7,17 @@ import { RunId, ThreadId, TurnId } from '@systemfsoftware/agent/identifiers'
 import { RunContextPreparationPassthrough } from '@systemfsoftware/agent/run-options'
 import { ThreadHistory } from '@systemfsoftware/agent/thread-history'
 import { Gherkin, Given, it, makeFeature, Then, When } from '@systemfsoftware/effect-gherkin-spec'
-import * as Model from 'effect/ai/Model'
 import * as Prompt from 'effect/ai/Prompt'
 import * as Tool from 'effect/ai/Tool'
 import * as Toolkit from 'effect/ai/Toolkit'
 import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
-import * as FetchHttpClient from 'effect/http/FetchHttpClient'
-import * as HttpServer from 'effect/http/HttpServer'
-import * as HttpServerRequest from 'effect/http/HttpServerRequest'
-import * as HttpServerResponse from 'effect/http/HttpServerResponse'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
-import type { ChatRequest, Chunk, Content, Delta } from './__fixtures__/stand-in-provider.schema'
-import { ChatRequestText, ChunkText } from './__fixtures__/stand-in-provider.schema'
+import { chunk, finished, type Reply, standInModel, standInPeer, textOf, toolChunk } from './__fixtures__/stand-in-peer'
+import type { ChatRequest } from './__fixtures__/stand-in-provider.schema'
 
 let threadSequence = 0
 
@@ -79,46 +72,17 @@ const completionLessDefinition = (missingCompletion: MissingCompletionPolicy) =>
     },
   })
 
-type Reply = ReadonlyArray<typeof Chunk.Type>
-
-const chunk = (id: string, delta: typeof Delta.Type): typeof Chunk.Type => ({
-  id,
-  object: 'chat.completion.chunk',
-  created: 0,
-  model: 'stand-in',
-  choices: [{ index: 0, delta, finish_reason: null }],
-})
-
-const finished = (id: string, reason: 'stop' | 'tool_calls'): typeof Chunk.Type => ({
-  id,
-  object: 'chat.completion.chunk',
-  created: 0,
-  model: 'stand-in',
-  choices: [{ index: 0, delta: {}, finish_reason: reason }],
-  usage: { prompt_tokens: 10, completion_tokens: 5 },
-})
-
 const prose = (id: string, text: string): Reply => [
-  chunk(id, { role: 'assistant', content: text }),
-  finished(id, 'stop'),
+  chunk({ id, role: 'assistant', content: text }),
+  finished({ id, reason: 'stop' }),
 ]
 
 const toolTurn = (id: string, name: string, args: string): Reply => [
-  chunk(id, {
-    role: 'assistant',
-    tool_calls: [{ index: 0, id: `${id}-call`, type: 'function', function: { name, arguments: args } }],
-  }),
-  finished(id, 'tool_calls'),
+  toolChunk({ id, name, args }),
+  finished({ id, reason: 'tool_calls' }),
 ]
 
 const complete = toolTurn('final', 'complete', '{"answer":"done"}')
-
-const textOf = (content: typeof Content.Type | undefined): ReadonlyArray<string> =>
-  content === undefined || content === null
-    ? []
-    : typeof content === 'string'
-    ? [content]
-    : content.flatMap((part) => (part.text === undefined ? [] : [part.text]))
 
 const seenBy = (request: typeof ChatRequest.Type, inspectReminder = false) => {
   const users = request.messages.flatMap((message) => (message.role === 'user' ? textOf(message.content) : []))
@@ -128,26 +92,6 @@ const seenBy = (request: typeof ChatRequest.Type, inspectReminder = false) => {
     ...(inspectReminder ? { reminders: users.filter((text) => text === reminder).length } : {}),
   }
 }
-
-const encodeChunk = Schema.encodeEffect(ChunkText)
-const decodeRequest = Schema.decodeEffect(ChatRequestText)
-
-const standInPeer = Effect.fnUntraced(function*(replies: ReadonlyArray<Reply>) {
-  const received: Array<typeof ChatRequest.Type> = []
-  yield* HttpServer.serveEffect(
-    Effect.gen(function*() {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const asked = yield* Effect.flatMap(request.text, decodeRequest)
-      received.push(asked)
-      const reply = replies[Math.min(received.length, replies.length) - 1] ?? []
-      const events = yield* Effect.forEach(reply, (each) => encodeChunk(each))
-      return HttpServerResponse.text(`${events.map((data) => `data: ${data}\n\n`).join('')}data: [DONE]\n\n`, {
-        contentType: 'text/event-stream',
-      })
-    }).pipe(Effect.orDie),
-  )
-  return received
-})
 
 interface WalkOptions {
   readonly resume?: { readonly history: Prompt.Prompt; readonly committedTurns: number }
@@ -163,15 +107,7 @@ const walked = Effect.fnUntraced(
     walkOptions?: WalkOptions,
   ) {
     const received = yield* standInPeer(replies)
-    const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
-    const model = Model.make(
-      'openai-compat',
-      'stand-in',
-      OpenAiLanguageModel.layer({ model: 'stand-in' }).pipe(
-        Layer.provide(OpenAiClient.layer({ apiUrl: `${origin.replace('0.0.0.0', '127.0.0.1')}/v1` })),
-        Layer.provide(FetchHttpClient.layer),
-      ),
-    )
+    const model = yield* standInModel
     let followUpDrained = false
     const followUp = walkOptions?.followUp
     const resume = walkOptions?.resume
