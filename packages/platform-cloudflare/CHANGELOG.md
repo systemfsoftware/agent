@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-platform-cloudflare
 
+## 0.9.0
+
+Add `replyCorrection` to `AgentPolicy`, so a reply that reached its output limit, held broken arguments, named an unknown Tool, wrote a Tool Call as text or repeated its reasoning is answered with what was wrong instead of failing the Run, and add `replyCorrectionObserverLayer` to report each one. A complete Tool Call now runs whatever finish reason came with it, except `length`.
+
 ## 0.8.3
 
 Updated dependency @systemfsoftware/agent to 0.17.0
