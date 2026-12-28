@@ -20,8 +20,12 @@ import * as Equal from 'effect/Equal'
 import * as ErrorReporter from 'effect/ErrorReporter'
 import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
+import * as HashSet from 'effect/HashSet'
 import * as Layer from 'effect/Layer'
+import * as Match from 'effect/Match'
 import * as Metric from 'effect/Metric'
+import * as MutableHashMap from 'effect/MutableHashMap'
+import * as MutableHashSet from 'effect/MutableHashSet'
 import * as Option from 'effect/Option'
 import * as Predicate from 'effect/Predicate'
 import * as PubSub from 'effect/PubSub'
@@ -380,6 +384,86 @@ import { watchReasoning } from './repeated-reasoning'
 import { type BrokenArguments, correctionsInARow, isCorrection, judgeReply } from './reply-verdict'
 import type { ReplyCorrection } from './reply-verdict.schema'
 import { removeToolCallMarkup } from './tool-call-markup'
+
+interface EarlierCalls {
+  readonly prompt: Prompt.Prompt
+  readonly hasRecorded: (toolCallId: string) => boolean
+}
+
+const callIdsIn = (prompt: Prompt.Prompt): ReadonlyArray<string> =>
+  prompt.content
+    .flatMap((message) => message.role === 'assistant' ? message.content : [])
+    .flatMap((part) => part.type === 'tool-call' ? [part.id] : [])
+
+const MAX_ID_LENGTH = 128
+const MAX_KEPT_ID = MAX_ID_LENGTH - '_1000000'.length
+
+const numberedFrom = (count: number, id: string, isUsed: (id: string) => boolean): string => {
+  const numbered = `${id.slice(0, MAX_KEPT_ID)}_${count}`
+
+  return isUsed(numbered) ? numberedFrom(count + 1, id, isUsed) : numbered
+}
+
+const withUnusedToolCallIds = ({ hasRecorded, prompt }: EarlierCalls) =>
+<Error, Requirements>(
+  stream: Stream.Stream<Response.AnyPart, Error, Requirements>,
+): Stream.Stream<Response.AnyPart, Error, Requirements> =>
+  Stream.suspend(() => {
+    const usedEarlier = prompt.pipe(callIdsIn, HashSet.fromIterable)
+    const usedInReply = MutableHashSet.empty<string>()
+    const callIds = MutableHashMap.empty<string, string>()
+    const openParamIds = MutableHashMap.empty<string, string>()
+
+    const isUsed = (id: string): boolean =>
+      [HashSet.has(usedEarlier, id), MutableHashSet.has(usedInReply, id), hasRecorded(id)].includes(true)
+
+    const idFor = (id: string): string =>
+      Option.getOrElse(MutableHashMap.get(callIds, id), () => {
+        const next = isUsed(id) ? numberedFrom(2, id, isUsed) : id
+
+        MutableHashMap.set(callIds, id, next)
+        MutableHashSet.add(usedInReply, next)
+
+        return next
+      })
+
+    const openParams = (id: string, next: string): string => {
+      MutableHashMap.set(openParamIds, id, next)
+
+      return next
+    }
+
+    const openParamId = (id: string): string => Option.getOrElse(MutableHashMap.get(openParamIds, id), () => id)
+
+    const renamed = Match.type<Response.AnyPart>().pipe(
+      Match.when(
+        { type: 'tool-call', providerExecuted: false },
+        ({ id, metadata, name, params }) =>
+          Response.makePart('tool-call', { id: idFor(id), name, params, providerExecuted: false, metadata }),
+      ),
+      Match.when(
+        { type: 'tool-params-start' },
+        ({ id, metadata, name, providerExecuted }) =>
+          Response.makePart('tool-params-start', {
+            id: openParams(id, providerExecuted ? id : idFor(id)),
+            name,
+            providerExecuted,
+            metadata,
+          }),
+      ),
+      Match.when(
+        { type: 'tool-params-delta' },
+        ({ delta, id, metadata }) => Response.makePart('tool-params-delta', { id: openParamId(id), delta, metadata }),
+      ),
+      Match.when(
+        { type: 'tool-params-end' },
+        ({ id, metadata }) => Response.makePart('tool-params-end', { id: openParamId(id), metadata }),
+      ),
+      Match.orElse((part) => part),
+    )
+
+    return Stream.map(stream, renamed)
+  })
 
 const AgentResultMetadata = Schema.Struct({
   ...CompletionMetadata.fields,
@@ -6939,6 +7023,10 @@ const makeTurn = <
                       }),
                       options.budget,
                     ).pipe(
+                      withUnusedToolCallIds({
+                        prompt: providerPrompt,
+                        hasRecorded: options.durability?.hasToolCall ?? (() => false),
+                      }),
                       // Provider-held responses retain prior model-only context.
                       // Isolate tracking when a later request can discard it.
                       (stream) =>
