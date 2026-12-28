@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-pr-review
 
+## 0.1.26
+
+Updated dependency @systemfsoftware/agent to 0.18.1
+
 ## 0.1.25
 
 Updated dependency @systemfsoftware/agent to 0.18.0
