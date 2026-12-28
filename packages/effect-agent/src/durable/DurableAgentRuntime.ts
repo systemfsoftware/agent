@@ -5992,6 +5992,7 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
         CurrentRunStart
       > = {
         toolResultMaxBytes: MAX_PERSISTED_JSON_BYTES,
+        hasToolCall: (toolCallId) => declaredNamesByCallId.has(toolCallId),
         checkpoint,
         initialize: ({ initialHistory, priorHistoryLength }) =>
           recordHalt(

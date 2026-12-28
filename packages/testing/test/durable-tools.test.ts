@@ -556,7 +556,7 @@ layer(testLayer)('DUR P5 durable Tools (prepared/settled, reconciliation, unknow
   {
     const location = 'turn:after-canonical-append' as const
 
-    it.effect(`rejects a prior Turn's reused call ID before dispatch after ${location}`, () =>
+    it.effect(`runs a call that returns with a prior Turn's ID once, under its own ID, after ${location}`, () =>
       Effect.gen(function*() {
         yield* clearFailpoint
         const runtime = yield* DurableAgentRuntime
@@ -660,23 +660,20 @@ layer(testLayer)('DUR P5 durable Tools (prepared/settled, reconciliation, unknow
           .processThread(agent, decodeThreadId(thread))
           .pipe(Effect.provide(handlers), Effect.exit)
 
-        expect(failureTag(resumed)).toBe('RunJournalError')
+        expect(Exit.isSuccess(resumed)).toBe(true)
         expect(searchCalls).toBe(2)
-        expect(actionCalls).toBe(0)
+        expect(actionCalls).toBe(1)
         expect(requests).toEqual([
           ['discover'],
           ['discover', 'first_action'],
           ['discover', 'last_action'],
+          ['discover', 'last_action'],
         ])
         const records = yield* readLog(thread)
 
-        const actionResult = records.find(
-          (entry) =>
-            entry.record.payload._tag === 'ToolCallSettled' &&
-            entry.record.payload.toolName === 'last_action',
-        )
-
-        expect(actionResult).toBeUndefined()
+        expect(
+          records.flatMap(({ record: { payload } }) => payload._tag === 'ToolCallSettled' ? [payload.toolCallId] : []),
+        ).toEqual(['reused', 'switch', 'reused_2'])
       }))
   }
 

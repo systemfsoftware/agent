@@ -815,16 +815,15 @@ describe('retained Run recovery', () => {
       }
 
       if (scenario === 'reused-call-id') {
-        const failure = yield* resumed
+        const outcome = yield* resumed
           .processThreadHead(receipt.threadId)
-          .pipe(Effect.provide(handlers), Effect.flip)
+          .pipe(Effect.provide(handlers))
 
-        expect(failure._tag).toBe('RunJournalError')
-        expect(requests).toHaveLength(4)
-        // Recovery may finish call-3 before rejecting the reused call identity.
+        expect(Option.isSome(outcome) && outcome.value.outcome).toBe('completed')
+        expect(requests).toHaveLength(5)
         expect(callsBefore).toBe(2)
-        expect(calls).toBe(3)
-        expect(stepEffects).toBe(3)
+        expect(calls).toBe(4)
+        expect(stepEffects).toBe(4)
 
         const after = yield* fixtureHistory(
           store,
@@ -835,12 +834,10 @@ describe('retained Run recovery', () => {
         expect(
           after.records.flatMap(({ record }) =>
             record.payload._tag === 'ModelResponseRecorded'
-              ? record.payload.toolOperations.filter(
-                (operation) => operation.toolCallId === 'call-1',
-              )
+              ? record.payload.toolOperations.map((operation) => operation.toolCallId)
               : []
           ),
-        ).toHaveLength(1)
+        ).toEqual(['call-1', 'call-2', 'call-3', 'call-1_2'])
 
         return
       }

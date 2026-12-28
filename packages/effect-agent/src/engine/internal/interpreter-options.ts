@@ -175,6 +175,7 @@ export class AgentUpdateAcceptance extends Context.Service<
 export interface RunDurabilityHook<Error = never, Requirements = never> {
   /** Upper bound the coordinator can durably retain for one application Tool result. */
   readonly toolResultMaxBytes: number
+  readonly hasToolCall?: ((toolCallId: string) => boolean) | undefined
   /** Fail with retained infrastructure errors before the next execution or commit boundary. */
   readonly checkpoint: Effect.Effect<void, Error, Requirements>
   /** Capture initial instruction/projection metadata once, before input/context preparation. */
