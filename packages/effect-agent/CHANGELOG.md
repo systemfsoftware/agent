@@ -1,5 +1,11 @@
 # @systemfsoftware/agent
 
+## 0.18.0
+
+Add `replyCorrection` to `AgentPolicy`, so a reply that reached its output limit, held broken arguments, named an unknown Tool, wrote a Tool Call as text or repeated its reasoning is answered with what was wrong instead of failing the Run, and add `replyCorrectionObserverLayer` to report each one. A complete Tool Call now runs whatever finish reason came with it, except `length`.
+
+Keep the text a model wrote between two Tool Calls written as text, when `replyCorrection` removes those calls from history.
+
 ## 0.17.0
 
 Annotate a Tool with `ToolFailureMessage` to give the model and a Code Mode program the `message` its declared failure's class computes, beside the encoded fields.
