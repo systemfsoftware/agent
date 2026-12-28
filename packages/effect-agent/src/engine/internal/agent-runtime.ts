@@ -377,6 +377,7 @@ import {
 } from './compaction'
 import { declaredFailureMessage, errorMessage, errorTag } from './error-diagnostic'
 import { watchReasoning } from './repeated-reasoning'
+import { withUnusedToolCallIds } from './repeated-tool-call-ids'
 import { type BrokenArguments, correctionsInARow, isCorrection, judgeReply } from './reply-verdict'
 import type { ReplyCorrection } from './reply-verdict.schema'
 import { removeToolCallMarkup } from './tool-call-markup'
@@ -6939,6 +6940,10 @@ const makeTurn = <
                       }),
                       options.budget,
                     ).pipe(
+                      withUnusedToolCallIds({
+                        prompt: providerPrompt,
+                        hasRecorded: options.durability?.hasToolCall ?? (() => false),
+                      }),
                       // Provider-held responses retain prior model-only context.
                       // Isolate tracking when a later request can discard it.
                       (stream) =>
