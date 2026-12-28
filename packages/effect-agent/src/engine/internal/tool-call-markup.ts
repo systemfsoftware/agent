@@ -53,8 +53,18 @@ const calledTags = (text: string): ReadonlyArray<Tag> => {
 const callEnd = (text: string, { closes, end }: Tag): number =>
   closes ? end : end + text.slice(end).replace(AFTER_PARAGRAPH, '').length
 
-const withoutCalls = (text: string, first: Tag, last: Tag): string =>
-  [text.slice(0, first.start).trimEnd(), text.slice(callEnd(text, last)).trimStart()]
+/** The prose between one call's closing tag and the next call. Anything else between two tags belongs to a call. */
+const proseBetween = (text: string, tags: ReadonlyArray<Tag>): ReadonlyArray<string> =>
+  Arr.zip(tags, tags.slice(1))
+    .filter(([left, right]) => left.closes && !right.closes)
+    .map(([left, right]) => text.slice(left.end, right.start).trim())
+
+const withoutCalls = (text: string, tags: Arr.NonEmptyReadonlyArray<Tag>): string =>
+  [
+    text.slice(0, Arr.headNonEmpty(tags).start).trimEnd(),
+    ...proseBetween(text, tags),
+    text.slice(callEnd(text, Arr.lastNonEmpty(tags))).trimStart(),
+  ]
     .filter((part) => part !== '')
     .join('\n\n')
 
@@ -63,8 +73,8 @@ const withoutCalls = (text: string, first: Tag, last: Tag): string =>
  *
  * @internal
  */
-export const removeToolCallMarkup = (text: string): Option.Option<string> => {
-  const tags = calledTags(text)
-
-  return Option.zipWith(Arr.head(tags), Arr.last(tags), (first, last) => withoutCalls(text, first, last))
-}
+export const removeToolCallMarkup = (text: string): Option.Option<string> =>
+  Option.map(
+    Option.liftPredicate(calledTags(text), Arr.isReadonlyArrayNonEmpty),
+    (tags) => withoutCalls(text, tags),
+  )
