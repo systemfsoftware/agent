@@ -93,6 +93,7 @@ const told = ({ messages }: typeof ChatRequest.Type) => {
     asked: from('user').slice(1).flatMap(({ content }) => textOf(content)),
     refused: refused.map(({ tool_call_id }) => tool_call_id),
     reasons: refused.flatMap(({ content }) => textOf(content)),
+    results: from('tool').map(({ tool_call_id }) => tool_call_id),
   }
 }
 
@@ -159,7 +160,7 @@ const walked = Effect.fnUntraced(
       ran,
       kinds: seen,
       requests,
-      second: requests[1] ?? { narration: [], asked: [], refused: [], reasons: [] },
+      second: requests[1] ?? { narration: [], asked: [], refused: [], reasons: [], results: [] },
     }
   },
   Effect.scoped,
@@ -216,6 +217,37 @@ Feature('A Run whose model sends a reply it cannot use')
               { kinds: [], output: 'done', ran: ['Tahoe'] },
               { kinds: [], output: 'done', ran: ['Tahoe'] },
             ])
+          ),
+        ),
+    )
+
+    scenarioOutline(
+      'A provider that sends <what> in every reply still has each call run once',
+      [
+        { what: 'one ID', id: 'call_0', seen: ['call_0-call', 'call_0-call_2', 'call_0-call_3'] },
+        {
+          what: 'the longest ID',
+          id: 'x'.repeat(123),
+          seen: [`${'x'.repeat(123)}-call`, `${'x'.repeat(120)}_2`, `${'x'.repeat(120)}_3`],
+        },
+      ],
+      ({ id, seen }) =>
+        Gherkin.Do.pipe(
+          Given('three searches under that ID')('replies', () =>
+            Effect.succeed([
+              ...['Tahoe', 'Reno', 'Truckee'].map((query): Reply => [
+                search(id, query),
+                finished({ id, reason: 'tool_calls' }),
+              ]),
+              complete,
+            ])),
+          When('a Run receives them')('run', ({ replies }) => walked(replies)),
+          Then('each ran once, and the provider sees an ID of its own on each result')(({ run }, expect) =>
+            expect({ output: run.output, ran: run.ran, results: run.requests.at(-1)?.results }).toEqual({
+              output: 'done',
+              ran: ['Tahoe', 'Reno', 'Truckee'],
+              results: seen,
+            })
           ),
         ),
     )
