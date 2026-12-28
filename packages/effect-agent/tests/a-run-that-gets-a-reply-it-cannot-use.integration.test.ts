@@ -439,6 +439,33 @@ Feature('A Run whose model sends a reply it cannot use')
     )
 
     scenarioOutline(
+      'The prose between two calls written as text in the <family> form stays',
+      [
+        { family: 'DeepSeek', markup: dsml },
+        { family: 'DeepSeek template', markup: deepSeekTemplate },
+        { family: 'Hermes', markup: hermes },
+        { family: 'GLM', markup: glm },
+        { family: 'MiniMax', markup: miniMax },
+        { family: 'Gemma', markup: gemma },
+      ],
+      ({ markup }) =>
+        Gherkin.Do.pipe(
+          Given('a reply with prose between two such calls')('reply', () =>
+            Effect.succeed([
+              said(`First the lake.\n${markup}\nThe lake is open.\n${markup}\n\nThen I will book.`),
+              finished({ id: 'reply', reason: 'stop' }),
+            ])),
+          When('the Run receives it')('run', ({ reply }) => walked([reply, complete])),
+          Then('history keeps all of the prose and neither call')(({ run }, expect) =>
+            expect({ kinds: run.kinds, narration: run.second.narration }).toEqual({
+              kinds: ['call-as-text 1'],
+              narration: ['First the lake.\n\nThe lake is open.\n\nThen I will book.'],
+            })
+          ),
+        ),
+    )
+
+    scenarioOutline(
       'Text that holds <what> stays as it was written',
       [
         { what: 'a call in a fence', written: `Write this:\n\`\`\`xml\n${hermes}\n\`\`\`` },
