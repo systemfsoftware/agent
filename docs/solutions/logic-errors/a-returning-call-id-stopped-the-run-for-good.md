@@ -2,9 +2,9 @@
 title: A Tool Call ID that came back stopped the Run for good
 date: 2026-12-28
 category: logic-errors
-module: effect-agent engine
+module: '@systemfsoftware/agent'
 problem_type: logic_error
-component: agent-run
+component: DurableAgentRuntime
 symptoms:
   - "A durable Run fails with 'Tool Call identity is reused within a Run', and every retry fails the same way"
 root_cause: wrong_assumption

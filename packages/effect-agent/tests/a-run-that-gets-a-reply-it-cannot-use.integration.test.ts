@@ -252,6 +252,35 @@ Feature('A Run whose model sends a reply it cannot use')
         ),
     )
 
+    scenario(
+      'Two calls whose returning IDs shorten to the same text still get an ID each',
+      Gherkin.Do.pipe(
+        Given('one reply with both calls, sent twice')('replies', () => {
+          const [left, right] = ['a', 'b'].map((end) => `${'x'.repeat(122)}${end}`)
+          const both = (queries: readonly [string, string]): Reply => [
+            search(`${left}`, queries[0]),
+            toolChunk({ id: `${right}`, index: 1, name: 'search', args: `{"query":"${queries[1]}"}` }),
+            finished({ id: 'reply', reason: 'tool_calls' }),
+          ]
+
+          return Effect.succeed([both(['Tahoe', 'Reno']), both(['Truckee', 'Elko']), complete])
+        }),
+        When('a Run receives them')('run', ({ replies }) => walked(replies)),
+        Then('all four ran, each under its own ID')(({ run }, expect) =>
+          expect({ output: run.output, ran: run.ran, results: run.requests.at(-1)?.results }).toEqual({
+            output: 'done',
+            ran: ['Tahoe', 'Reno', 'Truckee', 'Elko'],
+            results: [
+              `${'x'.repeat(122)}a-call`,
+              `${'x'.repeat(122)}b-call`,
+              `${'x'.repeat(120)}_2`,
+              `${'x'.repeat(120)}_3`,
+            ],
+          })
+        ),
+      ),
+    )
+
     scenarioOutline(
       'Without a policy, <what> still fails the Run',
       [
