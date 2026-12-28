@@ -4,7 +4,7 @@ import { MemorySubmissionLedgerLive } from '@systemfsoftware/agent-storage-memor
 import { MemoryThreadStoreLive } from '@systemfsoftware/agent-storage-memory/memory-thread-store'
 import * as Agent from '@systemfsoftware/agent/agent'
 import { AgentToolAuthorizationCheckError } from '@systemfsoftware/agent/agent-error'
-import { AgentPolicy } from '@systemfsoftware/agent/agent-policy'
+import { AgentPolicy, ReplyCorrectionPolicy } from '@systemfsoftware/agent/agent-policy'
 import { compileRegistrations } from '@systemfsoftware/agent/agent-registration'
 import {
   DurableAgentRuntime,
@@ -62,6 +62,7 @@ import {
 } from '@systemfsoftware/agent/tool-reconciler'
 import { ToolResultBounds } from '@systemfsoftware/agent/tool-result'
 import { WakeScheduler } from '@systemfsoftware/agent/wake-scheduler'
+import * as AiError from 'effect/ai/AiError'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Model from 'effect/ai/Model'
 import * as Prompt from 'effect/ai/Prompt'
@@ -124,7 +125,7 @@ const toolTurn = (
  * so they survive Layer rebuilds across Attempts (each Attempt provides the Model afresh).
  */
 const makeScriptedModel = Effect.fnUntraced(function*(
-  script: (call: number) => ReadonlyArray<Response.StreamPartEncoded>,
+  script: (call: number) => ReadonlyArray<Response.StreamPartEncoded | AiError.AiError>,
 ) {
   const calls = yield* Ref.make(0)
   const prompts: Array<Prompt.Prompt> = []
@@ -142,7 +143,9 @@ const makeScriptedModel = Effect.fnUntraced(function*(
               Effect.map((call) => {
                 prompts.push(request.prompt)
 
-                return Stream.fromIterable(script(call))
+                return Stream.fromIterable(script(call)).pipe(
+                  Stream.mapEffect((part) => AiError.isAiError(part) ? Effect.fail(part) : Effect.succeed(part)),
+                )
               }),
             ),
           ),
@@ -1951,6 +1954,97 @@ layer(testLayer)('DUR P5 durable Tools (prepared/settled, reconciliation, unknow
       const reconciler = yield* ReconcilerTestControl
 
       expect(yield* reconciler.consultations).toBe(0)
+    }).pipe(Effect.ensuring(clearFailpoint)))
+
+  const reasoningEnd: ReadonlyArray<Response.StreamPartEncoded> = [
+    { type: 'reasoning-end', id: 'thought' },
+    { type: 'finish', reason: 'length', usage },
+  ]
+
+  it.effect.each<readonly [string, ReadonlyArray<Response.StreamPartEncoded | AiError.AiError>, string]>([
+    ['text at the output limit', [
+      ...finalParts('Half of').slice(0, -1),
+      { type: 'finish', reason: 'length', usage },
+    ], 'output limit'],
+    ['reasoning at the output limit', [
+      { type: 'reasoning-start', id: 'thought' },
+      { type: 'reasoning-delta', id: 'thought', delta: 'Let me think.' },
+      ...reasoningEnd,
+    ], 'only the next step'],
+    ['a call at the output limit', [
+      toolCall('limited', 'book', { ref: 'r' }),
+      { type: 'finish', reason: 'length', usage },
+    ], 'output limit'],
+    ['a call to an unknown Tool', toolTurn(toolCall('made-up', 'reserve', { ref: 'r' })), 'does not exist'],
+    ['a call written as text', finalParts('<tool_call>{"name":"book"}</tool_call>'), 'as text'],
+    ['arguments cut off', [
+      { type: 'tool-params-start', id: 'cut', name: 'book' },
+      { type: 'tool-params-delta', id: 'cut', delta: '{"ref":"r' },
+      AiError.make({
+        module: 'ScriptedModel',
+        method: 'streamText',
+        reason: AiError.ToolParameterValidationError.make({ toolName: 'book', description: 'cut off' }),
+      }),
+    ], 'they end after 9 characters'],
+    ['broken arguments beside a sound call', [
+      { type: 'tool-params-start', id: 'broken', name: 'book' },
+      { type: 'tool-params-delta', id: 'broken', delta: '{"ref":r}' },
+      { type: 'tool-params-start', id: 'sound', name: 'book' },
+      { type: 'tool-params-delta', id: 'sound', delta: '{"ref":"r"}' },
+      toolCall('broken', 'book', {}),
+      { type: 'tool-params-end', id: 'sound' },
+      ...toolTurn(toolCall('sound', 'book', { ref: 'r' })),
+    ], 'failed at character 8'],
+    ['repeated reasoning', [
+      { type: 'reasoning-start', id: 'thought' },
+      { type: 'reasoning-delta', id: 'thought', delta: 'Wait, check the desk again. '.repeat(40) },
+      ...reasoningEnd,
+    ], 'repeated the same passage'],
+  ])('sends one committed correction after a crash for %s', ([name, reply, said]) =>
+    Effect.gen(function*() {
+      yield* resetReconciler
+      yield* clearFailpoint
+      const runtime = yield* DurableAgentRuntime
+      const desk = yield* makeBookDesk(bookTools)
+      const scripted = yield* makeScriptedModel((call) => call === 0 ? reply : finalParts('{"answer":"finished"}'))
+
+      const agent = Agent.withModel(
+        Agent.make('durable-reply-correction', {
+          input: bookDefinition.input,
+          output: bookDefinition.output,
+          instructions: 'Book it.',
+          toolkit: bookTools,
+          policy: { ...policy, replyCorrection: ReplyCorrectionPolicy.make({ limit: 2 }) },
+        }),
+        scripted.model,
+      )
+
+      const thread = `thread-reply-correction-${name.replaceAll(' ', '-')}`
+
+      const booked = reply.filter((part) =>
+        !AiError.isAiError(part) && part.type === 'tool-call' && part.name === 'book' && part.id !== 'broken'
+      ).length
+
+      yield* runtime.submit(agent, { question: 'book r' }, submitOptions(thread, thread))
+      yield* armFailpoint('turn:after-canonical-append')
+
+      const interrupted = yield* runtime
+        .processThread(agent, decodeThreadId(thread))
+        .pipe(Effect.provide(desk.toolLayer), Effect.exit)
+
+      expect(failureTag(interrupted)).toBe('DurableRuntimeFailpointError')
+      yield* clearFailpoint
+
+      const completed = yield* runtime
+        .processThread(agent, decodeThreadId(thread))
+        .pipe(Effect.provide(desk.toolLayer))
+
+      expect(completed[0]?.outcome).toBe('completed')
+      expect(yield* desk.count('r')).toBe(0)
+      expect(scripted.prompts).toHaveLength(2)
+      expect(JSON.stringify(scripted.prompts[1]?.content).split('Your last reply could not be used.'))
+        .toHaveLength(1 + Math.max(1, booked))
+      expect(JSON.stringify(scripted.prompts[1]?.content)).toContain(said)
     }).pipe(Effect.ensuring(clearFailpoint)))
 
   for (const fault of ['result-capacity', 'deferred-reservation', 'step-envelope']) {

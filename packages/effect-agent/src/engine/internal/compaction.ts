@@ -1,3 +1,4 @@
+import type * as AiError from 'effect/ai/AiError'
 import * as Prompt from 'effect/ai/Prompt'
 import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
@@ -72,8 +73,11 @@ export const COMPACTION_INSTRUCTION = [
 const CONTEXT_OVERFLOW_PATTERN =
   /context[\s_-]?length|prompt is too long|maximum context (?:length|window)|input .{0,24}too long|exceeds .{0,24}context|too many (?:input )?tokens|context[\s_-]?window[\s_-]?exceeded|context overflow/i
 
-/** RUN-027: does this provider error text describe a context-window overflow? */
-export const isContextOverflowMessage = (text: string): boolean => CONTEXT_OVERFLOW_PATTERN.test(text)
+/** Text a provider overflow classification matches against (message + reason). */
+export const overflowText = (error: AiError.AiError): string => `${error.message} ${error.reason.message}`
+
+/** RUN-027: does this provider error describe a context-window overflow? */
+export const isContextOverflow = (error: AiError.AiError): boolean => CONTEXT_OVERFLOW_PATTERN.test(overflowText(error))
 
 /**
  * Deterministic context estimate: UTF-8 bytes/4 for text and structural JSON,
