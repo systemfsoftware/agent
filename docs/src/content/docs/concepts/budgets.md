@@ -90,6 +90,26 @@ terminal across recovery. Other cumulative counters do not reset.
 `modelRetries` applies only before content, for retryable failures. Hosted tools must all be
 marked readonly. Backoff counts toward the active deadline; streamed content prevents retry.
 
+## Replies the loop cannot use
+
+A model can reach its output limit, send arguments that are not JSON, call a tool that does not
+exist, write a call as text, or repeat the same reasoning until it is cut off. Each fails the Run
+unless the policy sets `replyCorrection`:
+
+```ts
+policy: {
+  replyCorrection: { limit: 5, unknownToolAdvice: 'Use search for anything outside this list.' },
+}
+```
+
+The loop then runs nothing from that reply, tells the model what was wrong with it, and continues.
+`limit` counts corrections in a row; a reply whose tools run starts it again, and a resumed Run
+keeps it. Every correction uses a turn. `replyCorrectionObserverLayer` reports each one with its
+kind and model, without the reply's text. `isRecoverableModelError` tells an evaluation which
+provider errors the loop can answer this way.
+
+A complete tool call runs whatever finish reason the provider gave it, except the output limit.
+
 ## Caller and delegation limits
 
 `turnAllowance` and `toolCallAllowance` can tighten one Run's policy, never raise it.

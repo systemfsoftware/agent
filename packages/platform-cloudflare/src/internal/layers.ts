@@ -51,10 +51,13 @@ import { ProducerId } from '@systemfsoftware/agent/records'
 import {
   type RunContextPreparation,
   type RunCostEstimator,
+  type RunReplyCorrectionObserver,
   type RunToolFailureObserver,
 } from '@systemfsoftware/agent/run-options'
 import {
+  CurrentReplyCorrectionObserver,
   CurrentToolFailureObserver,
+  replyCorrectionObserverLayer,
   RunContextPreparationPassthrough,
   RunToolAuthorization,
   toolFailureObserverLayer,
@@ -153,6 +156,8 @@ export interface CloudflareDurableRuntimeOptions {
   readonly estimateCostMicrousd?: RunCostEstimator | undefined
   /** Closed trusted Tool failure reporting. Omission masks ambient observers at construction. */
   readonly toolFailureObserver?: RunToolFailureObserver | undefined
+  /** Trusted reporting of corrected model replies. Omission masks ambient observers at construction. */
+  readonly replyCorrectionObserver?: RunReplyCorrectionObserver | undefined
   readonly runHostControl?: RunHostControl['Service'] | undefined
   /** Milliseconds; default 25. */
   readonly observationPollInterval?: number | undefined
@@ -368,6 +373,9 @@ const runtimeConfigLayer = (
         options.toolFailureObserver === undefined
           ? Layer.succeed(CurrentToolFailureObserver, undefined)
           : toolFailureObserverLayer(options.toolFailureObserver),
+        options.replyCorrectionObserver === undefined
+          ? Layer.succeed(CurrentReplyCorrectionObserver, undefined)
+          : replyCorrectionObserverLayer(options.replyCorrectionObserver),
         Layer.succeed(RunHostControl, options.runHostControl ?? {}),
         RunContextPreparationPassthrough,
         RunToolAuthorization.allowAll,
