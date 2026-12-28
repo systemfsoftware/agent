@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.18.1
+
+Run a Tool Call whose ID the provider already used earlier in the Run. The call gets an ID of its own instead of failing the Run with "Tool Call identity is reused within a Run".
+
 ## 0.18.0
 
 Add `replyCorrection` to `AgentPolicy`, so a reply that reached its output limit, held broken arguments, named an unknown Tool, wrote a Tool Call as text or repeated its reasoning is answered with what was wrong instead of failing the Run, and add `replyCorrectionObserverLayer` to report each one. A complete Tool Call now runs whatever finish reason came with it, except `length`.
