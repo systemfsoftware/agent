@@ -105,6 +105,7 @@ import {
 } from '../engine/internal/interpreter-options'
 import { MessagingHost } from '../engine/MessagingHost'
 import {
+  CurrentReplyCorrectionObserver,
   CurrentToolFailureObserver,
   type ResolvedModelCall,
   type RunApprovalHook,
@@ -1549,9 +1550,11 @@ const make = Effect.fnUntraced(function*(bindings: ReadonlyArray<ResolvedBinding
   // RUN-036: capture once with the runtime, including explicit absence. A worker caller's ambient
   // observer must never replace this host choice on a fresh or replacement Attempt.
   const toolFailureObserver = yield* CurrentToolFailureObserver
+  const replyCorrectionObserver = yield* CurrentReplyCorrectionObserver
   const toolResultStorage = yield* ToolResultStorage
 
   const runServices = Context.make(CurrentToolFailureObserver, toolFailureObserver).pipe(
+    Context.add(CurrentReplyCorrectionObserver, replyCorrectionObserver),
     Context.add(ToolResultStorage, toolResultStorage),
     Context.add(RunToolVisibility, runToolVisibility),
     Context.add(RunToolScheduling, runToolScheduling),

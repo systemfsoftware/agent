@@ -29,10 +29,13 @@ import { DurableRuntimeFailpoint, type DurableRuntimeFailpointHandler } from '@s
 import { type MessageDeliveryError, MessageDeliveryStore } from '@systemfsoftware/agent/message-delivery'
 import { DeploymentId, ProducerId } from '@systemfsoftware/agent/records'
 import {
+  CurrentReplyCorrectionObserver,
   CurrentToolFailureObserver,
+  replyCorrectionObserverLayer,
   type RunContextPreparation,
   RunContextPreparationPassthrough,
   type RunCostEstimator,
+  type RunReplyCorrectionObserver,
   RunToolAuthorization,
   type RunToolFailureObserver,
   toolFailureObserverLayer,
@@ -136,6 +139,8 @@ export interface NodeDurableAgentRuntimeOptions<
   readonly estimateCostMicrousd?: RunCostEstimator | undefined
   /** Closed trusted Tool failure reporting. Omission masks ambient observers at construction. */
   readonly toolFailureObserver?: RunToolFailureObserver | undefined
+  /** Trusted reporting of corrected model replies. Omission masks ambient observers at construction. */
+  readonly replyCorrectionObserver?: RunReplyCorrectionObserver | undefined
   /** Milliseconds; default 5000. */
   readonly busyTimeout?: number | undefined
   /**
@@ -507,6 +512,9 @@ export class NodeDurableAgentRuntime {
             options.toolFailureObserver === undefined
               ? Layer.succeed(CurrentToolFailureObserver)(undefined)
               : toolFailureObserverLayer(options.toolFailureObserver),
+            options.replyCorrectionObserver === undefined
+              ? Layer.succeed(CurrentReplyCorrectionObserver)(undefined)
+              : replyCorrectionObserverLayer(options.replyCorrectionObserver),
           ).pipe(Layer.provide(NodeCrypto.layer)),
         )
 

@@ -61,7 +61,7 @@ import {
   ContextOverflowError,
   ModelProtocolError,
 } from '../../core/AgentError'
-import { AgentPolicy, type MissingCompletionPolicy } from '../../core/AgentPolicy'
+import { AgentPolicy, type MissingCompletionPolicy, type ReplyCorrectionPolicy } from '../../core/AgentPolicy'
 import { Emitter, Update, UpdateError } from '../../core/AgentUpdates'
 import * as FailureDiagnostic from '../../core/FailureDiagnostic'
 import {
@@ -154,9 +154,11 @@ import { MessagingHost } from '../MessagingHost'
 import { ProviderUsageFromResponseUsage } from '../provider-usage.schema'
 import {
   type CommandDrainPolicy,
+  CurrentReplyCorrectionObserver,
   CurrentToolFailureObserver,
   type PreparedRunContext,
   type ProgrammaticToolFailure,
+  type ReplyCorrectionKind,
   type RunApprovalRequest,
   type RunBufferLimits,
   RunContextPreparation,
@@ -165,6 +167,7 @@ import {
   type RunCostEstimateRequest,
   type RunModelRequestInfo,
   type RunOptions as ApplicationRunOptions,
+  type RunReplyCorrectionObserver,
   type RunSchedulingHook,
   RunSchedulingOverride,
   RunToolAuthorization,
@@ -358,6 +361,7 @@ import {
   type ToolBrokerService,
   ToolBrokerUnavailableError,
 } from '../ToolBroker'
+import { describeBrokenArguments } from './broken-arguments'
 import {
   buildCompactedView,
   CLEARED_TOOL_RESULT,
@@ -368,9 +372,14 @@ import {
   estimatePromptTokens,
   evaluateMessageTokenEstimates,
   initialCompactionState,
-  isContextOverflowMessage,
+  isContextOverflow,
+  overflowText,
 } from './compaction'
 import { declaredFailureMessage, errorMessage, errorTag } from './error-diagnostic'
+import { watchReasoning } from './repeated-reasoning'
+import { type BrokenArguments, correctionsInARow, isCorrection, judgeReply } from './reply-verdict'
+import type { ReplyCorrection } from './reply-verdict.schema'
+import { removeToolCallMarkup } from './tool-call-markup'
 
 const AgentResultMetadata = Schema.Struct({
   ...CompletionMetadata.fields,
@@ -555,6 +564,7 @@ interface RunContext {
   readonly runId: RunId
   /** Captured once at the Run boundary, never reconstructed from events or durable data. */
   readonly toolFailureObserver: RunToolFailureObserver | undefined
+  readonly replyCorrectionObserver: RunReplyCorrectionObserver | undefined
   /** Last failed completion, retained only until the next model call is admitted. */
   failedCompletionCause?: Cause.Cause<unknown> | undefined
   /** Agent-Schema encoded input identifying this logical Run's originating authority/wake. */
@@ -578,6 +588,9 @@ interface RunContext {
   readonly liveChildren: Set<RunId>
   consecutiveToolFailures: number
   consecutiveMissingCompletions: number
+  consecutiveCorrections: number
+  /** The latest correction's kind and how many of it came in a row. */
+  sameCorrection: { readonly kind: ReplyCorrectionKind; readonly count: number } | undefined
   consecutiveBoundaryRefusals: number
   inputTokens: number
   outputTokens: number
@@ -734,6 +747,11 @@ interface TurnTrace {
     readonly budgetRejected?: boolean
   }>
   finished: boolean
+  /** The reply was cut before its finish part, and a correction answers it. */
+  cut?: true
+  repeatedAfter?: string
+  brokenArguments?: BrokenArguments
+  unknownTools?: ReadonlyArray<string>
   finishReason: Response.FinishReason | undefined
   usage: Response.Usage | undefined
   response?: ModelResponseIdentity
@@ -1645,6 +1663,15 @@ const makeToolFailedEvent = Effect.fnUntraced(function*(
     ...(budgetRejected === undefined ? {} : { budgetRejected }),
   })
 })
+
+/** The corrected reply's text and its correction. Reasoning without the call it led to is not sent back. */
+const correctedReplyMessages = (trace: TurnTrace, correction: ReplyCorrection): ReadonlyArray<Prompt.Message> => [
+  ...promptFromTurnParts({
+    ...trace,
+    parts: trace.parts.filter((part) => !part.type.startsWith('reasoning')),
+  }).content,
+  Prompt.makeMessage('user', { content: [Prompt.makePart('text', { text: correction.message })] }),
+]
 
 /**
  * Settle a rejected Tool batch without starting any handler: every open
@@ -3226,6 +3253,8 @@ const restoredMissingCompletion = (
     const message = history.content[index]
     if (message?.role !== 'assistant') continue
     if (declaresToolCall(message)) break
+    const next = history.content[index + 1]
+    if (next !== undefined && isCorrection(next)) continue
     responses += 1
   }
 
@@ -4225,9 +4254,6 @@ const hasStreamedContent = (trace: TurnTrace): boolean =>
 const MODEL_RETRY_BASE = Duration.seconds(1)
 const MODEL_RETRY_MAX_DELAY = Duration.seconds(30)
 
-/** Text a provider overflow classification matches against (message + reason). */
-const overflowText = (error: AiError.AiError): string => `${error.message} ${error.reason.message}`
-
 /** Outcome of one compaction pass: the advisory events to splice into the Run stream. */
 interface CompactionOutcome {
   readonly changed: boolean
@@ -5020,6 +5046,93 @@ const promptFromTurnParts = (trace: TurnTrace): Prompt.Prompt => {
 
   return Prompt.fromMessages(messages)
 }
+
+/** The Tool whose arguments the provider adapter found incomplete, if this is that error. */
+const cutToolName = ({ reason }: AiError.AiError): string | undefined =>
+  reason._tag === 'ToolParameterValidationError' ? reason.toolName : undefined
+
+/** Keep where a call's arguments stopped being JSON. */
+const noteBrokenArguments = (trace: TurnTrace, id: string, toolName: string): void => {
+  const text = trace.parts.flatMap((part) => (part.type === 'tool-params-delta' && part.id === id ? [part.delta] : []))
+
+  trace.brokenArguments = { toolName, where: describeBrokenArguments(text.join('')) }
+}
+
+/** Take Tool Calls written as text out of the reply before it can enter history. */
+const removeMarkup = (trace: TurnTrace): boolean => {
+  const texts = new Map<string, string>()
+
+  for (const part of trace.parts) {
+    if (part.type === 'text-delta') texts.set(part.id, (texts.get(part.id) ?? '') + part.delta)
+  }
+  let removed = false
+
+  for (const [id, text] of texts) {
+    const kept = removeToolCallMarkup(text)
+
+    if (Option.isNone(kept)) continue
+    removed = true
+    const parts = trace.parts.filter((part) =>
+      !((part.type === 'text-start' || part.type === 'text-delta' || part.type === 'text-end') && part.id === id)
+    )
+    const start = trace.parts.findIndex((part) => part.type === 'text-start' && part.id === id)
+
+    if (kept.value !== '') {
+      parts.splice(
+        start,
+        0,
+        Response.makePart('text-start', { id }),
+        Response.makePart('text-delta', { id, delta: kept.value }),
+        Response.makePart('text-end', { id }),
+      )
+    }
+    trace.parts.splice(0, trace.parts.length, ...parts)
+  }
+  if (removed) {
+    const text = trace.parts.flatMap((part) => (part.type === 'text-delta' ? [part.delta] : []))
+
+    trace.text.splice(0, trace.text.length, ...text)
+  }
+
+  return removed
+}
+
+/** Count and report a correction, or fail once the policy's limit is spent. */
+const admitCorrection = Effect.fnUntraced(function*(
+  context: RunContext,
+  turn: number,
+  turnId: TurnId,
+  policy: ReplyCorrectionPolicy,
+  { kind, message }: ReplyCorrection,
+) {
+  context.consecutiveCorrections += 1
+  if (context.consecutiveCorrections > policy.limit) {
+    return yield* ModelProtocolError.make({
+      message:
+        `Model sent ${context.consecutiveCorrections} replies in a row that could not be used, the last for ${kind}: ${message}`,
+    })
+  }
+  const count = context.sameCorrection?.kind === kind ? context.sameCorrection.count + 1 : 1
+
+  context.sameCorrection = { kind, count }
+  const observer = context.replyCorrectionObserver
+
+  if (observer === undefined) return
+  const model = yield* Model.ModelName
+
+  yield* isolateToolDerivative(Effect.suspend(() =>
+    observer.observe({
+      agentId: context.agentId,
+      threadId: context.threadId,
+      runId: context.runId,
+      turnId,
+      turn,
+      model,
+      kind,
+      consecutive: count,
+    })
+  ))
+})
 
 // Yield the returned Effect immediately and exactly once from the executing stream
 // consumer: construction runs the synchronous prefix, mutating trace counters and maps.
@@ -6700,8 +6813,11 @@ const makeTurn = <
       })
 
       let modelRequestKind: 'turn' | 'overflow-retry' = 'turn'
+      // Final-answer mode has no Turn left to answer a correction in.
+      const corrections = finalAnswerOnly ? undefined : policy.replyCorrection
+      const reasoningWatch = watchReasoning()
 
-      const attempt = (
+      const request = (
         basis: Prompt.Prompt,
       ): Effect.Effect<
         void,
@@ -6859,6 +6975,19 @@ const makeTurn = <
                       Stream.runForEachArray(
                         Effect.fnUntracedEager(function*(parts) {
                           for (const part of parts) {
+                            if (corrections !== undefined && part.type === 'tool-call' && !part.providerExecuted) {
+                              const parameterPart = trace.toolParameterParts.get(part.id)
+                              const known = hasTool(agent.definition.toolkit.tools, part.name)
+                              const broken = parameterPart?.state === 'open'
+
+                              if (!known || broken) {
+                                // It cannot be encoded for history, so it leaves the reply here.
+                                if (!known) trace.unknownTools = [...(trace.unknownTools ?? []), part.name]
+                                else noteBrokenArguments(trace, part.id, part.name)
+                                if (parameterPart !== undefined) parameterPart.state = 'closed'
+                                continue
+                              }
+                            }
                             const owned = yield* ownModelResponsePart(
                               part,
                               agent.definition.toolkit,
@@ -6896,6 +7025,17 @@ const makeTurn = <
                             }
                             // Publish before accepting the next part. Backpressure stays interruptible.
                             if (events !== undefined) yield* publishEvents(context, events)
+                            if (corrections !== undefined && owned.ownedPart.type === 'reasoning-delta') {
+                              const before = reasoningWatch.add(owned.ownedPart.delta)
+
+                              if (Option.isSome(before)) {
+                                trace.repeatedAfter = before.value
+
+                                return yield* ModelProtocolError.make({
+                                  message: 'Model reasoning repeated without end',
+                                })
+                              }
+                            }
                           }
                         }),
                       ),
@@ -6914,6 +7054,33 @@ const makeTurn = <
               })
             ),
           ),
+        )
+
+      /** A reply cut before its finish part ends the attempt when a correction can answer it. */
+      const attempt = (basis: Prompt.Prompt) =>
+        request(basis).pipe(
+          Effect.catch((error) => {
+            if (trace.repeatedAfter !== undefined) {
+              trace.cut = true
+
+              return Effect.void
+            }
+            const toolName = AiError.isAiError(error) ? cutToolName(error) : undefined
+
+            if (
+              corrections === undefined || toolName === undefined ||
+              Array.from(trace.toolCalls.values()).some(({ providerExecuted }) => providerExecuted)
+            ) {
+              return Effect.fail(error)
+            }
+            trace.cut = true
+            for (const [id, { name, state }] of trace.toolParameterParts) {
+              if (state === 'open') noteBrokenArguments(trace, id, name)
+            }
+            trace.brokenArguments ??= { toolName, where: 'they were cut off.' }
+
+            return Effect.void
+          }),
         )
 
       // Retry the closed native provider operation. Admitted content makes the response
@@ -6994,7 +7161,7 @@ const makeTurn = <
             | InterpreterRequirements<typeof agent, HookRequirements, InstructionRequirements>
             | Scope.Scope
           > => {
-            if (!AiError.isAiError(error) || !isContextOverflowMessage(overflowText(error))) {
+            if (!AiError.isAiError(error) || !isContextOverflow(error)) {
               return Effect.fail(error)
             }
             const message = overflowText(error)
@@ -7030,7 +7197,7 @@ const makeTurn = <
                   withCallModel,
                   Effect.mapError(
                     (inner): AgentRuntimeFailure<typeof agent, HookError, InstructionError> =>
-                      AiError.isAiError(inner) && isContextOverflowMessage(overflowText(inner))
+                      AiError.isAiError(inner) && isContextOverflow(inner)
                         ? ContextOverflowError.make({
                           message: overflowText(inner),
                           retried: true,
@@ -7058,8 +7225,7 @@ const makeTurn = <
                 modelRequestKind = 'overflow-retry'
                 const retried: TurnStream = attemptWithRetries.pipe(
                   Effect.catchIf(
-                    (again): again is AiError.AiError =>
-                      AiError.isAiError(again) && isContextOverflowMessage(overflowText(again)),
+                    (again): again is AiError.AiError => AiError.isAiError(again) && isContextOverflow(again),
                     (again): TurnStream =>
                       Effect.fail(
                         ContextOverflowError.make({
@@ -7088,7 +7254,7 @@ const makeTurn = <
 
       const continuation = Effect.flatten(
         Effect.sync(() => {
-          if (!trace.finished) {
+          if (!trace.finished && trace.cut === undefined) {
             return failExecution(
               ModelProtocolError.make({
                 message: 'Model response ended without a finish part',
@@ -7119,7 +7285,24 @@ const makeTurn = <
             trace.applicationToolCalls,
           )
 
-          if (rolloverError !== undefined) return failExecution(rolloverError)
+          const verdict = judgeReply(
+            {
+              reason: trace.finishReason ?? 'length',
+              repeatedAfter: trace.repeatedAfter,
+              removedMarkup: corrections !== undefined && removeMarkup(trace),
+              text: trace.text.join(''),
+              reasoned: trace.reasoningParts.size > 0,
+              applicationCalls: trace.applicationToolCalls.length,
+              providerCalls: trace.toolCalls.size - trace.applicationToolCalls.length,
+              brokenArguments: trace.brokenArguments,
+              unknownTools: trace.unknownTools ?? [],
+              availableTools: Object.keys(modelToolkit.tools),
+              completionTool: completionTool === undefined ? undefined : String(completionTool),
+              policy: corrections,
+            },
+          )
+
+          if (rolloverError !== undefined && verdict._tag !== 'Reject') return failExecution(rolloverError)
 
           // Finalization cannot grant another correction turn. Completed provider work
           // is retained separately; only unexecuted application calls can be rejected.
@@ -7170,7 +7353,11 @@ const makeTurn = <
               }),
             )
           }
-          if (agent.definition.completion !== undefined && trace.toolCalls.size === 0) {
+          if (verdict._tag === 'Run') {
+            context.consecutiveCorrections = 0
+            context.sameCorrection = undefined
+          }
+          if (agent.definition.completion !== undefined && trace.toolCalls.size === 0 && verdict._tag !== 'Correct') {
             const missing = policy.missingCompletion
             context.consecutiveMissingCompletions += 1
             if (missing === undefined || context.consecutiveMissingCompletions > missing.limit) {
@@ -7200,14 +7387,16 @@ const makeTurn = <
                 yield* publishEvent(context, () => stampProviderResultEvent(context, turnId, payload))
               }
             }
-            if (turnCompletion !== undefined) {
+            const completedReason = turnCompletion ?? (trace.cut === undefined ? undefined : 'unknown')
+
+            if (completedReason !== undefined) {
               yield* publishEvent(context, () =>
                 Effect.map(eventBase(context), (base) =>
                   TurnCompleted.make({
                     ...base,
                     turnId,
                     turn,
-                    finishReason: turnCompletion,
+                    finishReason: completedReason,
                   })))
             }
           })
@@ -7216,7 +7405,9 @@ const makeTurn = <
           // commit facts, preserving the first-use position of Prompt construction.
           let responseMessages: ReadonlyArray<Prompt.Message> | undefined
 
-          const currentResponseMessages = () => (responseMessages ??= promptFromTurnParts(trace).content)
+          const currentResponseMessages = () => (responseMessages ??= verdict._tag === 'Correct'
+            ? correctedReplyMessages(trace, verdict.correction)
+            : promptFromTurnParts(trace).content)
 
           /** Official history advanced through this Turn's response, plus any Tool message. */
           const historyWithResponse = (...additions: ReadonlyArray<Prompt.Message>) =>
@@ -7253,7 +7444,10 @@ const makeTurn = <
               Effect.andThen(
                 Effect.flatten(
                   Effect.gen(function*() {
-                    const consumed = yield* consumeTurnUsage(trace.toolCalls.size)
+                    // A cut reply reported no usage, and its attempt already recorded that.
+                    const consumed: Pick<ConsumedUsage, 'breach' | 'warnings'> = trace.cut === undefined
+                      ? yield* consumeTurnUsage(trace.toolCalls.size)
+                      : { breach: undefined, warnings: [] }
 
                     if (options.durability !== undefined) {
                       trace.commitInputCount = context.pendingCommitInputs.length
@@ -7316,7 +7510,8 @@ const makeTurn = <
                       if (
                         agent.definition.completion === undefined &&
                         trace.applicationToolCalls.length === 0 &&
-                        trace.finishReason === 'stop'
+                        trace.finishReason === 'stop' &&
+                        verdict._tag !== 'Correct'
                       ) {
                         const output = yield* prepareWithinDeadline(
                           context,
@@ -7507,6 +7702,27 @@ const makeTurn = <
             )
           })
 
+          if (verdict._tag === 'Correct' && corrections !== undefined) {
+            const turnsBlocked = policy.onExhaustion === 'fail' ? turn >= bounds.maxTurns : turn > bounds.maxTurns
+
+            if (turnsBlocked) {
+              return failExecution(
+                AgentPolicyError.make({
+                  limit: 'turns',
+                  message: `Agent exceeded its ${bounds.maxTurns} Turn limit`,
+                }),
+              )
+            }
+
+            return afterValidatedResponse(
+              Effect.gen(function*() {
+                yield* admitCorrection(context, turn, turnId, corrections, verdict.correction).pipe(withCallModel)
+
+                return yield* continueTurn(historyWithResponse())
+              }),
+            )
+          }
+
           if (providerOnly && trace.finishReason === 'stop') {
             if (agent.definition.completion !== undefined) {
               const turnsBlocked = policy.onExhaustion === 'fail' ? turn >= bounds.maxTurns : turn > bounds.maxTurns
@@ -7529,12 +7745,8 @@ const makeTurn = <
           }
 
           if (trace.toolCalls.size > 0) {
-            if (trace.finishReason !== 'tool-calls') {
-              return failExecution(
-                ModelProtocolError.make({
-                  message: `Model declared Tool Calls with incompatible finish reason ${trace.finishReason}`,
-                }),
-              )
+            if (verdict._tag === 'Fail') {
+              return failExecution(ModelProtocolError.make({ message: verdict.message }))
             }
 
             const turnsBlocked = (turn > bounds.maxTurns &&
@@ -7560,14 +7772,19 @@ const makeTurn = <
             // commit shape and recovery replays it like any no-tool Turn. The
             // rejected Turn's usage is still charged via
             // `afterValidatedResponse` because the Run continues.
-            const batchRejection = overToolBudget &&
-                trace.applicationToolCalls.length > 0 &&
-                !(completionBatch && policy.onExhaustion === 'final-answer')
+            const budgetRejected = overToolBudget &&
+              trace.applicationToolCalls.length > 0 &&
+              !(completionBatch && policy.onExhaustion === 'final-answer')
+            const correction = verdict._tag === 'Reject' && !budgetRejected ? verdict.correction : undefined
+
+            const batchRejection = budgetRejected
               ? AgentPolicyError.make({
                 limit: 'tool-calls',
                 message:
                   `Tool Call budget exhausted: this Run's ${bounds.maxToolCalls} Tool Call limit was reached, so this call was rejected without executing. Do not request more tools; produce your final answer now from the information you already have.`,
               })
+              : correction !== undefined
+              ? ModelProtocolError.make({ message: correction.message })
               : completionBatchError === undefined
               ? undefined
               : ModelProtocolError.make({
@@ -7581,6 +7798,9 @@ const makeTurn = <
             if (batchRejection !== undefined) {
               return afterValidatedResponse(
                 Effect.gen(function*() {
+                  if (correction !== undefined && corrections !== undefined) {
+                    yield* admitCorrection(context, turn, turnId, corrections, correction).pipe(withCallModel)
+                  }
                   const rejection = yield* settleRejectedBatch(
                     context,
                     turnId,
@@ -7738,12 +7958,8 @@ const makeTurn = <
             )
           }
 
-          if (trace.finishReason !== 'stop') {
-            return failExecution(
-              ModelProtocolError.make({
-                message: `Model stopped without a final answer (${trace.finishReason})`,
-              }),
-            )
+          if (verdict._tag === 'Fail') {
+            return failExecution(ModelProtocolError.make({ message: verdict.message }))
           }
 
           return afterValidatedResponse(settleOrFollowUp(historyWithResponse()))
@@ -9028,6 +9244,7 @@ function executeWithCompletion<
             threadId,
             runId,
             toolFailureObserver: yield* CurrentToolFailureObserver,
+            replyCorrectionObserver: yield* CurrentReplyCorrectionObserver,
             input: undefined,
             pendingFollowUps: [...restoredMissing.followUps],
             startedAtMillis,
@@ -9055,6 +9272,10 @@ function executeWithCompletion<
             liveChildren: new Set(),
             consecutiveToolFailures: resumeUsage?.consecutiveToolFailures ?? 0,
             consecutiveMissingCompletions: restoredMissing.count,
+            consecutiveCorrections: resumeUsage === undefined || agent.definition.policy.replyCorrection === undefined
+              ? 0
+              : Math.min(correctionsInARow(options.history ?? Prompt.empty), resumeUsage.committedTurns),
+            sameCorrection: undefined,
             consecutiveBoundaryRefusals: resumeUsage?.consecutiveBoundaryRefusals ?? 0,
             inputTokens: resumeUsage?.inputTokens ?? 0,
             outputTokens: resumeUsage?.outputTokens ?? 0,

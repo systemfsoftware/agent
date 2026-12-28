@@ -1,3 +1,4 @@
+import type * as AiError from 'effect/ai/AiError'
 import type * as LanguageModel from 'effect/ai/LanguageModel'
 import type * as Model from 'effect/ai/Model'
 import type * as Prompt from 'effect/ai/Prompt'
@@ -7,6 +8,7 @@ import * as Context from 'effect/Context'
 import type * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Predicate from 'effect/Predicate'
 import * as Schema from 'effect/Schema'
 
 import { type AgentInputError, type AgentToolAuthorizationCheckError } from '../core/AgentError'
@@ -19,6 +21,8 @@ import type { FrameworkMessage } from '../core/Worker'
 import type { CompactionError, ContextMessageTokenEstimator } from './ContextCompactor'
 import type { ContextRolloverSelection, ModelCallContext } from './ContextWindow'
 import type { ToolExecutionClassValue } from './DurableStep'
+import { isContextOverflow } from './internal/compaction'
+import { ReplyCorrectionKind } from './internal/reply-verdict.schema'
 
 /** Live, trusted application diagnostics. Never persisted, transported, or automatically logged. */
 interface ToolFailureIdentity {
@@ -121,6 +125,48 @@ export const CurrentToolFailureObserver = Context.Reference<RunToolFailureObserv
 /** The sole installation seam, shared by ephemeral Runs and durable platform options. */
 export const toolFailureObserverLayer = (observer: RunToolFailureObserver): Layer.Layer<never> =>
   Layer.succeed(CurrentToolFailureObserver)(observer)
+
+export { ReplyCorrectionKind }
+
+/** Live, trusted application diagnostics. Never persisted, transported, or automatically logged. */
+export interface ReplyCorrectionObservation {
+  readonly agentId: AgentId
+  readonly threadId: ThreadId
+  readonly runId: RunId
+  readonly turnId: TurnId
+  readonly turn: number
+  /** The model that was asked. */
+  readonly model: string
+  readonly kind: ReplyCorrectionKind
+  /** Corrections of this kind in a row, this one included. Starts again when a Run resumes. */
+  readonly consecutive: number
+}
+
+/**
+ * Trusted in-process observation of corrected replies. Delivered inline before the correction is
+ * committed, at most once per in-memory attempt, with isolated observer defects.
+ */
+export interface RunReplyCorrectionObserver {
+  readonly observe: (observation: ReplyCorrectionObservation) => Effect.Effect<void>
+}
+
+/** Resolved once per Run; durable coordinators capture it at Layer acquisition. Default absent. */
+export const CurrentReplyCorrectionObserver = Context.Reference<RunReplyCorrectionObserver | undefined>(
+  '@effect-agent/engine/CurrentReplyCorrectionObserver',
+  { defaultValue: () => undefined },
+)
+
+/** The sole installation seam, shared by ephemeral Runs and durable platform options. */
+export const replyCorrectionObserverLayer = (observer: RunReplyCorrectionObserver): Layer.Layer<never> =>
+  Layer.succeed(CurrentReplyCorrectionObserver)(observer)
+
+/**
+ * Whether a Run answers this provider error itself: Tool arguments that were cut off, when
+ * `AgentPolicy.replyCorrection` is set, or a request refused as too long, which is shortened and
+ * sent again. A model Layer that ends a Run on errors lets these through.
+ */
+export const isRecoverableModelError = (error: AiError.AiError): boolean =>
+  Predicate.isTagged(error.reason, 'ToolParameterValidationError') || isContextOverflow(error)
 
 /** Number of queued inputs consumed at one documented Turn seam. */
 export const CommandDrainPolicy = Schema.Literals(['one', 'all'])

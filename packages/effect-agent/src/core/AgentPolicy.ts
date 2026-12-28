@@ -81,6 +81,19 @@ export class MissingCompletionPolicy extends Schema.Class<MissingCompletionPolic
   limit: PositiveInt,
 }) {}
 
+/**
+ * Answers a reply the Run cannot use instead of failing on it: one that reached its output limit,
+ * holds Tool arguments that are not JSON, names a Tool that does not exist, writes a Tool Call as
+ * text, or repeats the same reasoning over and over. Nothing in such a reply runs. The model is told
+ * what was wrong and the Run continues; after `limit` corrections in a row, the next one fails the
+ * Run. A reply whose Tool Calls run resets the count. Absent, such a reply fails the Run at once.
+ */
+export class ReplyCorrectionPolicy extends Schema.Class<ReplyCorrectionPolicy>('ReplyCorrectionPolicy')({
+  limit: PositiveInt,
+  /** Added when the model names a Tool that does not exist, after the names of those that do. */
+  unknownToolAdvice: Schema.optionalKey(Schema.NonEmptyString),
+}) {}
+
 const AgentPolicyFields = Schema.Struct({
   /** Null in declarations/JSON disables this ceiling; resolved policies use Infinity. */
   maxTurns: CountLimit,
@@ -114,6 +127,8 @@ const AgentPolicyFields = Schema.Struct({
   compaction: CompactionPolicy,
   /** Reminder and bound for Turns that skip the required completion Tool; absent fails at once. */
   missingCompletion: Schema.optionalKey(MissingCompletionPolicy),
+  /** Corrections for replies the Run cannot use; absent fails at once. */
+  replyCorrection: Schema.optionalKey(ReplyCorrectionPolicy),
 }).check(
   Schema.makeFilter((policy) =>
     policy.tokenBudget !== undefined && policy.completionReserveTokens > policy.tokenBudget
