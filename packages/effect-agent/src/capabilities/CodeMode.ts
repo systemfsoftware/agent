@@ -946,7 +946,8 @@ const define = <
     // `HandlerServices` is `ProgramServices` plus the rest of the handler services; TypeScript
     // cannot reduce that union back over a generic `ProgramServices`, though both halves are
     // required here and a missing service stays a type error at the executor boundary.
-    Context.merge(program, local) as Context.Context<HandlerServices>
+    // The per-program context overrides ambient construction context for the declared services.
+    Context.merge(local, program) as Context.Context<HandlerServices>
 
   const build = Effect.gen(function*() {
     const captured = yield* Effect.context<LocalHandlerServices>()
