@@ -76,16 +76,30 @@ export class CodeExecutionJournal extends Context.Service<CodeExecutionJournal, 
 
 export type ResumableExecutionError = CodeExecutionError | CodeEngineUpgradedError | ProgramStoreError
 
-/**
- * A `CodeExecutor` whose programs survive the host. It continues the program in
- * `CodeExecutionJournal.restored`, or starts the requested one when nothing is restored.
- */
-export class ResumableCodeExecutor extends Context.Service<ResumableCodeExecutor, {
+export interface ResumableCodeExecutorService<Services = never> {
   readonly execute: (
     request: CodeExecutionRequest,
   ) => Effect.Effect<
     CodeExecutionResult,
     ResumableExecutionError,
-    Scope.Scope | CodeExecutionHost | CodeExecutionJournal
+    Scope.Scope | CodeExecutionHost<Services> | CodeExecutionJournal
   >
-}>()('@effect-agent/sandbox/ResumableCodeExecutor') {}
+}
+
+/**
+ * A `CodeExecutor` whose programs survive the host. It continues the program in
+ * `CodeExecutionJournal.restored`, or starts the requested one when nothing is restored.
+ * `Services` declares the services the executor supplies to every program.
+ */
+export interface ResumableCodeExecutor<Services = never>
+  extends Context.Service<ResumableCodeExecutor<Services>, ResumableCodeExecutorService<Services>>
+{}
+
+const resumableCodeExecutorKey = '@effect-agent/sandbox/ResumableCodeExecutor'
+
+export const resumableCodeExecutor = <Services = never>(): ResumableCodeExecutor<Services> =>
+  Context.Service<ResumableCodeExecutor<Services>, ResumableCodeExecutorService<Services>>(resumableCodeExecutorKey)
+
+const defaultResumableCodeExecutor: ResumableCodeExecutor<never> = resumableCodeExecutor()
+
+export { defaultResumableCodeExecutor as ResumableCodeExecutor }
