@@ -9,6 +9,7 @@ import * as Exit from 'effect/Exit'
 import * as Function from 'effect/Function'
 import type * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
+import * as Ref from 'effect/Ref'
 import * as Schema from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 
@@ -24,12 +25,14 @@ import {
 } from '../engine/ToolBroker'
 import { CurrentToolCatalog } from '../engine/ToolExposure'
 import {
-  CodeExecutionHost,
+  type CodeExecutionHost as CodeExecutionHostServiceKey,
+  codeExecutionHost,
   CodeExecutionLimits,
   CodeExecutionNamespace,
   CodeExecutionRequest,
   type CodeExecutionResult,
-  CodeExecutor,
+  type CodeExecutor as CodeExecutorServiceKey,
+  codeExecutor,
   type CodeHostCall,
   type CodeHostCallFailure,
   type CodeHostCallResult,
@@ -39,7 +42,8 @@ import {
   CodeExecutionJournal,
   ProgramStore,
   ProgramStoreError,
-  ResumableCodeExecutor,
+  type ResumableCodeExecutor as ResumableCodeExecutorServiceKey,
+  resumableCodeExecutor,
   type ResumableExecutionError,
 } from '../sandbox/PausedProgram'
 import { NetworkDisabled } from '../sandbox/Sandbox'
@@ -187,22 +191,32 @@ export type CodeModeTools<Name extends string> = {
 }
 
 /** What `CodeMode.resumable` needs instead of a `CodeExecutor`. */
-export type ResumableCodeModeRuntime = ResumableCodeExecutor | ProgramStore
+export type ResumableCodeModeRuntime<Services = never> =
+  | ResumableCodeExecutorServiceKey<Services>
+  | ProgramStore
+
+/** A list of service keys whose identifier types name services supplied to every program. */
+export type CodeModeProgramServiceKeys = ReadonlyArray<Context.Service.Any>
+
+/** The service identifiers named by a `programServices` declaration. */
+export type CodeModeProgramServices<Keys extends CodeModeProgramServiceKeys> = Context.Service.Identifier<Keys[number]>
 
 /** Construction requirements of the Code Mode handler Layer. */
 export type CodeModeLayerRequirements<
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements = never,
-  Runtime = CodeExecutor,
+  Runtime = CodeExecutorServiceKey,
+  ProgramServices = never,
 > =
   | Runtime
   | Exclude<RedactionRequirements, Scope.Scope>
   | Tool.HandlersFor<CodeModeSelectedRecord<Namespaces>>
-  | Tool.HandlerServices<CodeModeSelectedTool<Namespaces>>
+  | Exclude<Tool.HandlerServices<CodeModeSelectedTool<Namespaces>>, ProgramServices>
 
 export interface CodeModeOptions<
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements = never,
+  ProgramServiceKeys extends CodeModeProgramServiceKeys = readonly [],
 > {
   /** Model-visible description; the builder appends the sandbox contract. */
   readonly description: string
@@ -255,6 +269,12 @@ export interface CodeModeOptions<
       RedactionRequirements
     >)
     | undefined
+  /**
+   * Services the executor supplies to every program. They leave the handler
+   * layer requirements; the executor layer must provide the matching
+   * `codeExecutor<...>()` or `resumableCodeExecutor<...>()` service key.
+   */
+  readonly programServices?: ProgramServiceKeys | undefined
 }
 
 /**
@@ -267,7 +287,8 @@ export interface CodeModeDefinition<
   Name extends string,
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements = never,
-  Runtime = CodeExecutor,
+  Runtime = CodeExecutorServiceKey,
+  ProgramServices = never,
 > {
   readonly name: Name
   /** The assembled model-facing description, optionally including all declarations. */
@@ -295,7 +316,7 @@ export interface CodeModeDefinition<
   readonly handlers: Layer.Layer<
     Tool.HandlersFor<CodeModeTools<Name>>,
     never,
-    CodeModeLayerRequirements<Namespaces, RedactionRequirements, Runtime>
+    CodeModeLayerRequirements<Namespaces, RedactionRequirements, Runtime, ProgramServices>
   >
 }
 
@@ -629,18 +650,22 @@ const cutOffTooOften = (restores: number): CodeModeOutcome =>
   })
 
 /** Runs one requested program with the host in context, and gives the answer of an earlier pass if there is one. */
-interface ProgramRunner {
+interface ProgramRunner<ProgramServices = never> {
   readonly execute: (
     request: CodeExecutionRequest,
-  ) => Effect.Effect<CodeExecutionResult, ResumableExecutionError, Scope.Scope | CodeExecutionHost>
+  ) => Effect.Effect<
+    CodeExecutionResult,
+    ResumableExecutionError,
+    Scope.Scope | CodeExecutionHostServiceKey<ProgramServices>
+  >
   readonly finished: Option.Option<CodeModeOutcome>
   readonly finish: (outcome: CodeModeOutcome) => Effect.Effect<void>
 }
 
-interface ProgramRuntime<Runtime> {
+interface ProgramRuntime<Runtime, ProgramServices = never> {
   readonly executionClass: ToolExecutionClassValue
   readonly open: Effect.Effect<
-    Effect.Effect<ProgramRunner, ToolBrokerUnavailableError | ProgramStoreError, ToolBroker>,
+    Effect.Effect<ProgramRunner<ProgramServices>, ToolBrokerUnavailableError | ProgramStoreError, ToolBroker>,
     never,
     Runtime
   >
@@ -651,11 +676,12 @@ const define = <
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements,
   Runtime,
+  ProgramServices,
 >(
   name: Name,
-  options: CodeModeOptions<Namespaces, RedactionRequirements>,
-  runtime: ProgramRuntime<Runtime>,
-): CodeModeDefinition<Name, Namespaces, RedactionRequirements, Runtime> => {
+  options: CodeModeOptions<Namespaces, RedactionRequirements, CodeModeProgramServiceKeys>,
+  runtime: ProgramRuntime<Runtime, ProgramServices>,
+): CodeModeDefinition<Name, Namespaces, RedactionRequirements, Runtime, ProgramServices> => {
   const limits = options.limits ?? defaultLimits
   const maxEgressBytes = options.maxEgressBytes ?? defaultMaxEgressBytes
 
@@ -908,12 +934,28 @@ const define = <
       }
     })
 
+  const declaredProgramServiceKeys = options.programServices ?? []
+
+  type SelectedRecord = CodeModeSelectedRecord<Namespaces>
+  type SelectedTool = SelectedRecord[keyof SelectedRecord]
+  type HandlerServices = Tool.HandlerServices<SelectedTool>
+  type LocalHandlerServices = Exclude<HandlerServices, ProgramServices>
+
+  const handlerServicesWith = (
+    local: Context.Context<LocalHandlerServices>,
+    program: Context.Context<ProgramServices>,
+  ): Context.Context<HandlerServices> => {
+    const declared = Context.pick(...declaredProgramServiceKeys)(program)
+
+    // `HandlerServices` is `ProgramServices` plus the rest of the handler services; TypeScript
+    // cannot reduce that union back over a generic `ProgramServices`, though both halves are
+    // required here and a missing service stays a type error at the executor boundary.
+    // Only declared program services cross from the executor; captured services win every other key.
+    return Context.merge(local, declared) as Context.Context<HandlerServices>
+  }
+
   const build = Effect.gen(function*() {
-    const captured = yield* Effect.context<
-      Tool.HandlerServices<
-        CodeModeSelectedRecord<Namespaces>[keyof CodeModeSelectedRecord<Namespaces>]
-      >
-    >()
+    const captured = yield* Effect.context<LocalHandlerServices>()
 
     const redactionServices = yield* Effect.context<Exclude<RedactionRequirements, Scope.Scope>>()
     const configuredRedactor = options.redactEgress
@@ -927,7 +969,7 @@ const define = <
           Effect.updateContext((current: Context.Context<never>) => Context.merge(current, redactionServices)),
         )
 
-    const withHandler = yield* selectedToolkit
+    const withHandler: Toolkit.WithHandler<SelectedRecord> = yield* selectedToolkit
     const openRunner = yield* runtime.open
 
     const successEgress = (
@@ -1064,15 +1106,36 @@ const define = <
       let calls: ReadonlyArray<ProgrammaticCallRecord> = []
 
       const execution = Effect.gen(function*() {
-        const pass = yield* broker.openPass(withHandler, {
+        const passRef = yield* Ref.make<Option.Option<ToolBrokerPass>>(Option.none())
+        const openFailure = yield* Deferred.make<ToolBrokerUnavailableError | ToolBrokerConfigurationError>()
+        const passOptions = {
           maxResultBytes: limits.maxHostCallResultBytes,
           concurrency: limits.maxHostCallConcurrency ?? 4,
-        })
+        }
+        const openEager = declaredProgramServiceKeys.length === 0
+          ? Option.some(
+            yield* broker.openPass<SelectedRecord>(withHandler, passOptions).pipe(
+              Effect.updateContext((current: Context.Context<never>) =>
+                Context.merge(current, captured) as Context.Context<HandlerServices>
+              ),
+            ),
+          )
+          : Option.none<ToolBrokerPass>()
+        if (Option.isSome(openEager)) {
+          yield* Ref.set(passRef, Option.some(openEager.value))
+        }
+        const passEffect = yield* Effect.cached(
+          Effect.updateContext(
+            broker.openPass<SelectedRecord>(withHandler, passOptions),
+            (program: Context.Context<ProgramServices>): Context.Context<HandlerServices> =>
+              handlerServicesWith(captured, program),
+          ).pipe(Effect.tap((pass) => Ref.set(passRef, Option.some(pass)))),
+        )
 
         const ended = yield* Deferred.make<FinishedProgram>()
         const running = { calls: 0, ending: false }
 
-        const host = CodeExecutionHost.of({
+        const host = codeExecutionHost<ProgramServices>().of({
           call: (hostCall) =>
             Effect.suspend(() => {
               const ending = `${hostCall.namespace}.${hostCall.method}` === ends
@@ -1084,40 +1147,62 @@ const define = <
               running.ending = ending
 
               // An interrupt that arrives once the method has succeeded must not lose that it did.
-              return Effect.uninterruptibleMask((restore) =>
-                restore(routeHostCall(pass, hostCall, visiblePaths)).pipe(
-                  Effect.onExit((exit) =>
-                    Effect.sync(() => {
-                      running.calls -= 1
-                      if (ending && !(Exit.isSuccess(exit) && exit.value._tag === 'CodeHostCallSuccess')) {
-                        running.ending = false
-                      }
-                    })
-                  ),
-                  Effect.filterOrElse(
-                    (outcome): outcome is CodeHostCallFailure => !ending || outcome._tag === 'CodeHostCallFailure',
-                    ({ value }) =>
-                      Deferred.succeed(ended, { value, logs: [], endedBy: ends }).pipe(
+              return Effect.uninterruptibleMask((restore) => {
+                const route = (pass: ToolBrokerPass) =>
+                  restore(routeHostCall(pass, hostCall, visiblePaths)).pipe(
+                    Effect.onExit((exit) =>
+                      Effect.sync(() => {
+                        running.calls -= 1
+                        if (ending && !(Exit.isSuccess(exit) && exit.value._tag === 'CodeHostCallSuccess')) {
+                          running.ending = false
+                        }
+                      })
+                    ),
+                    Effect.filterOrElse(
+                      (outcome): outcome is CodeHostCallFailure => !ending || outcome._tag === 'CodeHostCallFailure',
+                      ({ value }) =>
+                        Deferred.succeed(ended, { value, logs: [], endedBy: ends }).pipe(
+                          Effect.andThen(restore(Effect.never)),
+                        ),
+                    ),
+                  )
+
+                if (Option.isSome(openEager)) {
+                  return route(openEager.value)
+                }
+
+                return Effect.gen(function*() {
+                  const pass = yield* passEffect.pipe(
+                    Effect.catch((error) =>
+                      Deferred.succeed(openFailure, error).pipe(
                         Effect.andThen(restore(Effect.never)),
-                      ),
-                  ),
-                )
-              )
+                      )
+                    ),
+                  )
+
+                  return yield* route(pass)
+                })
+              })
             }),
         })
 
         return yield* opened.execute(executionRequest(parameters.code, visibleNamespaces)).pipe(
-          Effect.provideService(CodeExecutionHost, host),
+          Effect.provideService(codeExecutionHost<ProgramServices>(), host),
           Effect.scoped,
           Effect.map(({ value, logs }): FinishedProgram => ({ value, logs })),
           Effect.raceFirst(Deferred.await(ended)),
+          Effect.raceFirst(Deferred.await(openFailure).pipe(Effect.flatMap(Effect.fail))),
           Effect.exit,
           Effect.flatMap((exit) =>
             Effect.flatMap(Deferred.poll(ended), Option.match({ onNone: () => exit, onSome: Function.identity }))
           ),
           Effect.onExit((exit) =>
             Effect.gen(function*() {
-              calls = yield* pass.snapshot
+              const held = yield* Ref.get(passRef)
+              calls = yield* Option.match(held, {
+                onNone: () => Effect.succeed<ReadonlyArray<ProgrammaticCallRecord>>([]),
+                onSome: (pass) => pass.snapshot,
+              })
               if (options.onPassExit !== undefined) {
                 yield* Effect.scoped(
                   options.onPassExit({
@@ -1139,7 +1224,6 @@ const define = <
         Effect.scoped,
         // Keep invocation authority innermost while restoring the declared handler services.
         Effect.provideService(ToolBroker, broker),
-        Effect.updateContext((current: Context.Context<never>) => Context.merge(current, captured)),
       )
 
       return yield* execution.pipe(
@@ -1208,16 +1292,14 @@ const define = <
       Toolkit.HandlersFrom<Toolkit.ToolsByName<readonly [CodeModeTool<Name>]>>,
       never,
       | Runtime
-      | Tool.HandlersFor<CodeModeSelectedRecord<Namespaces>>
-      | Tool.HandlerServices<
-        CodeModeSelectedRecord<Namespaces>[keyof CodeModeSelectedRecord<Namespaces>]
-      >
+      | Tool.HandlersFor<SelectedRecord>
+      | LocalHandlerServices
       | Exclude<RedactionRequirements, Scope.Scope>
     >,
   ) as unknown as Layer.Layer<
     Tool.HandlersFor<CodeModeTools<Name>>,
     never,
-    CodeModeLayerRequirements<Namespaces, RedactionRequirements, Runtime>
+    CodeModeLayerRequirements<Namespaces, RedactionRequirements, Runtime, ProgramServices>
   >
 
   if (declarations !== undefined) {
@@ -1291,13 +1373,20 @@ export const make = <
   const Name extends string,
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements = never,
+  const ProgramServiceKeys extends CodeModeProgramServiceKeys = readonly [],
 >(
   name: Name,
-  options: CodeModeOptions<Namespaces, RedactionRequirements>,
-): CodeModeDefinition<Name, Namespaces, RedactionRequirements> =>
+  options: CodeModeOptions<Namespaces, RedactionRequirements, ProgramServiceKeys>,
+): CodeModeDefinition<
+  Name,
+  Namespaces,
+  RedactionRequirements,
+  CodeExecutorServiceKey<CodeModeProgramServices<ProgramServiceKeys>>,
+  CodeModeProgramServices<ProgramServiceKeys>
+> =>
   define(name, options, {
     executionClass: 'uncertain',
-    open: Effect.map(CodeExecutor, ({ execute }) =>
+    open: Effect.map(codeExecutor<CodeModeProgramServices<ProgramServiceKeys>>(), ({ execute }) =>
       Effect.succeed({ execute, finished: Option.none(), finish: () => Effect.void })),
   })
 
@@ -1311,10 +1400,17 @@ export const resumable = <
   const Name extends string,
   Namespaces extends CodeModeNamespaces,
   RedactionRequirements = never,
+  const ProgramServiceKeys extends CodeModeProgramServiceKeys = readonly [],
 >(
   name: Name,
-  options: CodeModeOptions<Namespaces, RedactionRequirements>,
-): CodeModeDefinition<Name, Namespaces, RedactionRequirements, ResumableCodeModeRuntime> => {
+  options: CodeModeOptions<Namespaces, RedactionRequirements, ProgramServiceKeys>,
+): CodeModeDefinition<
+  Name,
+  Namespaces,
+  RedactionRequirements,
+  ResumableCodeModeRuntime<CodeModeProgramServices<ProgramServiceKeys>>,
+  CodeModeProgramServices<ProgramServiceKeys>
+> => {
   const repeatable = ({ namespace, method }: { readonly namespace: string; readonly method: string }) => {
     const tool = options.tools[namespace]?.[method]
 
@@ -1323,34 +1419,37 @@ export const resumable = <
 
   return define(name, options, {
     executionClass: 'idempotent',
-    open: Effect.map(Effect.all([ResumableCodeExecutor, ProgramStore]), ([executor, store]) =>
-      Effect.gen(function*() {
-        const program = yield* Effect.flatMap(ToolBroker, (broker) => broker.outerCall)
-        const stored = Option.getOrUndefined(yield* store.open(program))
+    open: Effect.map(
+      Effect.all([resumableCodeExecutor<CodeModeProgramServices<ProgramServiceKeys>>(), ProgramStore]),
+      ([executor, store]) =>
+        Effect.gen(function*() {
+          const program = yield* Effect.flatMap(ToolBroker, (broker) => broker.outerCall)
+          const stored = Option.getOrUndefined(yield* store.open(program))
 
-        const finished = stored?._tag === 'Finished'
-          ? Option.some(yield* decodeOutcome(stored.outcome))
-          : stored?._tag === 'Paused' && stored.restores > MAX_PROGRAM_RESTORES
-          ? Option.some(cutOffTooOften(stored.restores))
-          : Option.none<CodeModeOutcome>()
+          const finished = stored?._tag === 'Finished'
+            ? Option.some(yield* decodeOutcome(stored.outcome))
+            : stored?._tag === 'Paused' && stored.restores > MAX_PROGRAM_RESTORES
+            ? Option.some(cutOffTooOften(stored.restores))
+            : Option.none<CodeModeOutcome>()
 
-        const journal = journalOf({
-          store,
-          program,
-          repeatable,
-          stored: stored?._tag === 'Paused' ? Option.some(stored.program) : Option.none(),
-        })
+          const journal = journalOf({
+            store,
+            program,
+            repeatable,
+            stored: stored?._tag === 'Paused' ? Option.some(stored.program) : Option.none(),
+          })
 
-        return {
-          execute: (request) => executor.execute(request).pipe(Effect.provideService(CodeExecutionJournal, journal)),
-          finished,
-          // The answer is already known. Without its record a crash restores the last pause instead.
-          finish: (outcome) =>
-            Effect.flatMap(encodeOutcome(outcome), (encoded) => store.finish(program, encoded)).pipe(
-              Effect.tapCause((cause) => Effect.logWarning('A finished program was not recorded', cause)),
-              Effect.ignoreCause,
-            ),
-        }
-      })),
+          return {
+            execute: (request) => executor.execute(request).pipe(Effect.provideService(CodeExecutionJournal, journal)),
+            finished,
+            // The answer is already known. Without its record a crash restores the last pause instead.
+            finish: (outcome) =>
+              Effect.flatMap(encodeOutcome(outcome), (encoded) => store.finish(program, encoded)).pipe(
+                Effect.tapCause((cause) => Effect.logWarning('A finished program was not recorded', cause)),
+                Effect.ignoreCause,
+              ),
+          }
+        }),
+    ),
   })
 }
