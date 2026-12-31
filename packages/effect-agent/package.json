@@ -606,7 +606,7 @@
     "build": "tsdown",
     "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
-    "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only; s=$?; rm -rf .pack; exit $s"
+    "check:pack": "pnpm pack --pack-destination .pack && attw .pack/*.tgz --profile esm-only && node ../../scripts/verify-packed-agent-types.ts --tarball .pack/*.tgz; s=$?; rm -rf .pack; exit $s"
   },
   "dependencies": {
     "image-dimensions": "catalog:"

@@ -100,6 +100,4 @@ const resumableCodeExecutorKey = '@effect-agent/sandbox/ResumableCodeExecutor'
 export const resumableCodeExecutor = <Services = never>(): ResumableCodeExecutor<Services> =>
   Context.Service<ResumableCodeExecutor<Services>, ResumableCodeExecutorService<Services>>(resumableCodeExecutorKey)
 
-const defaultResumableCodeExecutor: ResumableCodeExecutor<never> = resumableCodeExecutor()
-
-export { defaultResumableCodeExecutor as ResumableCodeExecutor }
+export const ResumableCodeExecutor: ResumableCodeExecutor<never> = resumableCodeExecutor()
