@@ -934,6 +934,8 @@ const define = <
       }
     })
 
+  const declaredProgramServiceKeys = options.programServices ?? []
+
   type SelectedRecord = CodeModeSelectedRecord<Namespaces>
   type SelectedTool = SelectedRecord[keyof SelectedRecord]
   type HandlerServices = Tool.HandlerServices<SelectedTool>
@@ -942,12 +944,15 @@ const define = <
   const handlerServicesWith = (
     local: Context.Context<LocalHandlerServices>,
     program: Context.Context<ProgramServices>,
-  ): Context.Context<HandlerServices> =>
+  ): Context.Context<HandlerServices> => {
+    const declared = Context.pick(...declaredProgramServiceKeys)(program)
+
     // `HandlerServices` is `ProgramServices` plus the rest of the handler services; TypeScript
     // cannot reduce that union back over a generic `ProgramServices`, though both halves are
     // required here and a missing service stays a type error at the executor boundary.
-    // The per-program context overrides ambient construction context for the declared services.
-    Context.merge(local, program) as Context.Context<HandlerServices>
+    // Only declared program services cross from the executor; captured services win every other key.
+    return Context.merge(local, declared) as Context.Context<HandlerServices>
+  }
 
   const build = Effect.gen(function*() {
     const captured = yield* Effect.context<LocalHandlerServices>()
@@ -1102,13 +1107,26 @@ const define = <
 
       const execution = Effect.gen(function*() {
         const passRef = yield* Ref.make<Option.Option<ToolBrokerPass>>(Option.none())
-        const openPass = broker.openPass<SelectedRecord>(withHandler, {
+        const openFailure = yield* Deferred.make<ToolBrokerUnavailableError | ToolBrokerConfigurationError>()
+        const passOptions = {
           maxResultBytes: limits.maxHostCallResultBytes,
           concurrency: limits.maxHostCallConcurrency ?? 4,
-        })
+        }
+        const openEager = declaredProgramServiceKeys.length === 0
+          ? Option.some(
+            yield* broker.openPass<SelectedRecord>(withHandler, passOptions).pipe(
+              Effect.updateContext((current: Context.Context<never>) =>
+                Context.merge(current, captured) as Context.Context<HandlerServices>
+              ),
+            ),
+          )
+          : Option.none<ToolBrokerPass>()
+        if (Option.isSome(openEager)) {
+          yield* Ref.set(passRef, Option.some(openEager.value))
+        }
         const passEffect = yield* Effect.cached(
           Effect.updateContext(
-            openPass,
+            broker.openPass<SelectedRecord>(withHandler, passOptions),
             (program: Context.Context<ProgramServices>): Context.Context<HandlerServices> =>
               handlerServicesWith(captured, program),
           ).pipe(Effect.tap((pass) => Ref.set(passRef, Option.some(pass)))),
@@ -1129,24 +1147,9 @@ const define = <
               running.ending = ending
 
               // An interrupt that arrives once the method has succeeded must not lose that it did.
-              return Effect.uninterruptibleMask((restore) =>
-                Effect.gen(function*() {
-                  const passOutcome = yield* passEffect.pipe(
-                    Effect.map((pass) => ({ _tag: 'Pass' as const, pass })),
-                    Effect.catchTags({
-                      ToolBrokerUnavailableError: (error) => Effect.succeed({ _tag: 'Failure' as const, error }),
-                      ToolBrokerConfigurationError: (error) => Effect.succeed({ _tag: 'Failure' as const, error }),
-                    }),
-                  )
-                  if (passOutcome._tag === 'Failure') {
-                    return {
-                      _tag: 'CodeHostCallFailure',
-                      error: { _tag: passOutcome.error._tag, message: passOutcome.error.message },
-                    } as const
-                  }
-                  const pass = passOutcome.pass
-
-                  return yield* restore(routeHostCall(pass, hostCall, visiblePaths)).pipe(
+              return Effect.uninterruptibleMask((restore) => {
+                const route = (pass: ToolBrokerPass) =>
+                  restore(routeHostCall(pass, hostCall, visiblePaths)).pipe(
                     Effect.onExit((exit) =>
                       Effect.sync(() => {
                         running.calls -= 1
@@ -1163,8 +1166,23 @@ const define = <
                         ),
                     ),
                   )
+
+                if (Option.isSome(openEager)) {
+                  return route(openEager.value)
+                }
+
+                return Effect.gen(function*() {
+                  const pass = yield* passEffect.pipe(
+                    Effect.catch((error) =>
+                      Deferred.succeed(openFailure, error).pipe(
+                        Effect.andThen(restore(Effect.never)),
+                      )
+                    ),
+                  )
+
+                  return yield* route(pass)
                 })
-              )
+              })
             }),
         })
 
@@ -1173,6 +1191,7 @@ const define = <
           Effect.scoped,
           Effect.map(({ value, logs }): FinishedProgram => ({ value, logs })),
           Effect.raceFirst(Deferred.await(ended)),
+          Effect.raceFirst(Deferred.await(openFailure).pipe(Effect.flatMap(Effect.fail))),
           Effect.exit,
           Effect.flatMap((exit) =>
             Effect.flatMap(Deferred.poll(ended), Option.match({ onNone: () => exit, onSome: Function.identity }))
