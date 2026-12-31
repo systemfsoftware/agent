@@ -51,6 +51,10 @@ class ProgramService extends Context.Service<ProgramService, { readonly value: s
   'verify-packed-types/ProgramService',
 ) {}
 
+class UnrelatedService extends Context.Service<UnrelatedService, { readonly value: string }>()(
+  'verify-packed-types/UnrelatedService',
+) {}
+
 export type ExecutorDefault = CodeExecutor
 export type ExecutorWithService = CodeExecutor<ProgramService>
 export type HostDefault = CodeExecutionHost
@@ -66,10 +70,10 @@ export const resumableDefault = ResumableCodeExecutor
 export const resumableWithService = resumableCodeExecutor<ProgramService>()
 
 type IsAny<T> = 0 extends 1 & T ? true : false
-type ExecuteRequirement<Service> = Service extends {
-  readonly execute: Effect.Effect<infer _A, infer _E, infer R>
-} ? R
-  : never
+type ExecuteRequirement<Execute> = Execute extends (
+  ...args: never
+) => Effect.Effect<infer _A, infer _E, infer R> ? R
+  : { readonly error: 'execute is not a callable function' }
 type ResumableRequirement<Services> = ExecuteRequirement<ResumableCodeExecutorService<Services>['execute']>
 type CodeRequirement<Services> = ExecuteRequirement<CodeExecutorService<Services>['execute']>
 
@@ -79,6 +83,21 @@ export const codeRequirementIsNotAny: IsAny<CodeRequirement<ProgramService>> ext
 export const defaultResumableRequirementIsNotAny: IsAny<ResumableRequirement<never>> extends true ? never : true =
   true
 export const defaultCodeRequirementIsNotAny: IsAny<CodeRequirement<never>> extends true ? never : true = true
+
+export const hostSatisfiesResumable: [CodeExecutionHost<ProgramService>] extends [
+  ResumableRequirement<ProgramService>,
+] ? true
+  : never = true
+export const hostSatisfiesCode: [CodeExecutionHost<ProgramService>] extends [CodeRequirement<ProgramService>] ? true
+  : never = true
+export const unrelatedHostRefusedByResumable: [CodeExecutionHost<UnrelatedService>] extends [
+  ResumableRequirement<ProgramService>,
+] ? never
+  : true = true
+export const unrelatedHostRefusedByCode: [CodeExecutionHost<UnrelatedService>] extends [
+  CodeRequirement<ProgramService>,
+] ? never
+  : true = true
 `
 
 const consumerConfig = `{
