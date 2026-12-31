@@ -1,5 +1,9 @@
 # @systemfsoftware/agent
 
+## 0.19.1
+
+Make `CodeExecutor`, `CodeExecutionHost`, and `ResumableCodeExecutor` available as both types and service values from the published package, and preserve the requirement channel on `ResumableCodeExecutorService`.
+
 ## 0.19.0
 
 Let Code Mode definitions declare services their executor supplies to every program, keeping those services out of the handler layer's requirements and requiring the matching executor service key.
