@@ -179,12 +179,28 @@ export type CodeHostCallResult = typeof CodeHostCallResult.Type
  * decision 2). Broker-level failures return as `CodeHostCallFailure` data;
  * an unexpected host defect remains a defect.
  */
-export class CodeExecutionHost extends Context.Service<
-  CodeExecutionHost,
-  {
-    readonly call: (call: CodeHostCall) => Effect.Effect<CodeHostCallResult>
-  }
->()('@effect-agent/sandbox/CodeExecutionHost') {}
+export interface CodeExecutionHostService<Services = never> {
+  readonly call: (call: CodeHostCall) => Effect.Effect<CodeHostCallResult, never, Services>
+}
+
+/**
+ * A host key whose callbacks may require the services supplied to one program.
+ * The default `CodeExecutionHost` key requires none, so existing executors
+ * compile unchanged; an executor that supplies services to a program imports
+ * `codeExecutionHost` with the same service types.
+ */
+export interface CodeExecutionHost<Services = never>
+  extends Context.Service<CodeExecutionHost<Services>, CodeExecutionHostService<Services>>
+{}
+
+const codeExecutionHostKey = '@effect-agent/sandbox/CodeExecutionHost'
+
+export const codeExecutionHost = <Services = never>(): CodeExecutionHost<Services> =>
+  Context.Service<CodeExecutionHost<Services>, CodeExecutionHostService<Services>>(codeExecutionHostKey)
+
+const defaultCodeExecutionHost: CodeExecutionHost<never> = codeExecutionHost()
+
+export { defaultCodeExecutionHost as CodeExecutionHost }
 
 /** Accounting one executor observed for one pass. */
 export class CodeExecutionResourceUse extends Schema.Class<CodeExecutionResourceUse>(
@@ -337,16 +353,29 @@ export type CodeExecutionError = typeof CodeExecutionError.Type
  * identify their isolation posture honestly; an `unisolated` executor is never
  * a security boundary (CAP-010, CAP-015).
  */
-export class CodeExecutor extends Context.Service<
-  CodeExecutor,
-  {
-    readonly execute: (
-      request: CodeExecutionRequest,
-    ) => Effect.Effect<CodeExecutionResult, CodeExecutionError, Scope.Scope | CodeExecutionHost>
-  }
->()('@effect-agent/sandbox/CodeExecutor') {}
+export interface CodeExecutorService<Services = never> {
+  readonly execute: CodeExecutorExecute<Services>
+}
+
+/**
+ * The execution port for `CodeMode.make`. `Services` declares the services the
+ * executor supplies to every program; Code Mode removes exactly those from its
+ * handler layer requirements and requires this generic executor key instead.
+ */
+export interface CodeExecutor<Services = never>
+  extends Context.Service<CodeExecutor<Services>, CodeExecutorService<Services>>
+{}
+
+const codeExecutorKey = '@effect-agent/sandbox/CodeExecutor'
+
+export const codeExecutor = <Services = never>(): CodeExecutor<Services> =>
+  Context.Service<CodeExecutor<Services>, CodeExecutorService<Services>>(codeExecutorKey)
+
+const defaultCodeExecutor: CodeExecutor<never> = codeExecutor()
+
+export { defaultCodeExecutor as CodeExecutor }
 
 /** Type helper for implementations that preserve the public CodeExecutor contract. */
-export type CodeExecutorExecute = (
+export type CodeExecutorExecute<Services = never> = (
   request: CodeExecutionRequest,
-) => Effect.Effect<CodeExecutionResult, CodeExecutionError, Scope.Scope | CodeExecutionHost>
+) => Effect.Effect<CodeExecutionResult, CodeExecutionError, Scope.Scope | CodeExecutionHost<Services>>
