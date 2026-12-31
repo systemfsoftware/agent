@@ -198,9 +198,7 @@ const codeExecutionHostKey = '@effect-agent/sandbox/CodeExecutionHost'
 export const codeExecutionHost = <Services = never>(): CodeExecutionHost<Services> =>
   Context.Service<CodeExecutionHost<Services>, CodeExecutionHostService<Services>>(codeExecutionHostKey)
 
-const defaultCodeExecutionHost: CodeExecutionHost<never> = codeExecutionHost()
-
-export { defaultCodeExecutionHost as CodeExecutionHost }
+export const CodeExecutionHost: CodeExecutionHost<never> = codeExecutionHost()
 
 /** Accounting one executor observed for one pass. */
 export class CodeExecutionResourceUse extends Schema.Class<CodeExecutionResourceUse>(
@@ -371,9 +369,7 @@ const codeExecutorKey = '@effect-agent/sandbox/CodeExecutor'
 export const codeExecutor = <Services = never>(): CodeExecutor<Services> =>
   Context.Service<CodeExecutor<Services>, CodeExecutorService<Services>>(codeExecutorKey)
 
-const defaultCodeExecutor: CodeExecutor<never> = codeExecutor()
-
-export { defaultCodeExecutor as CodeExecutor }
+export const CodeExecutor: CodeExecutor<never> = codeExecutor()
 
 /** Type helper for implementations that preserve the public CodeExecutor contract. */
 export type CodeExecutorExecute<Services = never> = (
