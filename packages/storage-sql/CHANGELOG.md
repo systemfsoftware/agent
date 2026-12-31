@@ -1,5 +1,9 @@
 # @systemfsoftware/agent-storage-sql
 
+## 0.3.25
+
+Updated dependency @systemfsoftware/agent to 0.19.0
+
 ## 0.3.24
 
 Updated dependency @systemfsoftware/agent to 0.18.1
